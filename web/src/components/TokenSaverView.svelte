@@ -3,7 +3,11 @@
   import Card from '../lib/ui/Card.svelte'
   import Toggle from '../lib/ui/Toggle.svelte'
   import Modal from '../lib/ui/Modal.svelte'
+  import ConfirmModal from '../lib/ui/ConfirmModal.svelte'
   import Button from '../lib/ui/Button.svelte'
+  import IconButton from '../lib/ui/IconButton.svelte'
+  import SegmentedControl from '../lib/ui/SegmentedControl.svelte'
+  import Input from '../lib/ui/Input.svelte'
   import { copyToClipboard } from '../lib/clipboard'
   import { api, type Settings } from '../api/client'
 
@@ -926,37 +930,25 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2 shrink-0">
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-medium rounded-lg bg-primary text-white hover:bg-primary/90 transition-colors cursor-pointer shadow-sm disabled:opacity-50"
-          onclick={applyRecommendedPreset}
-        >
-          <span class="material-symbols-outlined text-sm">
-            {recommendedApplied ? 'check' : 'auto_fix_high'}
-          </span>
+        <Button variant="primary" size="sm" icon={recommendedApplied ? 'check' : 'auto_fix_high'} onclick={applyRecommendedPreset}>
           {recommendedApplied ? 'Applied!' : 'Apply Recommended'}
-        </button>
-        <button
-          type="button"
-          class="inline-flex items-center justify-center h-9 w-9 shrink-0 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-3 transition-colors cursor-pointer"
+        </Button>
+        <IconButton
+          icon={showRecommendedGuide ? 'expand_less' : 'expand_more'}
+          label="Toggle details"
           onclick={() => showRecommendedGuide = !showRecommendedGuide}
-          aria-label="Toggle details"
-        >
-          <span class="material-symbols-outlined text-lg transition-transform {showRecommendedGuide ? 'rotate-180' : ''}">
-            expand_more
-          </span>
-        </button>
+        />
       </div>
     </div>
 
     {#if showRecommendedGuide}
       <div class="mt-4 pt-4 border-t border-border/60 text-xs text-text-muted space-y-3">
-        <p class="text-text-secondary leading-relaxed">
+        <p class="text-text-muted leading-relaxed">
           While you are free to customize and experiment with any combination, these modules are designed to work together at different stages of the request lifecycle:
         </p>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div class="p-3 rounded-lg bg-surface-1 border border-border/50">
+          <div class="p-3 rounded-lg bg-surface border border-border/50">
             <div class="flex items-center gap-1.5 font-semibold text-text-main mb-1">
               <span class="material-symbols-outlined text-sm text-primary">terminal</span>
               1. RTK (Terminal Output)
@@ -966,9 +958,9 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
             </p>
           </div>
 
-          <div class="p-3 rounded-lg bg-surface-1 border border-border/50">
+          <div class="p-3 rounded-lg bg-surface border border-border/50">
             <div class="flex items-center gap-1.5 font-semibold text-text-main mb-1">
-              <span class="material-symbols-outlined text-sm text-secondary">compress</span>
+              <span class="material-symbols-outlined text-sm text-info">compress</span>
               2. Caveman (Linguistic Economy)
             </div>
             <p class="text-[11px] leading-relaxed">
@@ -976,7 +968,7 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
             </p>
           </div>
 
-          <div class="p-3 rounded-lg bg-surface-1 border border-border/50">
+          <div class="p-3 rounded-lg bg-surface border border-border/50">
             <div class="flex items-center gap-1.5 font-semibold text-text-main mb-1">
               <span class="material-symbols-outlined text-sm text-success">format_list_numbered</span>
               3. ADHD (Action-First Format)
@@ -1026,18 +1018,13 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
         </div>
         <div class="flex shrink-0 items-center gap-2">
           {#if rtkEnabled}
-            <button
-              type="button"
-              onclick={() => (rtkExpanded = !rtkExpanded)}
-              class="tap-target p-1.5 -m-1 rounded text-text-muted hover:text-text-main cursor-pointer transition-colors"
+            <IconButton
+              icon={rtkExpanded ? 'expand_less' : 'expand_more'}
+              label={rtkExpanded ? 'Hide RTK settings' : 'Configure RTK'}
               title={rtkExpanded ? 'Hide settings' : 'Configure'}
-              aria-label={rtkExpanded ? 'Hide RTK settings' : 'Configure RTK'}
-              aria-expanded={rtkExpanded}
-            >
-              <span class="material-symbols-outlined text-base transition-transform {rtkExpanded ? 'rotate-180' : ''}">
-                expand_more
-              </span>
-            </button>
+              expanded={rtkExpanded}
+              onclick={() => (rtkExpanded = !rtkExpanded)}
+            />
           {/if}
           <Toggle
             checked={rtkEnabled}
@@ -1054,26 +1041,15 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
       <div class="py-4 border-b border-border space-y-4">
         <!-- Sub-tabs: Simple | Advance -->
         <div class="flex items-center justify-between flex-wrap gap-2">
-          <div class="inline-flex p-1.5 sm:p-1 rounded-lg bg-surface-2 border border-border">
-            <button
-              type="button"
-              onclick={() => handleSetRtkMode('simple')}
-              class="px-3 py-1 rounded text-xs font-medium transition-colors cursor-pointer {rtkMode === 'simple'
-                ? 'bg-primary text-white shadow-sm'
-                : 'text-text-muted hover:text-text-main'}"
-            >
-              Simple
-            </button>
-            <button
-              type="button"
-              onclick={() => handleSetRtkMode('advance')}
-              class="px-3 py-1 rounded text-xs font-medium transition-colors cursor-pointer {rtkMode === 'advance'
-                ? 'bg-primary text-white shadow-sm'
-                : 'text-text-muted hover:text-text-main'}"
-            >
-              Advance
-            </button>
-          </div>
+          <SegmentedControl
+            value={rtkMode}
+            options={[
+              { value: 'simple', label: 'Simple' },
+              { value: 'advance', label: 'Advance' },
+            ]}
+            ariaLabel="RTK configuration mode"
+            onChange={(v) => handleSetRtkMode(v as typeof rtkMode)}
+          />
           <span class="text-xs text-text-muted font-mono">mode: {rtkMode}</span>
         </div>
 
@@ -1083,24 +1059,16 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
             <!-- Intensity pills -->
             <div>
               <p class="text-xs font-medium text-text-muted mb-2">Compression Intensity</p>
-              <div class="flex items-center gap-2 flex-wrap">
-                {#each [
-                  { id: 'minimal', label: 'Minimal', desc: 'Preserve maximal context (2x lines & chars)' },
-                  { id: 'standard', label: 'Standard', desc: 'Balanced token savings & context' },
-                  { id: 'aggressive', label: 'Aggressive', desc: 'Maximum compression (50% lines & chars)' }
-                ] as item}
-                  <button
-                    type="button"
-                    onclick={() => handleSelectRtkIntensity(item.id as any)}
-                    class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer {rtkIntensity === item.id
-                      ? 'bg-primary text-white border-primary shadow-sm'
-                      : 'bg-surface-2 border-border text-text-muted hover:bg-surface-3 hover:text-text-main'}"
-                    title={item.desc}
-                  >
-                    {item.label}
-                  </button>
-                {/each}
-              </div>
+              <SegmentedControl
+                value={rtkIntensity}
+                options={[
+                  { value: 'minimal', label: 'Minimal' },
+                  { value: 'standard', label: 'Standard' },
+                  { value: 'aggressive', label: 'Aggressive' },
+                ]}
+                ariaLabel="Compression intensity"
+                onChange={(v) => handleSelectRtkIntensity(v as typeof rtkIntensity)}
+              />
             </div>
 
             <!-- Quick sliders/inputs -->
@@ -1201,20 +1169,22 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
                 {@const isCatOn = rtkCategories[group.key] !== false}
                 {@const isExpanded = !!expandedFilterCategories[group.key]}
 
-                <div class="rounded-lg border border-border bg-surface-1 overflow-hidden">
+                <div class="rounded-lg border border-border bg-surface overflow-hidden">
                   <!-- Category Header row -->
                   <div class="flex items-center justify-between p-2.5 bg-surface-2/40 hover:bg-surface-2 transition-colors">
                     <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                      <button
-                        type="button"
+                      <IconButton
+                        icon={isExpanded ? 'expand_more' : 'chevron_right'}
+                        label={isExpanded ? 'Collapse' : 'Expand'}
+                        size="sm"
                         onclick={() => toggleFilterCategoryExpand(group.key)}
-                        class="p-0.5 rounded text-text-muted hover:text-text-main cursor-pointer"
-                        title={isExpanded ? 'Collapse' : 'Expand'}
-                      >
-                        <span class="material-symbols-outlined text-base transition-transform {isExpanded ? 'rotate-90' : ''}">
-                          chevron_right
-                        </span>
-                      </button>
+                      />
+                      <!-- Not Button.svelte: this disclosure trigger carries two lines
+                           of content (label+badge, then a description paragraph),
+                           which does not fit Button's fixed single-row height scale
+                           (h-7/h-9). The adjacent IconButton already owns the same
+                           toggleFilterCategoryExpand action with an accessible name;
+                           this is purely a larger click target over the text. -->
                       <button type="button" class="min-w-0 flex-1 text-left cursor-pointer bg-transparent border-0 p-0" onclick={() => toggleFilterCategoryExpand(group.key)}>
                         <div class="flex items-center gap-2">
                           <span class="text-xs font-semibold text-text-main">{group.label}</span>
@@ -1239,7 +1209,7 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
 
                   <!-- Expanded individual filters list -->
                   {#if isExpanded}
-                    <div class="p-3 border-t border-border/60 bg-surface-1 grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div class="p-3 border-t border-border/60 bg-surface grid grid-cols-1 md:grid-cols-2 gap-2">
                       {#each catFilters as f (f.id)}
                         {@const isFilterOn = rtkFilters[f.id] !== undefined ? rtkFilters[f.id] : isCatOn}
                         <div class="flex items-start justify-between p-2 rounded border border-border/50 bg-surface-2/30 hover:bg-surface-2/60 transition-colors gap-2">
@@ -1269,23 +1239,17 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
                 <p class="text-xs font-medium text-text-main">Raw Output Retention</p>
                 <p class="text-[11px] text-text-muted">Retain uncompressed raw tool execution outputs for debugging</p>
               </div>
-              <div class="flex items-center gap-1.5">
-                {#each [
-                  { id: 'never', label: 'Never' },
-                  { id: 'failures', label: 'On Failures' },
-                  { id: 'always', label: 'Always' }
-                ] as ret}
-                  <button
-                    type="button"
-                    onclick={() => handleSelectRtkRetention(ret.id as any)}
-                    class="px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer {rtkRawRetention === ret.id
-                      ? 'bg-primary text-white border-primary'
-                      : 'bg-surface-1 border-border text-text-muted hover:bg-surface-2'}"
-                  >
-                    {ret.label}
-                  </button>
-                {/each}
-              </div>
+              <SegmentedControl
+                value={rtkRawRetention}
+                size="sm"
+                options={[
+                  { value: 'never', label: 'Never' },
+                  { value: 'failures', label: 'On Failures' },
+                  { value: 'always', label: 'Always' },
+                ]}
+                ariaLabel="Raw output retention"
+                onChange={(v) => handleSelectRtkRetention(v as typeof rtkRawRetention)}
+              />
             </div>
 
             <!-- Live Test Bench -->
@@ -1297,27 +1261,15 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
                 </span>
                 <div class="flex items-center gap-1.5">
                   <span class="text-[11px] text-text-muted mr-1">Sample Presets:</span>
-                  <button
-                    type="button"
-                    onclick={() => handleSetRtkPreset('git')}
-                    class="px-2 py-0.5 rounded text-[11px] bg-surface-1 border border-border hover:bg-surface-2 cursor-pointer"
-                  >
+                  <Button variant="outline" size="sm" onclick={() => handleSetRtkPreset('git')}>
                     git diff
-                  </button>
-                  <button
-                    type="button"
-                    onclick={() => handleSetRtkPreset('test')}
-                    class="px-2 py-0.5 rounded text-[11px] bg-surface-1 border border-border hover:bg-surface-2 cursor-pointer"
-                  >
+                  </Button>
+                  <Button variant="outline" size="sm" onclick={() => handleSetRtkPreset('test')}>
                     npm test
-                  </button>
-                  <button
-                    type="button"
-                    onclick={() => handleSetRtkPreset('docker')}
-                    class="px-2 py-0.5 rounded text-[11px] bg-surface-1 border border-border hover:bg-surface-2 cursor-pointer"
-                  >
+                  </Button>
+                  <Button variant="outline" size="sm" onclick={() => handleSetRtkPreset('docker')}>
                     docker logs
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -1325,37 +1277,33 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
                 bind:value={rtkTestInput}
                 rows={4}
                 placeholder="Paste sample tool output here (e.g. git diff, npm test, docker logs)..."
-                class="w-full px-3 py-2 text-xs font-mono rounded bg-surface-1 border border-border focus:outline-none focus:ring-1 focus:ring-primary text-text-main"
+                class="w-full px-3 py-2 text-xs font-mono rounded bg-surface-2 border border-border focus:outline-none focus:ring-1 focus:ring-primary text-text-main"
               ></textarea>
 
               <div class="flex justify-end gap-2">
                 {#if rtkTestInput}
-                  <button
-                    type="button"
-                    onclick={() => { rtkTestInput = ''; rtkTestResult = null; }}
-                    class="px-3 py-1.5 rounded text-xs text-text-muted hover:text-text-main cursor-pointer"
-                  >
+                  <Button variant="ghost" size="sm" onclick={() => { rtkTestInput = ''; rtkTestResult = null; }}>
                     Clear
-                  </button>
+                  </Button>
                 {/if}
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={rtkTestLoading ? '' : 'compress'}
                   onclick={handleRunRtkTest}
                   disabled={rtkTestLoading || !rtkTestInput.trim()}
-                  class="px-4 py-1.5 rounded-lg text-xs font-medium bg-primary text-white hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer flex items-center gap-1.5 shadow-sm"
                 >
                   {#if rtkTestLoading}
                     <span class="material-symbols-outlined text-sm animate-spin">refresh</span>
                     Compressing...
                   {:else}
-                    <span class="material-symbols-outlined text-sm">compress</span>
                     Compress Output
                   {/if}
-                </button>
+                </Button>
               </div>
 
               {#if rtkTestResult}
-                <div class="mt-3 p-3 rounded-lg bg-surface-1 border border-border space-y-3">
+                <div class="mt-3 p-3 rounded-lg bg-surface border border-border space-y-3">
                   <!-- Metrics header -->
                   <div class="flex items-center justify-between flex-wrap gap-2 text-xs">
                     <div class="flex items-center gap-2">
@@ -1381,13 +1329,9 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
                   <!-- Compressed Output Preview -->
                   <div class="relative">
                     <pre class="p-2.5 rounded bg-black/5 dark:bg-white/5 font-mono text-[11px] overflow-auto max-h-48 whitespace-pre-wrap">{rtkTestResult.text}</pre>
-                    <button
-                      type="button"
-                      onclick={() => copyToClipboard(rtkTestResult?.text || '')}
-                      class="absolute top-2 right-2 px-2 py-1 rounded bg-surface-2 border border-border text-[10px] text-text-muted hover:text-text-main cursor-pointer"
-                    >
+                    <Button variant="ghost" size="sm" class="absolute top-2 right-2" onclick={() => copyToClipboard(rtkTestResult?.text || '')}>
                       Copy
-                    </button>
+                    </Button>
                   </div>
                 </div>
               {/if}
@@ -1477,28 +1421,19 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
           >
             {headroomStatusLabel}
           </span>
-          <button
-            type="button"
-            onclick={() => (isHeadroomModalOpen = true)}
-            class="text-xs text-primary underline hover:opacity-80 cursor-pointer"
-          >
+          <Button variant="ghost" size="sm" onclick={() => (isHeadroomModalOpen = true)}>
             {headroomActive ? 'Manage' : 'Setup'}
-          </button>
+          </Button>
         </div>
         <div class="flex shrink-0 items-center gap-2">
           {#if headroomStatus.installed}
-            <button
-              type="button"
-              onclick={() => (headroomExpanded = !headroomExpanded)}
-              class="tap-target p-1.5 -m-1 rounded text-text-muted hover:text-text-main cursor-pointer transition-colors"
+            <IconButton
+              icon={headroomExpanded ? 'expand_less' : 'expand_more'}
+              label={headroomExpanded ? 'Hide Headroom settings' : 'Configure Headroom'}
               title={headroomExpanded ? 'Hide settings' : 'Configure'}
-              aria-label={headroomExpanded ? 'Hide Headroom settings' : 'Configure Headroom'}
-              aria-expanded={headroomExpanded}
-            >
-              <span class="material-symbols-outlined text-base transition-transform {headroomExpanded ? 'rotate-180' : ''}">
-                expand_more
-              </span>
-            </button>
+              expanded={headroomExpanded}
+              onclick={() => (headroomExpanded = !headroomExpanded)}
+            />
           {/if}
           <Toggle
             checked={headroomEnabled}
@@ -1550,15 +1485,16 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
                   onChange={() => toggleExtraActive(extra, !active)}
                 />
                 <span class="font-medium">[{extra}]</span>
-                <button
-                  type="button"
+                <Button
+                  variant="danger-soft"
+                  size="sm"
+                  class="ml-1"
                   onclick={() => handleRemoveExtra(extra)}
                   disabled={removingExtra === extra}
-                  class="ml-1 text-red-600 dark:text-red-400 underline hover:opacity-80 disabled:opacity-50 cursor-pointer"
                   title={`Uninstall [${extra}]`}
                 >
                   {removingExtra === extra ? 'Uninstalling…' : 'Uninstall'}
-                </button>
+                </Button>
               </div>
             {:else}
               <label
@@ -1579,14 +1515,9 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
           {/each}
 
           {#if pendingExtras.length > 0}
-            <button
-              type="button"
-              onclick={handleInstallExtras}
-              disabled={extrasActionLoading}
-              class="px-2.5 py-1 rounded text-xs font-medium bg-primary text-white hover:bg-primary/90 disabled:opacity-50 transition-colors cursor-pointer"
-            >
+            <Button variant="primary" size="sm" onclick={handleInstallExtras} disabled={extrasActionLoading}>
               {extrasActionLoading ? 'Installing…' : `Install (${pendingExtras.length})`}
-            </button>
+            </Button>
           {/if}
         </div>
 
@@ -1628,18 +1559,13 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
         </div>
         <div class="flex shrink-0 items-center gap-2">
           {#if cavemanEnabled}
-            <button
-              type="button"
-              onclick={() => (cavemanExpanded = !cavemanExpanded)}
-              class="tap-target p-1.5 -m-1 rounded text-text-muted hover:text-text-main cursor-pointer transition-colors"
+            <IconButton
+              icon={cavemanExpanded ? 'expand_less' : 'expand_more'}
+              label={cavemanExpanded ? 'Hide Caveman settings' : 'Configure Caveman'}
               title={cavemanExpanded ? 'Hide settings' : 'Configure'}
-              aria-label={cavemanExpanded ? 'Hide Caveman settings' : 'Configure Caveman'}
-              aria-expanded={cavemanExpanded}
-            >
-              <span class="material-symbols-outlined text-base transition-transform {cavemanExpanded ? 'rotate-180' : ''}">
-                expand_more
-              </span>
-            </button>
+              expanded={cavemanExpanded}
+              onclick={() => (cavemanExpanded = !cavemanExpanded)}
+            />
           {/if}
           <Toggle
             checked={cavemanEnabled}
@@ -1656,26 +1582,15 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
       <div class="pt-2 pb-4 border-b border-border space-y-4">
         <!-- Sub-tabs: Simple | Advance -->
         <div class="flex items-center justify-between flex-wrap gap-2">
-          <div class="inline-flex p-1.5 sm:p-1 rounded-lg bg-surface-2 border border-border">
-            <button
-              type="button"
-              onclick={() => handleSetCavemanMode('simple')}
-              class="px-3 py-1 rounded text-xs font-medium transition-colors cursor-pointer {cavemanMode === 'simple'
-                ? 'bg-primary text-white shadow-sm'
-                : 'text-text-muted hover:text-text-main'}"
-            >
-              Simple
-            </button>
-            <button
-              type="button"
-              onclick={() => handleSetCavemanMode('advance')}
-              class="px-3 py-1 rounded text-xs font-medium transition-colors cursor-pointer {cavemanMode === 'advance'
-                ? 'bg-primary text-white shadow-sm'
-                : 'text-text-muted hover:text-text-main'}"
-            >
-              Advance
-            </button>
-          </div>
+          <SegmentedControl
+            value={cavemanMode}
+            options={[
+              { value: 'simple', label: 'Simple' },
+              { value: 'advance', label: 'Advance' },
+            ]}
+            ariaLabel="Caveman configuration mode"
+            onChange={(v) => handleSetCavemanMode(v as typeof cavemanMode)}
+          />
           <span class="text-xs text-text-muted font-mono">mode: {cavemanMode}</span>
         </div>
 
@@ -1686,20 +1601,12 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <p class="text-xs font-medium text-text-muted mb-2">Terseness Intensity</p>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  {#each visibleCavemanLevels as lvl (lvl.id)}
-                    <button
-                      type="button"
-                      onclick={() => handleSelectCavemanLevel(lvl.id)}
-                      class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer {cavemanLevel === lvl.id
-                        ? 'bg-primary text-white border-primary shadow-sm'
-                        : 'bg-surface-2 border-border text-text-muted hover:bg-surface-3 hover:text-text-main'}"
-                      title={lvl.desc}
-                    >
-                      {lvl.label}
-                    </button>
-                  {/each}
-                </div>
+                <SegmentedControl
+                  value={cavemanLevel}
+                  options={visibleCavemanLevels.map((lvl) => ({ value: lvl.id, label: lvl.label }))}
+                  ariaLabel="Terseness intensity"
+                  onChange={(v) => handleSelectCavemanLevel(v)}
+                />
                 <p class="text-[11px] text-primary mt-1.5">
                   {CAVEMAN_LEVELS.find((lvl) => lvl.id === cavemanLevel)?.desc || ''}
                 </p>
@@ -1707,22 +1614,15 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
 
               <div>
                 <p class="text-xs font-medium text-text-muted mb-2">System Prompt Language</p>
-                <div class="flex items-center gap-2">
-                  {#each [
-                    { id: 'en', label: 'English' },
-                    { id: 'id', label: 'Bahasa Indonesia' }
-                  ] as lang}
-                    <button
-                      type="button"
-                      onclick={() => handleSelectCavemanLanguage(lang.id)}
-                      class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer {cavemanLanguage === lang.id
-                        ? 'bg-primary text-white border-primary shadow-sm'
-                        : 'bg-surface-2 border-border text-text-muted hover:bg-surface-3 hover:text-text-main'}"
-                    >
-                      {lang.label}
-                    </button>
-                  {/each}
-                </div>
+                <SegmentedControl
+                  value={cavemanLanguage}
+                  options={[
+                    { value: 'en', label: 'English' },
+                    { value: 'id', label: 'Bahasa Indonesia' },
+                  ]}
+                  ariaLabel="System prompt language"
+                  onChange={(v) => handleSelectCavemanLanguage(v)}
+                />
               </div>
             </div>
 
@@ -1753,17 +1653,13 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
                   Injected System Prompt Preview
                 </span>
                 {#if cavemanPromptPreview}
-                  <button
-                    type="button"
-                    onclick={() => copyToClipboard(cavemanPromptPreview)}
-                    class="px-2 py-0.5 rounded bg-surface-1 border border-border text-[10px] text-text-muted hover:text-text-main cursor-pointer"
-                  >
+                  <Button variant="ghost" size="sm" onclick={() => copyToClipboard(cavemanPromptPreview)}>
                     Copy Prompt
-                  </button>
+                  </Button>
                 {/if}
               </div>
               {#if cavemanPreviewLoading}
-                <div class="p-3 text-xs text-text-muted font-mono bg-surface-1 rounded border border-border animate-pulse">
+                <div class="p-3 text-xs text-text-muted font-mono bg-surface rounded border border-border animate-pulse">
                   Loading system prompt...
                 </div>
               {:else}
@@ -1789,21 +1685,17 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
             </div>
 
             <!-- Custom Protected Keywords input -->
-            <div class="flex flex-col gap-1.5 pt-2 border-t border-border/60">
-              <label for="caveman-keywords" class="text-xs font-medium text-text-muted">
-                Custom Protected Keywords (never stripped)
-              </label>
-              <input
+            <div class="pt-2 border-t border-border/60">
+              <Input
                 id="caveman-keywords"
-                type="text"
+                label="Custom Protected Keywords (never stripped)"
+                size="sm"
                 bind:value={cavemanPreserveKeywords}
                 onblur={handleCavemanPreserveKeywordsBlur}
                 placeholder="e.g. please, thank you, exact"
-                class="w-full px-3 py-1.5 rounded-lg bg-surface-1 border border-border text-xs focus:outline-none focus:ring-1 focus:ring-primary text-text-main font-mono"
+                hint="Comma-separated words that will be preserved intact if found in user prompts."
+                inputClass="font-mono"
               />
-              <p class="text-[10px] text-text-muted">
-                Comma-separated words that will be preserved intact if found in user prompts.
-              </p>
             </div>
 
             <!-- Live Prompt Compressor Bench -->
@@ -1815,27 +1707,15 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
                 </span>
                 <div class="flex items-center gap-1.5">
                   <span class="text-[11px] text-text-muted mr-1">Sample Presets:</span>
-                  <button
-                    type="button"
-                    onclick={() => handleSetCavemanPreset('polite')}
-                    class="px-2 py-0.5 rounded text-[11px] bg-surface-1 border border-border hover:bg-surface-2 cursor-pointer"
-                  >
+                  <Button variant="outline" size="sm" onclick={() => handleSetCavemanPreset('polite')}>
                     Polite Query
-                  </button>
-                  <button
-                    type="button"
-                    onclick={() => handleSetCavemanPreset('troubleshoot')}
-                    class="px-2 py-0.5 rounded text-[11px] bg-surface-1 border border-border hover:bg-surface-2 cursor-pointer"
-                  >
+                  </Button>
+                  <Button variant="outline" size="sm" onclick={() => handleSetCavemanPreset('troubleshoot')}>
                     Troubleshooting
-                  </button>
-                  <button
-                    type="button"
-                    onclick={() => handleSetCavemanPreset('indonesia')}
-                    class="px-2 py-0.5 rounded text-[11px] bg-surface-1 border border-border hover:bg-surface-2 cursor-pointer"
-                  >
+                  </Button>
+                  <Button variant="outline" size="sm" onclick={() => handleSetCavemanPreset('indonesia')}>
                     Bahasa Indonesia
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -1843,37 +1723,33 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
                 bind:value={cavemanTestInput}
                 rows={3}
                 placeholder="Type user message here to test input pre-compression (e.g. 'Hello, please help me to...')"
-                class="w-full px-3 py-2 text-xs font-mono rounded bg-surface-1 border border-border focus:outline-none focus:ring-1 focus:ring-primary text-text-main"
+                class="w-full px-3 py-2 text-xs font-mono rounded bg-surface-2 border border-border focus:outline-none focus:ring-1 focus:ring-primary text-text-main"
               ></textarea>
 
               <div class="flex justify-end gap-2">
                 {#if cavemanTestInput}
-                  <button
-                    type="button"
-                    onclick={() => { cavemanTestInput = ''; cavemanTestResult = null; }}
-                    class="px-3 py-1.5 rounded text-xs text-text-muted hover:text-text-main cursor-pointer"
-                  >
+                  <Button variant="ghost" size="sm" onclick={() => { cavemanTestInput = ''; cavemanTestResult = null; }}>
                     Clear
-                  </button>
+                  </Button>
                 {/if}
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={cavemanTestLoading ? '' : 'bolt'}
                   onclick={handleRunCavemanTest}
                   disabled={cavemanTestLoading || !cavemanTestInput.trim()}
-                  class="px-4 py-1.5 rounded-lg text-xs font-medium bg-primary text-white hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer flex items-center gap-1.5 shadow-sm"
                 >
                   {#if cavemanTestLoading}
                     <span class="material-symbols-outlined text-sm animate-spin">refresh</span>
                     Compressing...
                   {:else}
-                    <span class="material-symbols-outlined text-sm">bolt</span>
                     Compress Prompt
                   {/if}
-                </button>
+                </Button>
               </div>
 
               {#if cavemanTestResult}
-                <div class="mt-3 p-3 rounded-lg bg-surface-1 border border-border space-y-3">
+                <div class="mt-3 p-3 rounded-lg bg-surface border border-border space-y-3">
                   <!-- Metrics header -->
                   <div class="flex items-center justify-between flex-wrap gap-2 text-xs">
                     <span class="text-xs font-medium text-text-muted">Compressed Result:</span>
@@ -1892,13 +1768,9 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
                   <!-- Compressed Text -->
                   <div class="relative">
                     <pre class="p-2.5 rounded bg-black/5 dark:bg-white/5 font-mono text-[11px] overflow-auto max-h-36 whitespace-pre-wrap">{cavemanTestResult.text}</pre>
-                    <button
-                      type="button"
-                      onclick={() => copyToClipboard(cavemanTestResult?.text || '')}
-                      class="absolute top-2 right-2 px-2 py-1 rounded bg-surface-2 border border-border text-[10px] text-text-muted hover:text-text-main cursor-pointer"
-                    >
+                    <Button variant="ghost" size="sm" class="absolute top-2 right-2" onclick={() => copyToClipboard(cavemanTestResult?.text || '')}>
                       Copy
-                    </button>
+                    </Button>
                   </div>
                 </div>
               {/if}
@@ -1929,18 +1801,13 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
         </div>
         <div class="flex shrink-0 items-center gap-2">
           {#if ponytailEnabled}
-            <button
-              type="button"
-              onclick={() => (ponytailExpanded = !ponytailExpanded)}
-              class="tap-target p-1.5 -m-1 rounded text-text-muted hover:text-text-main cursor-pointer transition-colors"
+            <IconButton
+              icon={ponytailExpanded ? 'expand_less' : 'expand_more'}
+              label={ponytailExpanded ? 'Hide Ponytail settings' : 'Configure Ponytail'}
               title={ponytailExpanded ? 'Hide settings' : 'Configure'}
-              aria-label={ponytailExpanded ? 'Hide Ponytail settings' : 'Configure Ponytail'}
-              aria-expanded={ponytailExpanded}
-            >
-              <span class="material-symbols-outlined text-base transition-transform {ponytailExpanded ? 'rotate-180' : ''}">
-                expand_more
-              </span>
-            </button>
+              expanded={ponytailExpanded}
+              onclick={() => (ponytailExpanded = !ponytailExpanded)}
+            />
           {/if}
           <Toggle
             checked={ponytailEnabled}
@@ -1957,20 +1824,13 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
       <div class="py-3 px-4 rounded-lg bg-surface-2/40 border border-border mt-3 space-y-2">
         <div class="flex items-center justify-between flex-wrap gap-2">
           <span class="text-xs font-medium text-text-muted">Ponytail Strategy:</span>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            {#each PONYTAIL_LEVELS as lvl (lvl.id)}
-              <button
-                type="button"
-                onclick={() => handleSelectPonytailLevel(lvl.id)}
-                class="px-3 py-1.5 rounded text-xs font-medium border transition-colors cursor-pointer {ponytailLevel === lvl.id
-                  ? 'bg-primary text-white border-primary shadow-sm'
-                  : 'bg-surface-2 border-border text-text-muted hover:bg-surface-3'}"
-                title={lvl.desc}
-              >
-                {lvl.label}
-              </button>
-            {/each}
-          </div>
+          <SegmentedControl
+            value={ponytailLevel}
+            size="sm"
+            options={PONYTAIL_LEVELS.map((lvl) => ({ value: lvl.id, label: lvl.label }))}
+            ariaLabel="Ponytail strategy"
+            onChange={(v) => handleSelectPonytailLevel(v)}
+          />
         </div>
         <p class="text-xs text-primary">
           {PONYTAIL_LEVELS.find((lvl) => lvl.id === ponytailLevel)?.desc || ''}
@@ -1999,18 +1859,13 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
         </div>
         <div class="flex shrink-0 items-center gap-2">
           {#if adhdEnabled}
-            <button
-              type="button"
-              onclick={() => (adhdExpanded = !adhdExpanded)}
-              class="tap-target p-1.5 -m-1 rounded text-text-muted hover:text-text-main cursor-pointer transition-colors"
+            <IconButton
+              icon={adhdExpanded ? 'expand_less' : 'expand_more'}
+              label={adhdExpanded ? 'Hide ADHD settings' : 'Configure ADHD'}
               title={adhdExpanded ? 'Hide settings' : 'Configure'}
-              aria-label={adhdExpanded ? 'Hide ADHD settings' : 'Configure ADHD'}
-              aria-expanded={adhdExpanded}
-            >
-              <span class="material-symbols-outlined text-base transition-transform {adhdExpanded ? 'rotate-180' : ''}">
-                expand_more
-              </span>
-            </button>
+              expanded={adhdExpanded}
+              onclick={() => (adhdExpanded = !adhdExpanded)}
+            />
           {/if}
           <Toggle
             checked={adhdEnabled}
@@ -2027,20 +1882,13 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
       <div class="py-3 px-4 rounded-lg bg-surface-2/40 border border-border mt-3 space-y-2">
         <div class="flex items-center justify-between flex-wrap gap-2">
           <span class="text-xs font-medium text-text-muted">ADHD Style Intensity:</span>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            {#each ADHD_LEVELS as lvl (lvl.id)}
-              <button
-                type="button"
-                onclick={() => handleSelectADHDLevel(lvl.id)}
-                class="px-3 py-1.5 rounded text-xs font-medium border transition-colors cursor-pointer {adhdLevel === lvl.id
-                  ? 'bg-primary text-white border-primary shadow-sm'
-                  : 'bg-surface-2 border-border text-text-muted hover:bg-surface-3'}"
-                title={lvl.desc}
-              >
-                {lvl.label}
-              </button>
-            {/each}
-          </div>
+          <SegmentedControl
+            value={adhdLevel}
+            size="sm"
+            options={ADHD_LEVELS.map((lvl) => ({ value: lvl.id, label: lvl.label }))}
+            ariaLabel="ADHD style intensity"
+            onChange={(v) => handleSelectADHDLevel(v)}
+          />
         </div>
         <p class="text-xs text-primary">
           {ADHD_LEVELS.find((lvl) => lvl.id === adhdLevel)?.desc || ''}
@@ -2079,7 +1927,7 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
             bind:value={systemPromptPrefix}
             rows="2"
             placeholder="House style, language, conventions — read before anything else"
-            class="w-full px-3 py-2 rounded-lg bg-surface-1 border border-border text-sm font-mono resize-y focus:outline-none focus:ring-2 focus:ring-primary/40"
+            class="w-full px-3 py-2 rounded-lg bg-surface-2 border border-border text-sm font-mono resize-y focus:outline-none focus:ring-2 focus:ring-primary/40"
           ></textarea>
         </div>
         <div class="space-y-1">
@@ -2089,18 +1937,14 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
             bind:value={systemPromptSuffix}
             rows="2"
             placeholder="Last word the model reads — e.g. always answer in Vietnamese"
-            class="w-full px-3 py-2 rounded-lg bg-surface-1 border border-border text-sm font-mono resize-y focus:outline-none focus:ring-2 focus:ring-primary/40"
+            class="w-full px-3 py-2 rounded-lg bg-surface-2 border border-border text-sm font-mono resize-y focus:outline-none focus:ring-2 focus:ring-primary/40"
           ></textarea>
         </div>
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <p class="text-xs text-text-muted">Applied to chat, Responses and Claude requests alike.</p>
-          <button
-            type="button"
-            onclick={saveSystemPrompt}
-            class="px-3 py-1.5 rounded text-xs font-medium bg-primary text-white hover:opacity-90 transition-opacity cursor-pointer"
-          >
+          <Button variant="primary" size="sm" onclick={saveSystemPrompt}>
             Save prompt
-          </button>
+          </Button>
         </div>
       </div>
     {/if}
@@ -2240,6 +2084,14 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
 
     <div class="flex flex-col gap-1">
       <p class="text-sm font-medium">Compression engine</p>
+      <!-- Not SegmentedControl: each option here carries a title plus a
+           description line, which SegmentedControl's single-line label prop
+           cannot render. Not Button: its fixed single-row height scale
+           (h-7/h-9) does not fit two lines of content without an !important
+           override of the component's own size, which the design system
+           forbids (AGENTS.md §6.I.2). Kept as a hand-built radio-card group
+           with correct role="group"/aria-pressed semantics and only
+           documented tokens (bg-surface-2/3, border-border, text-primary). -->
       <div class="flex gap-2" role="group" aria-label="Compression engine">
         <button
           type="button"
@@ -2269,33 +2121,24 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
         external proxy adds semantic compression but must be running at the URL below.
       </p>
     </div>
-    <div class="flex flex-col gap-1">
-      <p class="text-sm font-medium">Proxy URL</p>
-      <input
-        type="text"
-        bind:value={headroomUrl}
-        onblur={handleHeadroomUrlBlur}
-        placeholder="http://localhost:8787"
-        class="w-full px-3 py-2 rounded-lg bg-surface-2 border border-border font-mono text-sm focus:outline-none focus:ring-1 focus:ring-primary text-text-main"
-      />
-      <p class="text-xs text-text-muted">
-        Use a local proxy for Start/Stop, or an external Docker sidecar like http://headroom:8787.
-      </p>
-    </div>
+    <Input
+      label="Proxy URL"
+      bind:value={headroomUrl}
+      onblur={handleHeadroomUrlBlur}
+      placeholder="http://localhost:8787"
+      hint="Use a local proxy for Start/Stop, or an external Docker sidecar like http://headroom:8787."
+      inputClass="font-mono"
+    />
 
-    <div class="flex flex-col gap-1">
-      <p class="text-sm font-medium">Timeout (ms)</p>
-      <input
-        type="number"
-        bind:value={headroomTimeoutMs}
-        onblur={handleHeadroomTimeoutBlur}
-        placeholder="3000"
-        class="w-full px-3 py-2 rounded-lg bg-surface-2 border border-border font-mono text-sm focus:outline-none focus:ring-1 focus:ring-primary text-text-main"
-      />
-      <p class="text-xs text-text-muted">
-        Request timeout in milliseconds. Defaults to 3000 ms.
-      </p>
-    </div>
+    <Input
+      label="Timeout (ms)"
+      type="number"
+      bind:value={headroomTimeoutMs}
+      onblur={handleHeadroomTimeoutBlur}
+      placeholder="3000"
+      hint="Request timeout in milliseconds. Defaults to 3000 ms."
+      inputClass="font-mono"
+    />
 
     <div class="flex items-center justify-between py-2 border-t border-border">
       <div>
@@ -2384,41 +2227,16 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
 </Modal>
 
 <!-- MODAL: Confirmation for Extras -->
-{#if extrasConfirm}
-  <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-    onclick={(e) => {
-      if (e.target === e.currentTarget) extrasConfirm = null
-    }}
-  >
-    <div class="w-full max-w-sm p-6 rounded-2xl bg-surface border border-border shadow-2xl space-y-4">
-      <div class="space-y-1">
-        <h3 class="text-base font-bold text-text-main">{extrasConfirm.title}</h3>
-        <p class="text-sm text-text-muted">{extrasConfirm.message}</p>
-      </div>
-      <div class="flex gap-2 justify-end pt-2">
-        <button
-          type="button"
-          onclick={() => (extrasConfirm = null)}
-          class="px-4 py-2 rounded-lg border border-border text-text-main hover:bg-surface-2 transition-colors text-sm font-medium cursor-pointer"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onclick={() => {
-            const fn = extrasConfirm?.onConfirm
-            extrasConfirm = null
-            fn?.()
-          }}
-          class="px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors cursor-pointer {extrasConfirm.variant ===
-          'danger'
-            ? 'bg-danger hover:bg-danger/80'
-            : 'bg-primary hover:bg-primary/90'}"
-        >
-          {extrasConfirm.confirmText}
-        </button>
-      </div>
-    </div>
-  </div>
-{/if}
+<ConfirmModal
+  isOpen={!!extrasConfirm}
+  title={extrasConfirm?.title ?? ''}
+  message={extrasConfirm?.message ?? ''}
+  confirmText={extrasConfirm?.confirmText ?? 'Confirm'}
+  variant={extrasConfirm?.variant === 'danger' ? 'danger' : 'primary'}
+  onClose={() => (extrasConfirm = null)}
+  onConfirm={() => {
+    const fn = extrasConfirm?.onConfirm
+    extrasConfirm = null
+    fn?.()
+  }}
+/>

@@ -44,7 +44,8 @@ describe('media provider add connection', () => {
         (res) => res.url().endsWith('/api/connections') && res.request().method() === 'POST',
       )
 
-      await page.getByRole('button', { name: 'Add Connection', exact: true }).click()
+      await page.getByRole('dialog', { name: 'Add Stability AI Connection' })
+        .getByRole('button', { name: 'Add Connection', exact: true }).click()
 
       const [req, res] = await Promise.all([reqPromise, resPromise])
       expect(res.ok()).toBe(true)

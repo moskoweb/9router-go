@@ -4,8 +4,11 @@
 </script>
 
 <script lang="ts">
-  import { Info, Search, X } from 'lucide-svelte'
+  import { Info, Search } from 'lucide-svelte'
   import { api, type Combo, type ProviderConnection, type ProviderNode } from '../../api/client'
+  import IconButton from '../../lib/ui/IconButton.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import Modal from '../../lib/ui/Modal.svelte'
   import ModelPill from './ModelPill.svelte'
   import ProviderArtwork from '../providers/ProviderArtwork.svelte'
   import {
@@ -18,7 +21,6 @@
   import { EMPTY_PICKER_EXTRAS, loadPickerExtras } from './pickerExtras'
   import { emailPrivacy, formatEmailLabel } from '../../lib/privacy'
   import { parseSearchQuery } from '../../lib/modelSearchFilter'
-  import { pushEscapeHandler } from '../../lib/ui/escapeStack'
 
   interface Props {
     isOpen: boolean
@@ -92,14 +94,6 @@
     }
   })
 
-  // The picker opens over Create/Edit Combo. Registering on the shared stack
-  // makes Escape close the picker alone; without it the dialog underneath
-  // took the key and closed, leaving the picker floating over nothing.
-  $effect(() => {
-    if (!isOpen) return
-    return pushEscapeHandler(() => onClose())
-  })
-
   let groups = $derived(
     resolveModelPickerGroups(connections, providerNodes, {
       modelAliases: modelAliases ?? fetchedExtras.modelAliases,
@@ -129,60 +123,25 @@
   function clearSearch() {
     searchQuery = ''
   }
+
+  let modalTitle = $derived(
+    target === 'vision'
+      ? 'Add Vision Model'
+      : target === 'audio'
+        ? 'Add Audio Model'
+        : target === 'judge'
+          ? 'Select Judge Model'
+          : target === 'router'
+            ? 'Select System One Router'
+            : target === 'key'
+              ? 'Models this key may call'
+              : 'Add Model to Combo'
+  )
 </script>
 
-{#if isOpen}
-  <div class="fixed inset-0 z-[70] flex items-center justify-center p-4">
-    <!-- Overlay -->
-    <div class="absolute inset-0 bg-black/50 backdrop-blur-[2px] fade-in" onclick={onClose} aria-hidden="true"></div>
-
-    <div
-      class="relative w-full max-w-md bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-elev)] fade-in overflow-hidden flex flex-col max-h-[85vh] z-10 p-4!"
-      role="dialog"
-      aria-modal="true"
-    >
-      <!-- Header (traffic lights + title) -->
-      <div class="flex items-center justify-between p-2 border-b border-border-subtle -m-4 mb-4">
-        <div class="flex items-center">
-          <div class="hidden md:flex items-center gap-2 mr-4 ml-2">
-            <button
-              type="button"
-              onclick={onClose}
-              aria-label="Close"
-              title="Close"
-              class="w-4 h-4 rounded-full bg-[#FF5F56] hover:brightness-90 transition-all cursor-pointer flex items-center justify-center"
-            >
-              <span class="text-[9px] font-bold text-white leading-none">✕</span>
-            </button>
-            <div class="w-4 h-4 rounded-full bg-[#3a3a3a]/20 dark:bg-white/15 cursor-not-allowed"></div>
-            <div class="w-4 h-4 rounded-full bg-[#3a3a3a]/20 dark:bg-white/15 cursor-not-allowed"></div>
-          </div>
-          <h2 class="text-lg font-semibold text-text-main">
-            {target === 'vision'
-              ? 'Add Vision Model'
-              : target === 'audio'
-                ? 'Add Audio Model'
-                : target === 'judge'
-                  ? 'Select Judge Model'
-                  : target === 'router'
-                    ? 'Select System One Router'
-                    : target === 'key'
-                      ? 'Models this key may call'
-                      : 'Add Model to Combo'}
-          </h2>
-        </div>
-        <button
-          type="button"
-          onclick={onClose}
-          aria-label="Close"
-          class="md:hidden p-1.5 rounded-[10px] text-text-muted hover:bg-surface-2 hover:text-text-main transition-colors"
-        >
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-
+<Modal {isOpen} {onClose} title={modalTitle} size="sm">
       <!-- Info bar -->
-      <div class="flex items-center gap-2 mb-3 px-2.5 py-2 bg-brand-500/10 border border-brand-500/20 rounded-lg text-xs text-text-muted">
+      <div class="-mt-2 flex items-center gap-2 mb-3 px-2.5 py-2 bg-brand-500/10 border border-brand-500/20 rounded-lg text-xs text-text-muted">
         <Info class="w-3.5 h-3.5 text-brand-500 shrink-0" />
         <span>
           {target === 'key'
@@ -194,12 +153,13 @@
       <!-- Search -->
       <div class="mb-3">
         <div class="relative">
-          <Search class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-          <input
+          <Input
             type="text"
+            size="sm"
+            icon="search"
             placeholder="Search models (e.g. claude -haiku, !embed, /regex/)..."
             bind:value={searchQuery}
-            class="w-full bg-surface border border-border rounded pl-8 pr-24 py-1.5 text-xs text-text-main placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-brand-500/50"
+            inputClass="pr-24"
           />
           <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
             {#if parsedQuery.isRegex}
@@ -208,14 +168,7 @@
               <span class="text-[10px] px-1 py-0.2 rounded bg-amber-500/10 text-amber-500 font-mono font-medium">!exclude</span>
             {/if}
             {#if searchQuery}
-              <button
-                type="button"
-                onclick={clearSearch}
-                aria-label="Clear search"
-                class="p-1 rounded text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors"
-              >
-                <X class="w-3.5 h-3.5" />
-              </button>
+              <IconButton icon="close" label="Clear search" size="sm" onclick={clearSearch} />
             {/if}
           </div>
         </div>
@@ -282,6 +235,4 @@
           </div>
         {/if}
       </div>
-    </div>
-  </div>
-{/if}
+</Modal>

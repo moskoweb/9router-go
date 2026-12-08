@@ -2,7 +2,7 @@
   // Port of decolua/9router src/shared/components/Button.js
   import type { Snippet } from 'svelte'
 
-  type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'success'
+  type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'danger-soft' | 'success'
   type Size = 'sm' | 'md' | 'lg'
 
   let {
@@ -16,6 +16,7 @@
     fullWidth = false,
     title = '',
     class: klass = '',
+    el = $bindable(undefined),
     onclick,
     children
   }: {
@@ -29,6 +30,9 @@
     loading?: boolean
     fullWidth?: boolean
     class?: string
+    /** Bindable reference to the underlying <button>, for callers that need
+        to call .focus() on it directly (e.g. moving focus into a dialog). */
+    el?: HTMLButtonElement
     onclick?: (e: MouseEvent) => void
     children?: Snippet
   } = $props()
@@ -41,6 +45,14 @@
       'border border-border text-text-main hover:bg-surface-2 hover:border-brand-500/40',
     ghost: 'text-text-muted hover:bg-surface-2 hover:text-text-main',
     danger: 'bg-danger hover:bg-danger/80 text-white shadow-sm disabled:bg-surface-3 disabled:text-text-muted',
+    // Tinted, not solid — for a destructive action that should not carry the
+    // same visual weight as the primary action on the screen (e.g. a row-level
+    // delete next to a page-level save). Reverse-engineered from three ad-hoc
+    // `variant="outline"` + `!bg-red-500/10 !text-red-600` overrides found in
+    // CliToolsView, ProviderDetailView and ModelBatchBar during the UI audit —
+    // centralizing it here so new call sites reuse this instead of inventing
+    // another `!important` override.
+    'danger-soft': 'bg-danger/10 hover:bg-danger/20 text-danger border border-danger/20 disabled:opacity-50',
     success: 'bg-success hover:bg-success/80 text-white shadow-sm disabled:bg-surface-3 disabled:text-text-muted',
   }
 
@@ -57,17 +69,18 @@
 <button
   {type}
   {title}
+  bind:this={el}
   class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 {variants[variant]} {sizes[size]} {fullWidth ? 'w-full' : ''} {klass}"
   disabled={disabled || loading}
   {onclick}
 >
   {#if loading}
-    <span class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
+    <span aria-hidden="true" class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
   {:else if icon}
-    <span class="material-symbols-outlined text-[18px]">{icon}</span>
+    <span aria-hidden={!!children || !!title} class="material-symbols-outlined text-[18px]">{icon}</span>
   {/if}
   {@render children?.()}
   {#if iconRight && !loading}
-    <span class="material-symbols-outlined text-[18px]">{iconRight}</span>
+    <span aria-hidden="true" class="material-symbols-outlined text-[18px]">{iconRight}</span>
   {/if}
 </button>

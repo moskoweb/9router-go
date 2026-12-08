@@ -16,10 +16,24 @@
   pushed it past both viewport edges once the header wrapped on a phone. It is
   measured against the trigger and clamped to the viewport by
   lib/ui/menuPosition instead (issue #224).
+
+  This stays a bespoke dropdown rather than `lib/ui/Select.svelte`: the
+  trigger has to show both the selected preset label AND, for a custom value,
+  a small "not a preset" chip next to it (see the value chip below), and the
+  panel embeds a whole custom-window form (input + Set button + validation
+  message) below the option list — neither shape fits `Select`'s
+  single-value trigger / flat option-list contract. The trigger and each
+  option row (role="listbox"/"option") are part of that same bespoke listbox
+  chrome, not a `Button`/`IconButton` shape — same documented exception as
+  `ViewSelect.svelte`'s sibling trigger/rows. The custom-window input and its
+  "Set" button are plain form controls, not part of the listbox semantics, so
+  they use `Input`/`Button` like every other form field in this codebase.
 -->
 <script lang="ts">
   import { maxPanelWidth, placePanel, placementStyle } from '../../lib/ui/menuPosition'
   import { portal } from '../../lib/ui/portal'
+  import Input from '../../lib/ui/Input.svelte'
+  import Button from '../../lib/ui/Button.svelte'
   import {
     PERIODS,
     normalizeCustomPeriod,
@@ -129,7 +143,7 @@
     aria-expanded={open}
     onclick={() => (open = !open)}
     onkeydown={onKeydown}
-    class="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text-main shadow-sm transition-colors hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 disabled:opacity-50 sm:text-sm"
+    class="inline-flex items-center gap-2 rounded-[10px] border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text-main shadow-sm transition-colors hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 disabled:opacity-50 sm:text-sm"
   >
     <span>{selectedLabel}</span>
     {#if !isPreset}
@@ -149,7 +163,7 @@
       tabindex="-1"
       style={panelStyle}
       onkeydown={onKeydown}
-      class="fixed z-50 rounded-xl border border-border bg-surface p-1.5 shadow-[var(--shadow-elev)]"
+      class="fixed z-50 rounded-[10px] border border-border bg-surface p-1.5 shadow-[var(--shadow-elev)]"
     >
       {#each options as o (o.value)}
         <button
@@ -157,7 +171,7 @@
           role="option"
           aria-selected={value === o.value}
           onclick={() => select(o.value)}
-          class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs text-text-main transition-colors hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 sm:text-sm"
+          class="flex w-full items-center justify-between rounded-[10px] px-3 py-2 text-left text-xs text-text-main transition-colors hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 sm:text-sm"
         >
           <span>{o.label}</span>
           {#if value === o.value}
@@ -170,23 +184,19 @@
         <div class="mt-1 border-t border-border-subtle px-3 pt-2 pb-1">
           <label for="custom-period" class="text-[11px] font-medium text-text-muted">Custom window</label>
           <div class="mt-1.5 flex items-center gap-1.5">
-            <input
+            <Input
               id="custom-period"
               type="text"
+              size="sm"
               placeholder="14d"
               bind:value={customInput}
               onkeydown={(e) => e.key === 'Enter' && applyCustom()}
-              aria-describedby={customError ? 'period-custom-error' : undefined}
-              aria-invalid={customError ? 'true' : undefined}
-              class="min-w-0 flex-1 rounded-lg border border-border bg-bg px-2 py-1.5 font-code text-xs text-text-main outline-none transition-colors placeholder:text-text-subtle focus:border-brand-500"
+              class="min-w-0 flex-1"
+              inputClass="font-code {customError ? 'ring-1 ring-red-500 border-red-500/40' : ''}"
             />
-            <button
-              type="button"
-              onclick={applyCustom}
-              class="shrink-0 rounded-lg bg-brand-500 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
-            >
+            <Button variant="primary" size="sm" onclick={applyCustom} class="shrink-0">
               Set
-            </button>
+            </Button>
           </div>
           {#if customError}
             <p id="period-custom-error" class="mt-1.5 text-[11px] text-red-600 dark:text-red-400" role="alert">

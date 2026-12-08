@@ -1,6 +1,9 @@
 <script lang="ts">
   import { api, type APIKey } from '../../api/client'
   import Button from '../../lib/ui/Button.svelte'
+  import Combobox from '../../lib/ui/Combobox.svelte'
+  import SegmentedControl from '../../lib/ui/SegmentedControl.svelte'
+  import Input from '../../lib/ui/Input.svelte'
   import {
     diffMessages,
     extractResult,
@@ -338,45 +341,43 @@
   </p>
 
   <div class="flex flex-wrap items-end gap-3">
-    <div class="flex gap-1 rounded-lg border border-border/50 bg-surface-2 p-1" role="tablist" aria-label="Tester mode">
-      {#each [{ id: 'body' as Mode, label: 'Body' }, { id: 'answer' as Mode, label: 'Answer' }, { id: 'scope' as Mode, label: 'Scope' }] as tab (tab.id)}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === tab.id}
-          onclick={() => (mode = tab.id)}
-          class="rounded-md px-3 py-1 text-xs font-medium transition-colors {mode === tab.id
-            ? 'bg-brand-500 text-white shadow-sm'
-            : 'text-text-muted hover:text-text-main'} cursor-pointer"
-        >
-          {tab.label}
-        </button>
-      {/each}
-    </div>
+    <SegmentedControl
+      value={mode}
+      options={[
+        { value: 'body', label: 'Body' },
+        { value: 'answer', label: 'Answer' },
+        { value: 'scope', label: 'Scope' },
+      ]}
+      ariaLabel="Tester mode"
+      onChange={(v) => (mode = v as Mode)}
+    />
 
     <label class="block space-y-1.5">
       <span class="text-xs text-text-muted">API key</span>
-      <select
-        bind:value={keyId}
-        aria-label="API key to test as"
-        class="min-w-[200px] px-3 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs outline-none focus:border-brand-500 cursor-pointer"
-      >
-        <option value="">Global scope only — no key</option>
-        {#each keys as k (k.id)}
-          <option value={k.id}>{k.name || k.keyDisplay || k.id}</option>
-        {/each}
-      </select>
+      <Combobox
+        value={keyId}
+        ariaLabel="API key to test as"
+        size="sm"
+        class="min-w-[200px]"
+        options={[
+          { value: '', label: 'Global scope only — no key' },
+          ...keys.map((k) => ({ value: k.id, label: k.name || k.keyDisplay || k.id })),
+        ]}
+        onChange={(v) => (keyId = v)}
+      />
     </label>
 
     <label class="block space-y-1.5">
       <span class="text-xs text-text-muted">Model id</span>
-      <input
+      <Input
         type="text"
+        size="sm"
         bind:value={modelId}
         list="tester-model-catalog"
         placeholder="deepseek/deepseek-chat"
-        aria-label="Model id to test"
-        class="min-w-[240px] px-3 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs font-code placeholder:text-text-subtle outline-none focus:border-brand-500"
+        ariaLabel="Model id to test"
+        class="min-w-[240px]"
+        inputClass="font-code"
       />
     </label>
     <datalist id="tester-model-catalog">
@@ -398,13 +399,14 @@
 
   <div class="flex flex-wrap gap-2">
     {#each PROBES as probe (probe.label)}
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
         onclick={() => (prompt = probe.text)}
-        class="rounded-full border border-dashed border-border px-3 py-1 text-xs text-text-muted transition-colors hover:border-primary hover:text-primary cursor-pointer"
+        class="!h-auto rounded-full border border-dashed border-border !px-3 !py-1 font-normal hover:!border-primary hover:!text-primary"
       >
         {probe.label}
-      </button>
+      </Button>
     {/each}
   </div>
 

@@ -235,9 +235,18 @@ func startAutoPingScheduler(ctx context.Context, repo *db.Repo, chatH *chat.Chat
 		return
 	}
 	sched := schedule.NewScheduler(
-		schedule.ConfigSourceFromSettings(func() (map[string]any, error) {
-			return repo.GetSettingsRaw()
-		}),
+		schedule.ConfigSourceWithResetWeekdays(
+			schedule.ConfigSourceFromSettings(func() (map[string]any, error) {
+				return repo.GetSettingsRaw()
+			}),
+			func(provider string) map[string]*int {
+				weekdays, err := repo.ResetWeekdaysForProvider(provider)
+				if err != nil {
+					return nil
+				}
+				return weekdays
+			},
+		),
 		schedule.PingFuncFromChat(chatH),
 	)
 	// Opt-in reactive auto-ping ("On reset"): the scheduler decides when a

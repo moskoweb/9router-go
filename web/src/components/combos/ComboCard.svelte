@@ -4,11 +4,15 @@
     Gavel,
     Layers,
     Sparkles,
-    Wand2,
-    X
+    Wand2
   } from 'lucide-svelte'
   import type { Combo, ProviderNode } from '../../api/client'
   import Card from '../../lib/ui/Card.svelte'
+  import Combobox from '../../lib/ui/Combobox.svelte'
+  import Select from '../../lib/ui/Select.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
+  import Button from '../../lib/ui/Button.svelte'
+  import Input from '../../lib/ui/Input.svelte'
   import ComboActionsMenu from './ComboActionsMenu.svelte'
   import {
     BUDGET_CALLS_HELP,
@@ -226,13 +230,13 @@
               {@const res = testData?.results?.[model]}
               {@const isModelActive = isTesting && (testData?.activeModel ? testData.activeModel === model : !res)}
               <code
-                class="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-xs transition-colors {res ? (res.ok ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-medium' : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-400 font-medium') : 'border-transparent bg-black/5 dark:bg-white/5 text-text-muted'}"
+                class="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-xs transition-colors {res ? (res.ok ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-medium' : 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-400 font-medium') : 'border-transparent bg-black/5 dark:bg-white/5 text-text-muted'}"
                 title={res ? (res.ok ? `Alive · ${res.latencyMs}ms` : `Dead · ${res.error || 'Failed'}`) : isModelActive ? 'Testing...' : undefined}
               >
                 {#if isModelActive}
                   <span class="material-symbols-outlined animate-spin text-[12px] text-brand-500">progress_activity</span>
                 {:else if res}
-                  <span class="material-symbols-outlined text-[13px] {res.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+                  <span class="material-symbols-outlined text-[13px] {res.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}">
                     {res.ok ? 'check_circle' : 'cancel'}
                   </span>
                 {/if}
@@ -255,16 +259,17 @@
               </code>
             {/each}
             {#if modelsList.length > 3}
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onclick={(e) => {
                   e.stopPropagation()
                   expandedModels = !expandedModels
                 }}
-                class="text-[11px] font-medium text-brand-500 hover:underline cursor-pointer"
+                class="!h-auto !p-0 !text-[11px] font-medium text-brand-500 hover:underline"
               >
                 {expandedModels ? 'Show less' : `+${modelsList.length - 3} more`}
-              </button>
+              </Button>
             {/if}
             {#if testData?.summary}
               <span class="inline-flex items-center gap-1 ml-1">
@@ -280,24 +285,24 @@
         {#if isFusion}
           <div class="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-medium text-text-muted">Judge</span>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onclick={() => onOpenJudgePicker(combo)}
-              class="inline-flex max-w-full items-center gap-1 rounded border border-dashed border-brand-500/40 px-1.5 py-0.5 font-mono text-[11px] text-brand-500 hover:border-brand-500 hover:bg-brand-500/5 transition-colors cursor-pointer"
+              class="!h-auto max-w-full !gap-1 border border-dashed border-brand-500/40 !px-1.5 !py-0.5 font-mono !text-[11px] text-brand-500 hover:border-brand-500 hover:bg-brand-500/5"
               title="Pick the model that fuses panel answers"
             >
               <Gavel class="w-3 h-3" />
               <span class="truncate">{judgeModel || `Auto — ${modelsList[0] || 'first model'}`}</span>
-            </button>
+            </Button>
             {#if judgeModel}
-              <button
-                type="button"
+              <IconButton
+                icon="close"
+                label="Reset judge to Auto"
+                size="sm"
+                variant="danger"
                 onclick={() => onClearJudge(combo.name)}
-                class="p-0.5 rounded text-text-muted hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
-                title="Reset judge to Auto"
-              >
-                <X class="w-3 h-3" />
-              </button>
+              />
             {/if}
           </div>
         {/if}
@@ -306,24 +311,26 @@
         {#if isSmart}
           <div class="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-medium text-text-muted">Router</span>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onclick={() => onOpenRouterPicker(combo)}
-              class="inline-flex max-w-full items-center gap-1 rounded border border-dashed border-brand-500/40 px-1.5 py-0.5 font-mono text-[11px] text-brand-500 hover:border-brand-500 hover:bg-brand-500/5 transition-colors cursor-pointer"
+              class="!h-auto max-w-full !gap-1 border border-dashed border-brand-500/40 !px-1.5 !py-0.5 font-mono !text-[11px] text-brand-500 hover:border-brand-500 hover:bg-brand-500/5"
               title="Pick the System One model that decides model routing"
             >
               <span class="material-symbols-outlined text-[13px]">psychology</span>
               <span class="truncate">{routerModel || 'Auto — oc/jev-1.13-free'}</span>
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               onclick={() => onOpenPolicyModal(combo)}
-              class="inline-flex items-center gap-1 rounded border border-border/70 bg-black/[0.02] dark:bg-white/[0.02] px-2 py-0.5 text-[11px] text-text-main hover:border-brand-500/50 hover:bg-brand-500/5 transition-colors cursor-pointer"
+              class="!h-auto !gap-1 border border-border/70 bg-black/[0.02] !px-2 !py-0.5 !text-[11px] text-text-main hover:border-brand-500/50 hover:bg-brand-500/5 dark:bg-white/[0.02]"
               title="Configure routing policy and prompt cache retention"
             >
               <span class="material-symbols-outlined text-[13px] text-text-muted">tune</span>
               <span class="font-medium">{policyLabel}</span>
-            </button>
+            </Button>
           </div>
         {/if}
 
@@ -331,145 +338,16 @@
     </div>
 
     <!-- Actions: Strategy selector + Copy/Edit/Delete -->
-    <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3 sm:shrink-0">
+    <div class="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:shrink-0">
       <!-- Strategy dropdown -->
-      <div class="w-full sm:w-[200px]">
-        <select
+      <div class="min-w-0 flex-1 sm:w-[200px]">
+        <Combobox
           value={currentStrategy}
-          onchange={(e) => onSetStrategy(combo, e.currentTarget.value)}
-          class="w-full bg-surface-2 border border-border rounded-lg px-2.5 py-2.5 sm:py-1.5 text-xs text-text-main focus:outline-none focus:border-brand-500 cursor-pointer font-body"
-        >
-          {#each strategyOptions as strategy (strategy.value)}
-            <option value={strategy.value}>{strategy.label}</option>
-          {/each}
-        </select>
-        <!-- Respect stored order: skip the rotation and walk the list as it
-             was arranged. Hidden for the strategies that rank the models
-             themselves (smart, cascade, tokenmaxxing, expiry-first) and would
-             ignore the flag anyway. -->
-        {#if !isSmart && !isCascade && !isTokenmaxxing && !isExpiryFirst}
-          <label
-            class="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[10px] text-text-muted hover:text-text-main select-none"
-            title="Skip the rotation strategy and try models in the order shown. A request that needs vision still floats a capable model to the front."
-          >
-            <input
-              type="checkbox"
-              checked={strategyInfo.respectStoredOrder === true}
-              onchange={(e) => onToggleStoredOrder(combo, e.currentTarget.checked)}
-              class="tap-target size-3 shrink-0 cursor-pointer accent-brand-500"
-            />
-            <span>Respect stored order</span>
-          </label>
-        {/if}
-        <!-- Model response timeout: kept minimal here; the edit modal is the
-             prominent home. The explanation lives in the tooltip. -->
-        <label
-          class="mt-1.5 flex items-center gap-1.5 text-[10px] text-text-muted"
-          title={RESPONSE_TIMEOUT_HELP}
-        >
-          <span class="material-symbols-outlined text-[12px]">timer</span>
-          <span>Response timeout</span>
-          <input
-            type="number"
-            min="0"
-            max={MAX_FIRST_TOKEN_TIMEOUT_SECONDS}
-            step="any"
-            placeholder="Off"
-            aria-label="Model response timeout in seconds"
-            value={timeoutSeconds || ''}
-            onchange={handleResponseTimeoutChange}
-            class="w-14 rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-main focus:outline-none focus:border-brand-500"
-          />
-          <span>s</span>
-        </label>
-        <!-- Call budget: how many requests this combo may serve per window.
-             Blank means unlimited, so a combo written before the field
-             existed behaves exactly as it did. The counter is process-local,
-             so this is a spend limit for the running gateway, not a durable
-             budget that survives a restart. -->
-        <label
-          class="mt-1.5 flex items-center gap-1.5 text-[10px] text-text-muted"
-          title={BUDGET_CALLS_HELP}
-        >
-          <span class="material-symbols-outlined text-[12px]">pacemaker</span>
-          <span>Call budget</span>
-          <input
-            type="number"
-            min="0"
-            max={MAX_BUDGET_CALLS}
-            step="1"
-            placeholder="Off"
-            aria-label="Requests per window for this combo"
-            value={strategyInfo.budgetCalls || ''}
-            onchange={handleBudgetCallsChange}
-            class="w-16 rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-main focus:outline-none focus:border-brand-500"
-          />
-          <span>calls</span>
-        </label>
-        <!-- The window the ceiling spans. Only shown once a ceiling is set,
-             because a window with no ceiling budgets nothing; the backend
-             default of one hour is what the placeholder names. -->
-        {#if strategyInfo.budgetCalls}
-          <label
-            class="mt-1.5 flex items-center gap-1.5 text-[10px] text-text-muted"
-            title={BUDGET_WINDOW_HELP}
-          >
-            <span class="material-symbols-outlined text-[12px]">hourglass_top</span>
-            <span>Window</span>
-            <input
-              type="number"
-              min="1"
-              max={MAX_BUDGET_WINDOW_MINUTES}
-              step="1"
-              placeholder="60"
-              aria-label="Budget window in minutes"
-              value={budgetWindowMinutes}
-              onchange={handleBudgetWindowChange}
-              class="w-14 rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-main focus:outline-none focus:border-brand-500"
-            />
-            <span>min</span>
-          </label>
-        {/if}
-        <!-- Advertised context window mode: min (narrowest seat), max (widest
-             seat), or custom (explicit window regardless of seats). -->
-        <label
-          class="mt-1.5 flex items-center gap-1.5 text-[10px] text-text-muted"
-          title="How this combo advertises its context window in /v1/models. min promises only what every seat can serve; max advertises the widest seat window; custom advertises the explicit window below regardless of what the seats report."
-        >
-          <span class="material-symbols-outlined text-[12px]">fit_screen</span>
-          <span>Window mode</span>
-          <select
-            value={strategyInfo.contextWindowMode || 'min'}
-            onchange={(e) => onSetContextWindowMode(combo, e.currentTarget.value as 'min' | 'max' | 'custom')}
-            class="w-24 rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-main focus:outline-none focus:border-brand-500 cursor-pointer"
-          >
-            <option value="min">min</option>
-            <option value="max">max</option>
-            <option value="custom">custom</option>
-          </select>
-        </label>
-        <!-- Explicit advertised window, only meaningful in custom mode. Blank
-             means "not set" and the combo falls back to min. -->
-        {#if strategyInfo.contextWindowMode === 'custom'}
-          <label
-            class="mt-1.5 flex items-center gap-1.5 text-[10px] text-text-muted"
-            title="Explicit context window this combo advertises. Zero or blank means unset and falls back to min."
-          >
-            <span class="material-symbols-outlined text-[12px]">arrow_right_alt</span>
-            <span>Window</span>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              placeholder="0"
-              aria-label="Explicit context window in tokens"
-              value={strategyInfo.contextWindow || ''}
-              onchange={handleContextWindowChange}
-              class="w-20 rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-main focus:outline-none focus:border-brand-500"
-            />
-            <span>tokens</span>
-          </label>
-        {/if}
+          ariaLabel="Combo strategy"
+          size="sm"
+          options={strategyOptions}
+          onChange={(v) => onSetStrategy(combo, v)}
+        />
       </div>
 
       <!-- Actions menu: Test/Copy/Edit/Delete merged into one overflow menu -->
@@ -485,4 +363,140 @@
       />
     </div>
   </div>
+  <details class="group mt-3 border-t border-border-subtle pt-2">
+    <summary class="flex min-h-9 w-fit cursor-pointer list-none items-center gap-1.5 rounded-md pr-2 text-xs font-medium text-text-muted hover:text-text-main focus-visible:outline-2 focus-visible:outline-brand-500">
+      <span aria-hidden="true" class="material-symbols-outlined text-[16px] leading-none group-open:rotate-90">chevron_right</span>
+      Advanced routing
+    </summary>
+    <div class="grid gap-3 py-2 sm:grid-cols-2">
+      <!-- Respect stored order: skip the rotation and walk the list as it
+           was arranged. Hidden for the strategies that rank the models
+           themselves (smart, cascade, tokenmaxxing, expiry-first) and would
+           ignore the flag anyway. -->
+      {#if !isSmart && !isCascade && !isTokenmaxxing && !isExpiryFirst}
+        <label
+          class="flex cursor-pointer items-center gap-2 text-sm text-text-muted hover:text-text-main sm:col-span-2"
+          title="Skip the rotation strategy and try models in the order shown. A request that needs vision still floats a capable model to the front."
+        >
+          <input
+            type="checkbox"
+            checked={strategyInfo.respectStoredOrder === true}
+            onchange={(e) => onToggleStoredOrder(combo, e.currentTarget.checked)}
+            class="tap-target size-3 shrink-0 cursor-pointer accent-brand-500"
+          />
+          <span>Respect stored order</span>
+        </label>
+      {/if}
+      <!-- The edit form exposes timeout and grace together. -->
+      <label
+        class="flex flex-wrap items-center gap-2 text-xs text-text-muted"
+        title={RESPONSE_TIMEOUT_HELP}
+      >
+        <span class="min-w-28">Response timeout</span>
+        <Input
+          type="number"
+          size="sm"
+          min="0"
+          max={String(MAX_FIRST_TOKEN_TIMEOUT_SECONDS)}
+          step="any"
+          placeholder="Off"
+          ariaLabel="Model response timeout in seconds"
+          value={timeoutSeconds || ''}
+          onblur={handleResponseTimeoutChange}
+          class="w-16 shrink-0"
+        />
+        <span>s</span>
+      </label>
+      <!-- Call budget: how many requests this combo may serve per window.
+           Blank means unlimited, so a combo written before the field
+           existed behaves exactly as it did. The counter is process-local,
+           so this is a spend limit for the running gateway, not a durable
+           budget that survives a restart. -->
+      <label
+        class="flex flex-wrap items-center gap-2 text-xs text-text-muted"
+        title={BUDGET_CALLS_HELP}
+      >
+        <span class="min-w-28">Call budget</span>
+        <Input
+          type="number"
+          size="sm"
+          min="0"
+          max={String(MAX_BUDGET_CALLS)}
+          step="1"
+          placeholder="Off"
+          ariaLabel="Requests per window for this combo"
+          value={strategyInfo.budgetCalls || ''}
+          onblur={handleBudgetCallsChange}
+          class="w-16 shrink-0"
+        />
+        <span>calls</span>
+      </label>
+      <!-- The window the ceiling spans. Only shown once a ceiling is set,
+           because a window with no ceiling budgets nothing; the backend
+           default of one hour is what the placeholder names. -->
+      {#if strategyInfo.budgetCalls}
+        <label
+          class="flex flex-wrap items-center gap-2 text-xs text-text-muted"
+          title={BUDGET_WINDOW_HELP}
+        >
+          <span class="min-w-28">Window</span>
+          <Input
+            type="number"
+            size="sm"
+            min="1"
+            max={String(MAX_BUDGET_WINDOW_MINUTES)}
+            step="1"
+            placeholder="60"
+            ariaLabel="Budget window in minutes"
+            value={budgetWindowMinutes}
+            onblur={handleBudgetWindowChange}
+            class="w-16 shrink-0"
+          />
+          <span>min</span>
+        </label>
+      {/if}
+      <!-- Advertised context window mode: min (narrowest seat), max (widest
+           seat), or custom (explicit window regardless of seats). -->
+      <label
+        class="flex flex-wrap items-center gap-2 text-xs text-text-muted"
+        title="How this combo advertises its context window in /v1/models. min promises only what every seat can serve; max advertises the widest seat window; custom advertises the explicit window below regardless of what the seats report."
+      >
+        <span class="min-w-28">Window mode</span>
+        <Select
+          value={strategyInfo.contextWindowMode || 'min'}
+          ariaLabel="Window mode"
+          size="sm"
+          class="w-24"
+          options={[
+            { value: 'min', label: 'min' },
+            { value: 'max', label: 'max' },
+            { value: 'custom', label: 'custom' },
+          ]}
+          onChange={(v) => onSetContextWindowMode(combo, v as 'min' | 'max' | 'custom')}
+        />
+      </label>
+      <!-- Explicit advertised window, only meaningful in custom mode. Blank
+           means "not set" and the combo falls back to min. -->
+      {#if strategyInfo.contextWindowMode === 'custom'}
+        <label
+          class="flex flex-wrap items-center gap-2 text-xs text-text-muted"
+          title="Explicit context window this combo advertises. Zero or blank means unset and falls back to min."
+        >
+          <span class="min-w-28">Window</span>
+          <Input
+            type="number"
+            size="sm"
+            min="0"
+            step="1"
+            placeholder="0"
+            ariaLabel="Explicit context window in tokens"
+            value={strategyInfo.contextWindow || ''}
+            onblur={handleContextWindowChange}
+            class="w-24 shrink-0"
+          />
+          <span>tokens</span>
+        </label>
+      {/if}
+    </div>
+  </details>
 </Card>

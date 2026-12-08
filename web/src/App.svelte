@@ -10,27 +10,19 @@
     type ProviderNode,
     type Settings
   } from './api/client'
-  import AnalyticsView from './components/analytics/AnalyticsView.svelte'
-  import CliToolsView from './components/CliToolsView.svelte'
-  import CombosView from './components/combos/CombosView.svelte'
-  import ConnectionsView from './components/connections/ConnectionsView.svelte'
   import AddProviderFromLinkModal from './components/connections/AddProviderFromLinkModal.svelte'
   import ImportProviderModal from './components/connections/ImportProviderModal.svelte'
   import { parseProviderShareHash, type ProviderShareLink } from './lib/providerShare'
   import OAuthCallbackView from './components/connections/OAuthCallbackView.svelte'
-  import EndpointView from './components/EndpointView.svelte'
-  import PlaygroundView from './components/PlaygroundView.svelte'
   import LoginView from './components/LoginView.svelte'
   import ModelBreakerView from './components/ModelBreakerView.svelte'
   import MediaKindView from './components/media/MediaKindView.svelte'
   import MediaProviderDetail from './components/media/MediaProviderDetail.svelte'
-  import ProxyPoolsView from './components/ProxyPoolsView.svelte'
-  import ProfileSettingsView from './components/ProfileSettingsView.svelte'
   import MediaWebView from './components/media/MediaWebView.svelte'
-  import QuotaTrackerView from './components/QuotaTrackerView.svelte'
   import SkillsView from './components/SkillsView.svelte'
   import SecurityPanel from './components/security/SecurityPanel.svelte'
   import PlansView from './components/plans/PlansView.svelte'
+  import PricingView from './components/PricingView.svelte'
   import Sidebar from './components/Sidebar.svelte'
   import UpdateModal from './components/UpdateModal.svelte'
   import type { SystemVersionInfo } from './api/client'
@@ -38,7 +30,6 @@
   import { notifications } from './lib/notifications'
   import TerminalView from './components/TerminalView.svelte'
   import TokenSaverView from './components/TokenSaverView.svelte'
-  import JailbreakView from './components/JailbreakView.svelte'
   import TopBar from './components/TopBar.svelte'
   import CommandPalette from './components/CommandPalette.svelte'
   import { parseMediaProvider, parseProviderId, pathToTab, providerPath, mediaProviderPath, TAB_ROUTES, type ActiveTab, type MediaProviderRoute } from './lib/router'
@@ -383,6 +374,10 @@
     skills: { title: 'Agent Skills', description: 'Copy a link and paste to your AI to use 9router-go — no install needed' },
     'console-log': { title: 'Console Log', description: 'Live server console output' },
     terminal: { title: 'Console Log', description: 'Live server console output' },
+    'translator-workbench': {
+      title: 'Translator Workbench',
+      description: 'Debug tool: inspect and hand-edit request/response translation steps',
+    },
     settings: { title: 'Settings', description: 'Manage your preferences and configuration' },
     security: {
       title: 'Security',
@@ -390,6 +385,7 @@
     },
     plans: { title: 'Plans', description: 'Per-key quota plans and policy resolution' },
     jailbreak: { title: 'Persona', description: 'Per-model system-prompt injection and Gemini safety bypass' },
+    pricing: { title: 'Pricing', description: 'Per-model token rates — defaults and operator overrides' },
     keys: { title: 'Endpoint & Key', description: 'API endpoint and key configuration' },
   }
 
@@ -397,6 +393,18 @@
   let systemUpdateInfo = $state<SystemVersionInfo | null>(null)
   let systemVersion = $state(typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '')
 </script>
+
+{#snippet routeLoading()}
+  <p role="status" class="py-8 text-sm text-text-muted">Loading page…</p>
+{/snippet}
+
+{#snippet routeError()}
+  <div role="alert" class="flex flex-wrap items-center gap-3 py-8 text-sm text-text-main">
+    This page couldn’t load.
+    <a href={window.location.href} class="font-semibold text-brand-500 underline">Reload page</a>
+  </div>
+{/snippet}
+
 
 {#if isOAuthCallback}
   <OAuthCallbackView />
@@ -455,6 +463,10 @@
         }}
       />
     {/if}
+    <a href="#dashboard-content" class="sr-only z-[120] focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:text-text-main">
+      Skip to content
+    </a>
+
     <!-- Mobile sidebar drawer backdrop -->
     {#if isMobileMenuOpen}
       <div
@@ -477,7 +489,7 @@
     <div
       class="fixed inset-y-0 left-0 z-50 lg:static lg:z-auto transition-transform duration-300 transform lg:transform-none {isMobileMenuOpen
         ? 'translate-x-0'
-        : '-translate-x-full lg:translate-x-0 pointer-events-none lg:pointer-events-auto'}"
+        : 'invisible -translate-x-full lg:visible lg:translate-x-0'}"
     >
       <Sidebar
         bind:activeTab
@@ -522,15 +534,13 @@
 
     <!-- Main Viewport (TopBar + Scrollable Canvas) -->
     <div class="flex-1 flex flex-col min-w-0 h-full relative isolate">
-      <!-- Faint grid background (upstream landing-grid) -->
-      <div class="landing-grid absolute inset-0 pointer-events-none -z-10" aria-hidden="true"></div>
-
       <TopBar
         {activeTab}
         pageTitle={pageMeta[activeTab]?.title}
         pageDescription={pageMeta[activeTab]?.description}
         selectedProvider={selectedProviderMeta}
         onBackToProviders={() => navigate('connections', false, null)}
+        mobileMenuOpen={isMobileMenuOpen}
         onMenuClick={() => (isMobileMenuOpen = !isMobileMenuOpen)}
         onLogout={() => {
           isAuthenticatedState = false
@@ -543,7 +553,7 @@
       <!-- Canvas padding steps down on a phone: p-6/p-10 is a desktop
            register, a 390px viewport gets half of it, and the bottom inset
            keeps the iOS home indicator off the last control. -->
-      <main
+      <main id="dashboard-content" tabindex="-1"
         class="flex-1 overflow-y-auto custom-scrollbar px-4 py-4 sm:p-6 lg:p-10 pb-safe"
       >
         <div class="max-w-7xl mx-auto">
@@ -554,31 +564,73 @@
             </div>
           {:else}
             {#if activeTab === 'endpoint'}
-              <EndpointView {apiKeys} {settings} onRefresh={loadData} navigate={(tab) => navigate(tab)} />
+              {#await import('./components/EndpointView.svelte')}
+                {@render routeLoading()}
+              {:then { default: EndpointView }}
+                <EndpointView {apiKeys} {settings} onRefresh={loadData} navigate={(tab) => navigate(tab)} />
+              {:catch}
+                {@render routeError()}
+              {/await}
             {:else if activeTab === 'playground'}
-              <PlaygroundView />
+              {#await import('./components/PlaygroundView.svelte')}
+                {@render routeLoading()}
+              {:then { default: PlaygroundView }}
+                <PlaygroundView />
+              {:catch}
+                {@render routeError()}
+              {/await}
             {:else if activeTab === 'connections'}
-              <ConnectionsView
-                {connections}
-                {providerNodes}
-                onRefresh={loadData}
-                bind:selectedProviderId
-                onSelectProvider={(id) => navigate('connections', false, id)}
-                onBackToOverview={() => navigate('connections', false, null)}
-                onImport={() => (isImportOpen = true)}
-              />
+              {#await import('./components/connections/ConnectionsView.svelte')}
+                {@render routeLoading()}
+              {:then { default: ConnectionsView }}
+                <ConnectionsView
+                  {connections}
+                  {providerNodes}
+                  onRefresh={loadData}
+                  bind:selectedProviderId
+                  onSelectProvider={(id) => navigate('connections', false, id)}
+                  onBackToOverview={() => navigate('connections', false, null)}
+                  onImport={() => (isImportOpen = true)}
+                />
+              {:catch}
+                {@render routeError()}
+              {/await}
             {:else if activeTab === 'combos'}
-              <CombosView {combos} {connections} {providerNodes} onRefresh={loadData} bind:isCreatingOpen={isCreateComboOpen} />
+              {#await import('./components/combos/CombosView.svelte')}
+                {@render routeLoading()}
+              {:then { default: CombosView }}
+                <CombosView {combos} {connections} {providerNodes} onRefresh={loadData} bind:isCreatingOpen={isCreateComboOpen} />
+              {:catch}
+                {@render routeError()}
+              {/await}
             {:else if activeTab === 'analytics' || activeTab === 'usage-cache' || activeTab === 'usage-compression'}
               <!-- Cache and Compression Analytics are Usage sections (#200);
                    AnalyticsView renders all four sections under one header. -->
-              <AnalyticsView {connections} {providerNodes} tab={activeTab} onNavigate={(next) => navigate(next)} />
+              {#await import('./components/analytics/AnalyticsView.svelte')}
+                {@render routeLoading()}
+              {:then { default: AnalyticsView }}
+                <AnalyticsView {connections} {providerNodes} tab={activeTab} onNavigate={(next) => navigate(next)} />
+              {:catch}
+                {@render routeError()}
+              {/await}
             {:else if activeTab === 'quota'}
-              <QuotaTrackerView {connections} />
+              {#await import('./components/QuotaTrackerView.svelte')}
+                {@render routeLoading()}
+              {:then { default: QuotaTrackerView }}
+                <QuotaTrackerView {connections} />
+              {:catch}
+                {@render routeError()}
+              {/await}
             {:else if activeTab === 'token-saver'}
               <TokenSaverView {settings} onRefresh={loadData} />
             {:else if activeTab === 'cli-tools'}
-              <CliToolsView {apiKeys} onRefresh={loadData} />
+              {#await import('./components/CliToolsView.svelte')}
+                {@render routeLoading()}
+              {:then { default: CliToolsView }}
+                <CliToolsView {apiKeys} onRefresh={loadData} />
+              {:catch}
+                {@render routeError()}
+              {/await}
             {:else if activeTab === 'media-embedding'}
               {#if selectedMedia && selectedMediaCatalogItem}
                 <MediaProviderDetail
@@ -752,21 +804,49 @@
                 />
               {/if}
             {:else if activeTab === 'proxy-pools'}
-              <ProxyPoolsView />
+              {#await import('./components/ProxyPoolsView.svelte')}
+                {@render routeLoading()}
+              {:then { default: ProxyPoolsView }}
+                <ProxyPoolsView />
+              {:catch}
+                {@render routeError()}
+              {/await}
             {:else if activeTab === 'model-breakers'}
               <ModelBreakerView />
             {:else if activeTab === 'skills'}
               <SkillsView />
             {:else if activeTab === 'console-log' || activeTab === 'terminal'}
               <TerminalView />
+            {:else if activeTab === 'translator-workbench'}
+              {#await import('./components/TranslatorWorkbenchView.svelte')}
+                {@render routeLoading()}
+              {:then { default: TranslatorWorkbenchView }}
+                <TranslatorWorkbenchView />
+              {:catch}
+                {@render routeError()}
+              {/await}
             {:else if activeTab === 'settings'}
-              <ProfileSettingsView {settings} onRefresh={loadData} />
+              {#await import('./components/ProfileSettingsView.svelte')}
+                {@render routeLoading()}
+              {:then { default: ProfileSettingsView }}
+                <ProfileSettingsView {settings} onRefresh={loadData} />
+              {:catch}
+                {@render routeError()}
+              {/await}
             {:else if activeTab === 'security'}
               <SecurityPanel />
             {:else if activeTab === 'plans'}
               <PlansView />
             {:else if activeTab === 'jailbreak'}
-              <JailbreakView />
+              {#await import('./components/JailbreakView.svelte')}
+                {@render routeLoading()}
+              {:then { default: JailbreakView }}
+                <JailbreakView />
+              {:catch}
+                {@render routeError()}
+              {/await}
+            {:else if activeTab === 'pricing'}
+              <PricingView />
             {/if}
           {/if}
         </div>

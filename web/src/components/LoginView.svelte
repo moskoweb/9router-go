@@ -1,6 +1,10 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
   import { api } from '../api/client'
+  import Button from '../lib/ui/Button.svelte'
+  import Card from '../lib/ui/Card.svelte'
+  import IconButton from '../lib/ui/IconButton.svelte'
+  import Input from '../lib/ui/Input.svelte'
 
   let {
     onSuccess,
@@ -291,7 +295,7 @@
   <div class="relative z-10 w-full max-w-md">
     {#if hasPassword === null}
       <div class="text-center">
-        <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        <span class="material-symbols-outlined animate-spin text-[32px] text-primary">progress_activity</span>
         <p class="text-text-muted mt-4">Loading...</p>
       </div>
     {:else}
@@ -314,7 +318,7 @@
         </p>
       </div>
 
-      <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-6">
+      <Card>
         {#if firstRun}
           {#if setupStep === 'password'}
             <form onsubmit={handleSetupSubmit} class="flex flex-col gap-4">
@@ -324,69 +328,53 @@
               <div class="flex flex-col gap-2">
                 <label for="setup-password" class="text-sm font-medium text-text-main">New password</label>
                 <div class="relative">
-                  <input
+                  <Input
                     id="setup-password"
                     type={showSetupPassword ? 'text' : 'password'}
                     placeholder="At least 8 characters"
                     bind:value={newPassword}
                     required
                     minlength="8"
-                    data-login-focus
-                    class="w-full py-2.5 px-3 pr-10 text-sm text-text-main bg-surface-2 rounded-[10px] border border-transparent placeholder-text-muted/70 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition-colors"
+                    inputClass="pr-10"
                   />
-                  <button
-                    type="button"
+                  <IconButton
+                    icon={showSetupPassword ? 'visibility_off' : 'visibility'}
+                    label={showSetupPassword ? 'Hide password' : 'Show password'}
+                    size="sm"
                     onclick={() => (showSetupPassword = !showSetupPassword)}
-                    class="absolute inset-y-0 right-0 flex items-center pr-3 text-text-muted hover:text-text-main transition-colors cursor-pointer"
-                    aria-label={showSetupPassword ? 'Hide password' : 'Show password'}
-                  >
-                    <span class="material-symbols-outlined text-[20px]">
-                      {showSetupPassword ? 'visibility_off' : 'visibility'}
-                    </span>
-                  </button>
+                    class="absolute inset-y-0 right-1 my-auto"
+                  />
                 </div>
               </div>
               <div class="flex flex-col gap-2">
                 <label for="setup-password-confirm" class="text-sm font-medium text-text-main">Confirm password</label>
                 <div class="relative">
-                  <input
+                  <Input
                     id="setup-password-confirm"
                     type={showConfirmPassword ? 'text' : 'password'}
                     placeholder="Repeat the password"
                     bind:value={confirmPassword}
                     required
-                    class="w-full py-2.5 px-3 pr-10 text-sm text-text-main bg-surface-2 rounded-[10px] border border-transparent placeholder-text-muted/70 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition-colors"
+                    inputClass="pr-10"
                   />
-                  <button
-                    type="button"
+                  <IconButton
+                    icon={showConfirmPassword ? 'visibility_off' : 'visibility'}
+                    label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                    size="sm"
                     onclick={() => (showConfirmPassword = !showConfirmPassword)}
-                    class="absolute inset-y-0 right-0 flex items-center pr-3 text-text-muted hover:text-text-main transition-colors cursor-pointer"
-                    aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
-                  >
-                    <span class="material-symbols-outlined text-[20px]">
-                      {showConfirmPassword ? 'visibility_off' : 'visibility'}
-                    </span>
-                  </button>
+                    class="absolute inset-y-0 right-1 my-auto"
+                  />
                 </div>
                 {#if errorMessage}
                   <p class="text-xs text-red-500">{errorMessage}</p>
                 {/if}
               </div>
-              <button
-                type="submit"
-                disabled={isLoading || !newPassword || newPassword.length < 8 || newPassword !== confirmPassword}
-                class="w-full h-9 px-4 text-sm rounded-[10px] font-medium bg-brand-500 hover:bg-brand-600 text-white shadow-sm disabled:bg-surface-3 disabled:text-text-muted disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <span>Continue</span>
-              </button>
-              <button
-                type="button"
-                onclick={handleSkipPassword}
-                disabled={isLoading || skipLoading}
-                class="text-xs text-text-muted hover:text-text-main transition-colors cursor-pointer"
-              >
+              <Button type="submit" fullWidth disabled={isLoading || !newPassword || newPassword.length < 8 || newPassword !== confirmPassword}>
+                Continue
+              </Button>
+              <Button variant="ghost" size="sm" onclick={handleSkipPassword} disabled={isLoading || skipLoading} class="text-xs">
                 {skipLoading ? 'Skipping...' : 'Skip — keep the default password (123456)'}
-              </button>
+              </Button>
               <p class="text-xs text-center text-text-muted">
                 Step 1 of 2. This is accepted from the local machine only, while no
                 password is stored.
@@ -443,28 +431,20 @@
               {#if errorMessage}
                 <p class="text-xs text-red-500">{errorMessage}</p>
               {/if}
-              <button
-                type="submit"
-                disabled={isLoading}
-                class="w-full h-9 px-4 text-sm rounded-[10px] font-medium bg-brand-500 hover:bg-brand-600 text-white shadow-sm disabled:bg-surface-3 disabled:text-text-muted disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {#if isLoading}
-                  <span class="inline-block animate-spin rounded-full h-4 w-4 border-2 border-white/20 border-t-white"></span>
-                  <span>Setting up...</span>
-                {:else}
-                  <span>Create password</span>
-                {/if}
-              </button>
-              <button
-                type="button"
+              <Button type="submit" fullWidth disabled={isLoading} loading={isLoading}>
+                {isLoading ? 'Setting up...' : 'Create password'}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                class="text-xs"
                 onclick={() => {
                   errorMessage = ''
                   setupStep = 'password'
                 }}
-                class="text-xs text-text-muted hover:text-text-main transition-colors cursor-pointer"
               >
                 Back
-              </button>
+              </Button>
               <p class="text-xs text-center text-text-muted">
                 Step 2 of 2. You can change this later in Settings &rarr; Sidebar.
               </p>
@@ -477,52 +457,33 @@
             </p>
             <div class="flex flex-col gap-2">
               <label for="login-new-password" class="text-sm font-medium text-text-main">New password</label>
-              <input
+              <Input
                 id="login-new-password"
                 type="password"
                 placeholder="Enter new password"
                 bind:value={newPassword}
                 required
-                data-login-focus
-                class="w-full py-2.5 px-3 text-sm text-text-main bg-surface-2 rounded-[10px] border border-transparent placeholder-text-muted/70 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition-colors"
               />
               {#if errorMessage}
                 <p class="text-xs text-red-500">{errorMessage}</p>
               {/if}
             </div>
-            <button
-              type="submit"
-              disabled={isLoading || !newPassword}
-              class="w-full h-9 px-4 text-sm rounded-[10px] font-medium bg-brand-500 hover:bg-brand-600 text-white shadow-sm disabled:bg-surface-3 disabled:text-text-muted disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {#if isLoading}
-                <span class="inline-block animate-spin rounded-full h-4 w-4 border-2 border-white/20 border-t-white"></span>
-                <span>Setting password...</span>
-              {:else}
-                <span>Set password</span>
-              {/if}
-            </button>
+            <Button type="submit" fullWidth disabled={isLoading || !newPassword} loading={isLoading}>
+              {isLoading ? 'Setting password...' : 'Set password'}
+            </Button>
           </form>
         {:else}
           <div class="flex flex-col gap-4">
             {#if samlAvailable}
-              <button
-                type="button"
-                onclick={handleSamlLogin}
-                class="w-full h-9 px-4 text-sm rounded-[10px] font-medium bg-brand-500 hover:bg-brand-600 text-white shadow-sm transition-colors cursor-pointer"
-              >
+              <Button type="button" fullWidth onclick={handleSamlLogin}>
                 {samlLoginLabel}
-              </button>
+              </Button>
             {/if}
 
             {#if oidcAvailable}
-              <button
-                type="button"
-                onclick={handleOidcLogin}
-                class="w-full h-9 px-4 text-sm rounded-[10px] font-medium bg-brand-500 hover:bg-brand-600 text-white shadow-sm transition-colors cursor-pointer"
-              >
+              <Button type="button" fullWidth onclick={handleOidcLogin}>
                 {oidcLoginLabel}
-              </button>
+              </Button>
             {/if}
 
             {#if ssoAvailable && passwordAvailable}
@@ -546,25 +507,21 @@
                 <div class="flex flex-col gap-2">
                   <label for="login-password" class="text-sm font-medium text-text-main">Password</label>
                   <div class="relative">
-                    <input
+                    <Input
                       id="login-password"
                       type={showPassword ? 'text' : 'password'}
                       placeholder="Enter password"
                       bind:value={password}
                       required
-                      data-login-focus
-                      class="w-full py-2.5 px-3 pr-10 text-sm text-text-main bg-surface-2 rounded-[10px] border border-transparent placeholder-text-muted/70 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition-colors"
+                      inputClass="pr-10"
                     />
-                    <button
-                      type="button"
+                    <IconButton
+                      icon={showPassword ? 'visibility_off' : 'visibility'}
+                      label={showPassword ? 'Hide password' : 'Show password'}
+                      size="sm"
                       onclick={() => (showPassword = !showPassword)}
-                      class="absolute inset-y-0 right-0 flex items-center pr-3 text-text-muted hover:text-text-main transition-colors cursor-pointer"
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      <span class="material-symbols-outlined text-[20px]">
-                        {showPassword ? 'visibility_off' : 'visibility'}
-                      </span>
-                    </button>
+                      class="absolute inset-y-0 right-1 my-auto"
+                    />
                   </div>
                   {#if errorMessage}
                     <p class="text-xs text-red-500">{errorMessage}</p>
@@ -579,20 +536,20 @@
                   {/if}
                 </div>
 
-                <button
+                <Button
                   type="submit"
+                  fullWidth
                   disabled={isLoading || !password || retryAfter > 0}
-                  class="w-full h-9 px-4 text-sm rounded-[10px] font-medium bg-brand-500 hover:bg-brand-600 text-white shadow-sm disabled:bg-surface-3 disabled:text-text-muted disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  loading={isLoading}
                 >
                   {#if isLoading}
-                    <span class="inline-block animate-spin rounded-full h-4 w-4 border-2 border-white/20 border-t-white"></span>
-                    <span>Logging in...</span>
+                    Logging in...
                   {:else if retryAfter > 0}
-                    <span>Wait {retryAfter}s</span>
+                    Wait {retryAfter}s
                   {:else}
-                    <span>Login</span>
+                    Login
                   {/if}
-                </button>
+                </Button>
 
                 <p class="text-xs text-center text-text-muted mt-2">
                   Default password is <code class="bg-surface-2 px-1.5 py-0.5 rounded text-text-main font-mono">123456</code>
@@ -608,7 +565,7 @@
             {/if}
           </div>
         {/if}
-      </div>
+      </Card>
     {/if}
   </div>
 </div>

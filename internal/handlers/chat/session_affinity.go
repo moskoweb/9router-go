@@ -99,6 +99,25 @@ func hashSessionID(sessionID string) string {
 // isAffinityEligibleStrategy reports whether a rotation strategy participates in session affinity.
 // Session affinity is designed for multi-account load balancing ("round-robin" and "sticky").
 // "random" is explicitly excluded so callers desiring per-request randomness do not get pinned.
+//
+// Design decision: "expiry-urgency" and "session-urgency" (connections.go,
+// connection_urgency.go) are ALSO excluded here, deliberately, and fall into
+// the default case below rather than getting their own explicit case.
+//
+// Session affinity exists to keep a multi-turn conversation glued to the same
+// account so its prompt cache stays warm. The two urgency strategies exist to
+// do the opposite: re-evaluate, on every opportunity, which account is
+// closest to losing quota at its reset and spend that one first so the quota
+// is not wasted. Pinning a session to "whichever account was most urgent when
+// the session started" defeats that purpose the moment a sibling account
+// becomes more urgent mid-conversation — the whole point of the strategy is
+// that the most urgent account can change between turns, and a stuck session
+// would keep burning the now-less-urgent one instead. The prompt-cache saving
+// session affinity offers is also the wrong trade for an operator who chose
+// an urgency strategy in the first place: they explicitly asked to prioritize
+// not wasting quota over keeping one account warm. So every new session (and,
+// in practice, every turn without an existing live binding) re-evaluates
+// urgency from scratch for these two strategies, same as "random".
 func isAffinityEligibleStrategy(strategy string) bool {
 	switch strings.ToLower(strings.TrimSpace(strategy)) {
 	case "round-robin", "roundrobin", "sticky":

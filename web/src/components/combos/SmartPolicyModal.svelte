@@ -138,6 +138,9 @@
                 <span class="font-mono font-semibold text-primary text-sm">{threshold}%</span>
               </div>
 
+              <!-- Input.svelte has no range/slider mode -- no lib/ui
+                   primitive for this control exists yet, so it stays native
+                   per AGENTS.md section I.2. -->
               <input
                 type="range"
                 min="50"
@@ -151,17 +154,14 @@
               <div class="flex items-center gap-1.5 pt-1">
                 <span class="text-[10px] text-text-muted mr-1">Presets:</span>
                 {#each QUICK_THRESHOLDS as pct (pct)}
-                  <button
-                    type="button"
+                  <Button
+                    variant={threshold === pct ? 'primary' : 'ghost'}
+                    size="sm"
                     onclick={() => (threshold = pct)}
-                    class={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors cursor-pointer ${
-                      threshold === pct
-                        ? 'bg-primary text-white font-semibold'
-                        : 'bg-black/5 dark:bg-white/5 text-text-muted hover:text-text-main'
-                    }`}
+                    class="!h-auto !px-2 !py-0.5 !text-[11px] font-mono"
                   >
                     {pct}%
-                  </button>
+                  </Button>
                 {/each}
               </div>
             </div>

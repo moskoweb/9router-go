@@ -1,7 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { Plus, Trash2 } from 'lucide-svelte'
   import { getAuthHeaders } from '../../api/client'
+  import Select from '../../lib/ui/Select.svelte'
+  import Combobox from '../../lib/ui/Combobox.svelte'
+  import Button from '../../lib/ui/Button.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
+  import Toggle from '../../lib/ui/Toggle.svelte'
   import {
     PI_CONTEXT_WINDOWS,
     PI_MAX_TOKENS,
@@ -116,17 +120,16 @@
 
 <div class="space-y-3">
   <div class="flex items-center gap-2">
-    <select bind:value={toAdd} data-testid="pi-model-select" class="flex-1 px-2 py-1.5 rounded-lg bg-surface-2 border border-border text-xs">
-      <option value="">Add model…</option>
-      {#each availableModels as m}
-        {#if !selectedModels.includes(m)}
-          <option value={m}>{m}</option>
-        {/if}
-      {/each}
-    </select>
-    <button type="button" onclick={() => addModel(toAdd)} class="px-3 py-1.5 rounded-lg bg-brand-500 text-white text-xs font-semibold">
-      <Plus class="w-3.5 h-3.5 inline" /> Add
-    </button>
+    <Combobox
+      value={toAdd}
+      ariaLabel="Add model"
+      size="sm"
+      class="flex-1"
+      placeholder="Add model…"
+      options={availableModels.filter((m) => !selectedModels.includes(m)).map((m) => ({ value: m, label: m }))}
+      onChange={(v) => (toAdd = v)}
+    />
+    <Button variant="primary" size="sm" icon="add" onclick={() => addModel(toAdd)}>Add</Button>
   </div>
 
   {#each selectedModels as id (id)}
@@ -134,41 +137,58 @@
     <div class="p-3 rounded-xl bg-surface-2 border border-border space-y-2">
       <div class="flex items-center justify-between">
         <span class="text-xs font-mono text-text-main">{id}</span>
-        <button type="button" onclick={() => removeModel(id)} class="text-error text-xs">
-          <Trash2 class="w-3.5 h-3.5" />
-        </button>
+        <IconButton icon="delete" label={`Remove ${id}`} size="sm" variant="danger" onclick={() => removeModel(id)} />
       </div>
 
       <div class="grid grid-cols-2 gap-2">
         <div class="space-y-1">
           <span class="text-[10px] font-bold text-text-muted">Context window</span>
-          <select value={caps.contextWindow} onchange={(e) => setCap(id, 'contextWindow', Number((e.target as HTMLSelectElement).value))} class="w-full px-2 py-1 rounded bg-surface border border-border text-xs">
-            {#each capOptions(PI_CONTEXT_WINDOWS, caps.contextWindow) as v}
-              <option value={v}>{v}</option>
-            {/each}
-          </select>
+          <Select
+            value={String(caps.contextWindow)}
+            ariaLabel="Context window"
+            size="sm"
+            options={capOptions(PI_CONTEXT_WINDOWS, caps.contextWindow).map((v) => ({ value: String(v), label: String(v) }))}
+            onChange={(v) => setCap(id, 'contextWindow', Number(v))}
+          />
         </div>
         <div class="space-y-1">
           <span class="text-[10px] font-bold text-text-muted">Max tokens</span>
-          <select value={caps.maxTokens} onchange={(e) => setCap(id, 'maxTokens', Number((e.target as HTMLSelectElement).value))} class="w-full px-2 py-1 rounded bg-surface border border-border text-xs">
-            {#each capOptions(PI_MAX_TOKENS, caps.maxTokens) as v}
-              <option value={v}>{v}</option>
-            {/each}
-          </select>
+          <Select
+            value={String(caps.maxTokens)}
+            ariaLabel="Max tokens"
+            size="sm"
+            options={capOptions(PI_MAX_TOKENS, caps.maxTokens).map((v) => ({ value: String(v), label: String(v) }))}
+            onChange={(v) => setCap(id, 'maxTokens', Number(v))}
+          />
         </div>
       </div>
 
-      <div class="flex items-center gap-3">
-        <label class="flex items-center gap-1.5 text-xs">
-          <input type="checkbox" checked={piInputHasImage(caps)} onchange={() => toggleInput(id)} />
-          image input
-        </label>
-        <label class="flex items-center gap-1.5 text-xs">
-          <input type="checkbox" checked={caps.reasoning === true} onchange={() => toggleReasoning(id)} />
-          reasoning
-        </label>
+      <div class="flex items-center gap-4">
+        <Toggle
+          checked={piInputHasImage(caps)}
+          label={`Image input for ${id}`}
+          size="sm"
+          onChange={() => toggleInput(id)}
+        />
+        <span class="text-xs text-text-main">image input</span>
+        <Toggle
+          checked={caps.reasoning === true}
+          label={`Reasoning for ${id}`}
+          size="sm"
+          onChange={() => toggleReasoning(id)}
+        />
+        <span class="text-xs text-text-main">reasoning</span>
       </div>
 
+      <!--
+        Thinking levels is a multi-select list (which of the 7 levels this
+        model supports), not a set of independent on/off switches — picking
+        "low" does not toggle a standalone feature flag the way image-input
+        or reasoning do, it narrows one list of allowed values. Toggle.svelte
+        models a binary switch with its own aria-checked semantics; a native
+        checkbox is the correct multi-select control here and is kept as-is,
+        per the pattern `Combobox`'s own multi-value lists use natively.
+      -->
       <div class="space-y-1">
         <span class="text-[10px] font-bold text-text-muted">Thinking levels</span>
         <div class="flex flex-wrap gap-2">

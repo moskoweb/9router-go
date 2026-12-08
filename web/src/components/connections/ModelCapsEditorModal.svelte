@@ -3,6 +3,11 @@
   // the eleven capability fields on one provider+model pair; a field left on
   // Auto is absent from the payload, so detection still answers it. This is the
   // sparse model upstream keeps in MODEL_CAPS_OVERRIDE_META, ported to Svelte 5.
+  import Button from '../../lib/ui/Button.svelte'
+  import Select from '../../lib/ui/Select.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import Modal from '../../lib/ui/Modal.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
   import { api } from '../../api/client'
   import type { ModelCapsOverrideResponse } from '../../api/client'
 
@@ -137,129 +142,91 @@
     fields = fields.map((f) => (f.key === key ? { ...f, value: '' } : f))
   }
 
-  function handleKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape') onClose()
-  }
 </script>
 
-{#if isOpen}
-  <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-    role="presentation"
-    onclick={(e) => e.target === e.currentTarget && onClose()}
-    onkeydown={handleKeyDown}
-  >
-    <div
-      class="w-full max-w-2xl rounded-2xl border border-border bg-surface p-5 shadow-xl"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="model-caps-title"
-    >
-      <div class="mb-4 flex items-start justify-between gap-4">
-        <div>
-          <h3 id="model-caps-title" class="text-sm font-semibold text-text-main">Model capabilities</h3>
-          <p class="mt-0.5 text-xs text-text-muted">
-            Pin what this model supports. A field left on Auto keeps the detected value.
-          </p>
-          <code class="mt-1 inline-block max-w-full truncate rounded bg-sidebar px-1.5 py-0.5 font-mono text-[11px] text-text-muted">
-            {providerId}/{model}
-          </code>
-        </div>
-        <button
-          type="button"
-          onclick={onClose}
-          aria-label="Close"
-          class="shrink-0 rounded-md p-1 text-text-muted hover:bg-surface-2 hover:text-text-main"
-        >
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
-        </button>
-      </div>
+<Modal {isOpen} {onClose} title="Model capabilities" size="lg">
+  <p class="-mt-2 mb-1 text-xs text-text-muted">
+    Pin what this model supports. A field left on Auto keeps the detected value.
+  </p>
+  <code class="mb-4 inline-block max-w-full truncate rounded bg-sidebar px-1.5 py-0.5 font-mono text-[11px] text-text-muted">
+    {providerId}/{model}
+  </code>
 
-      {#if loading}
-        <p class="py-6 text-center text-sm text-text-muted">Loading…</p>
-      {:else if error && fields.length === 0}
-        <p class="py-4 text-sm text-red-500">{error}</p>
-      {:else}
-        <div class="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
-          {#each fields as field (field.key)}
-            <div class="flex items-start gap-3 rounded-lg border border-border-subtle px-3 py-2">
-              <div class="min-w-0 flex-1">
-                <p class="text-sm font-medium text-text-main">{field.label}</p>
-                <p class="text-[11px] text-text-muted">{field.desc}</p>
-                {#if field.detected}
-                  <p class="mt-0.5 text-[11px] text-text-muted">
-                    Auto: <span class="font-mono text-text-main">{field.detected}</span>
-                  </p>
-                {/if}
-              </div>
-              <div class="flex shrink-0 items-center gap-1.5">
-                {#if field.type === 'boolean'}
-                  <select
-                    aria-label={`${field.label} value`}
-                    value={field.value}
-                    onchange={(e) => setValue(field.key, (e.target as HTMLSelectElement).value)}
-                    class="rounded-lg border border-border bg-background px-2 py-1 text-xs text-text-main outline-none focus:border-primary"
-                  >
-                    <option value="">Auto</option>
-                    <option value="true">Yes</option>
-                    <option value="false">No</option>
-                  </select>
-                {:else}
-                  <input
-                    type="number"
-                    min="1"
-                    max={maxTokens}
-                    step="1"
-                    placeholder={field.detected || 'Auto'}
-                    aria-label={`${field.label} value`}
-                    value={field.value}
-                    oninput={(e) => setValue(field.key, (e.target as HTMLInputElement).value)}
-                    class="w-28 rounded-lg border border-border bg-background px-2 py-1 font-mono text-xs text-text-main outline-none focus:border-primary"
-                  />
-                {/if}
-                {#if field.value !== ''}
-                  <button
-                    type="button"
-                    onclick={() => clearField(field.key)}
-                    aria-label={`Reset ${field.label} to Auto`}
-                    class="rounded-md p-1 text-text-muted hover:bg-surface-2 hover:text-text-main"
-                  >
-                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">restart_alt</span>
-                  </button>
-                {/if}
-              </div>
-            </div>
-          {/each}
+  {#if loading}
+    <p class="py-6 text-center text-sm text-text-muted">Loading…</p>
+  {:else if error && fields.length === 0}
+    <p class="py-4 text-sm text-red-500">{error}</p>
+  {:else}
+    <div class="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
+      {#each fields as field (field.key)}
+        <div class="flex items-start gap-3 rounded-lg border border-border-subtle px-3 py-2">
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-medium text-text-main">{field.label}</p>
+            <p class="text-[11px] text-text-muted">{field.desc}</p>
+            {#if field.detected}
+              <p class="mt-0.5 text-[11px] text-text-muted">
+                Auto: <span class="font-mono text-text-main">{field.detected}</span>
+              </p>
+            {/if}
+          </div>
+          <div class="flex shrink-0 items-center gap-1.5">
+            {#if field.type === 'boolean'}
+              <Select
+                ariaLabel={`${field.label} value`}
+                value={field.value}
+                size="sm"
+                options={[
+                  { value: '', label: 'Auto' },
+                  { value: 'true', label: 'Yes' },
+                  { value: 'false', label: 'No' },
+                ]}
+                onChange={(v) => setValue(field.key, v)}
+              />
+            {:else}
+              <Input
+                type="number"
+                size="sm"
+                min="1"
+                max={String(maxTokens)}
+                step="1"
+                placeholder={field.detected || 'Auto'}
+                ariaLabel={`${field.label} value`}
+                value={field.value}
+                oninput={(e) => setValue(field.key, (e.target as HTMLInputElement).value)}
+                class="w-28"
+                inputClass="font-mono"
+              />
+            {/if}
+            {#if field.value !== ''}
+              <IconButton
+                icon="restart_alt"
+                label={`Reset ${field.label} to Auto`}
+                size="sm"
+                onclick={() => clearField(field.key)}
+              />
+            {/if}
+          </div>
         </div>
-
-        {#if anyNumberError}
-          <p class="mt-2 text-xs text-red-500">A token value must be a whole number between 1 and {maxTokens.toLocaleString()}.</p>
-        {/if}
-        {#if error}
-          <p class="mt-2 text-xs text-red-500">{error}</p>
-        {/if}
-        {#if saved && !error}
-          <p class="mt-2 text-xs text-emerald-600 dark:text-emerald-400">Saved.</p>
-        {/if}
-
-        <div class="mt-4 flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onclick={onClose}
-            class="rounded-lg px-3 py-1.5 text-xs font-medium text-text-muted hover:bg-surface-2 hover:text-text-main"
-          >
-            Close
-          </button>
-          <button
-            type="button"
-            onclick={save}
-            disabled={saving || anyNumberError}
-            class="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
-          >
-            {saving ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      {/if}
+      {/each}
     </div>
-  </div>
-{/if}
+
+    {#if anyNumberError}
+      <p class="mt-2 text-xs text-red-500">A token value must be a whole number between 1 and {maxTokens.toLocaleString()}.</p>
+    {/if}
+    {#if error}
+      <p class="mt-2 text-xs text-red-500">{error}</p>
+    {/if}
+    {#if saved && !error}
+      <p class="mt-2 text-xs text-emerald-600 dark:text-emerald-400">Saved.</p>
+    {/if}
+  {/if}
+
+  {#snippet footer()}
+    <Button variant="ghost" size="sm" onclick={onClose}>
+      Close
+    </Button>
+    <Button variant="primary" size="sm" onclick={save} disabled={saving || anyNumberError} loading={saving}>
+      {saving ? 'Saving…' : 'Save'}
+    </Button>
+  {/snippet}
+</Modal>

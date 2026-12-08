@@ -6,6 +6,7 @@
   // a billing decision, not a preference.
   import { onMount } from 'svelte'
   import { api } from '../../api/client'
+  import Select from '../../lib/ui/Select.svelte'
 
   let ttl = $state<'5m' | '1h'>('5m')
   let saving = $state(false)
@@ -20,8 +21,7 @@
     }
   })
 
-  async function onChange(event: Event) {
-    const next = (event.currentTarget as HTMLSelectElement).value as '5m' | '1h'
+  async function onChange(next: '5m' | '1h') {
     const previous = ttl
     ttl = next
     saving = true
@@ -45,15 +45,17 @@
         Window 9router pins on the system + tools head anchors of every Claude request.
       </p>
     </div>
-    <select
+    <Select
       value={ttl}
-      onchange={onChange}
+      ariaLabel="Prompt cache TTL (Claude)"
+      size="sm"
       disabled={saving}
-      class="rounded-md border border-border bg-background px-2 py-1 text-xs focus:border-primary focus:outline-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
-    >
-      <option value="5m">5 minutes (default)</option>
-      <option value="1h">1 hour</option>
-    </select>
+      options={[
+        { value: '5m', label: '5 minutes (default)' },
+        { value: '1h', label: '1 hour' },
+      ]}
+      onChange={(v) => onChange(v as '5m' | '1h')}
+    />
   </div>
   {#if error}
     <p class="mt-2 text-[11px] text-red-500">{error}</p>

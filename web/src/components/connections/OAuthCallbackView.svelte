@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import Button from '../../lib/ui/Button.svelte'
   import {
     loopbackPeerOrigin,
     OAUTH_CHANNEL,
@@ -85,13 +86,9 @@
         This tab {countdown > 0 ? `closes automatically in ${countdown}…` : 'can be closed.'} The connection is processed automatically in the dashboard tab.
       </p>
       {#if raw}
-        <button
-          type="button"
-          onclick={copyRaw}
-          class="mt-4 px-4 py-2 text-xs font-semibold rounded-lg bg-surface-2 hover:bg-surface-3 border border-border cursor-pointer"
-        >
+        <Button variant="secondary" size="md" onclick={copyRaw} class="mt-4">
           Copy manually (if auto-submit fails)
-        </button>
+        </Button>
       {/if}
     {:else}
       <p class="text-lg font-semibold text-red-500">Callback failed</p>

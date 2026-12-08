@@ -1,10 +1,13 @@
 <script lang="ts">
-  import { ChevronRight, Globe, Layers, Plus, Search, Trash2, X } from 'lucide-svelte'
+  import { ChevronRight, Globe, Layers, Plus, Search, Trash2 } from 'lucide-svelte'
   import { api, type Combo, type ProviderConnection } from '../../api/client'
   import { getProvidersByKind, type ProviderCatalogItem } from '../../lib/providers'
   import Badge from '../../lib/ui/Badge.svelte'
   import ProviderArtwork from '../providers/ProviderArtwork.svelte'
   import Button from '../../lib/ui/Button.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import Modal from '../../lib/ui/Modal.svelte'
   interface Props {
     connections?: ProviderConnection[]
     combos?: Combo[]
@@ -222,82 +225,56 @@
   {@render sectionBlock('Web Fetch', Globe, 'webFetch', fetchProviders, fetchCombos)}
 </div>
 
-{#if creatingKind}
-  <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-    onclick={(e) => {
-      if (e.target === e.currentTarget) creatingKind = null
-    }}
-  >
-    <div class="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-xl space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-semibold text-text-main">Create {creatingKind === 'webSearch' ? 'Web Search' : 'Web Fetch'} Combo</h3>
-        <button onclick={() => (creatingKind = null)} class="text-text-muted hover:text-text-main cursor-pointer"><X class="w-5 h-5" /></button>
-      </div>
-      <div>
-        <label for="new-combo-name" class="block text-xs font-medium text-text-muted mb-1">Combo Name</label>
-        <input id="new-combo-name" type="text" bind:value={newComboName} class="w-full px-3 py-2 text-sm rounded-lg border border-border bg-bg text-text-main focus:outline-none focus:border-brand-500" placeholder="e.g. search-combo-1" />
-      </div>
-      <div class="flex justify-end gap-2 pt-2">
-        <Button variant="secondary" size="sm" onclick={() => (creatingKind = null)}>Cancel</Button>
-        <Button size="sm" loading={isSubmitting} onclick={handleCreateCombo}>Create</Button>
-      </div>
-    </div>
-  </div>
-{/if}
+<Modal
+  isOpen={!!creatingKind}
+  onClose={() => (creatingKind = null)}
+  title="Create {creatingKind === 'webSearch' ? 'Web Search' : 'Web Fetch'} Combo"
+  size="sm"
+>
+  <Input
+    id="new-combo-name"
+    type="text"
+    label="Combo Name"
+    bind:value={newComboName}
+    placeholder="e.g. search-combo-1"
+  />
+  {#snippet footer()}
+    <Button variant="secondary" size="sm" onclick={() => (creatingKind = null)}>Cancel</Button>
+    <Button size="sm" loading={isSubmitting} onclick={handleCreateCombo}>Create</Button>
+  {/snippet}
+</Modal>
 
-{#if managingCombo}
-  <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-    onclick={(e) => {
-      if (e.target === e.currentTarget) managingCombo = null
-    }}
-  >
-    <div class="w-full max-w-lg rounded-2xl border border-border bg-surface p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-semibold text-text-main">Manage Combo</h3>
-        <button onclick={() => (managingCombo = null)} class="text-text-muted hover:text-text-main cursor-pointer"><X class="w-5 h-5" /></button>
-      </div>
-      <div>
-        <label for="edit-combo-name" class="block text-xs font-medium text-text-muted mb-1">Combo Name</label>
-        <input id="edit-combo-name" type="text" bind:value={manageName} class="w-full px-3 py-2 text-sm rounded-lg border border-border bg-bg text-text-main focus:outline-none focus:border-brand-500" />
-      </div>
-      <div>
-        <span class="block text-xs font-medium text-text-muted mb-2">Provider Models in Combo</span>
-        {#if manageModels.length === 0}
-          <p class="text-xs text-text-muted italic mb-2">No provider models in this combo yet.</p>
-        {:else}
-          <div class="space-y-1.5 mb-3">
-            {#each manageModels as model, idx}
-              <div class="flex items-center justify-between px-3 py-1.5 rounded-lg border border-border bg-bg text-xs">
-                <span class="font-mono">{model}</span>
-                <button type="button" onclick={() => removeModelFromManage(idx)} class="text-red-500 hover:text-red-600 cursor-pointer" title="Remove"><X class="w-4 h-4" /></button>
-              </div>
-            {/each}
-          </div>
-        {/if}
-        <div class="flex flex-wrap gap-2">
-          {#each (managingCombo.kind === 'webFetch' ? fetchProviders : searchProviders) as p}
-            {@const suffix = managingCombo.kind === 'webFetch' ? '/fetch' : '/search'}
-            {@const isAdded = manageModels.includes(`${p.id}${suffix}`) || manageModels.includes(p.id)}
-            <button
-              type="button"
-              onclick={() => addModelToManage(p)}
-              disabled={isAdded}
-              class="px-2.5 py-1 text-xs rounded-lg border border-border bg-surface-2 hover:bg-surface-3 text-text-main flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Plus class="w-3.5 h-3.5" /> {p.name}
-            </button>
+<Modal isOpen={!!managingCombo} onClose={() => (managingCombo = null)} title="Manage Combo" size="lg">
+  <div class="space-y-4">
+    <Input id="edit-combo-name" type="text" label="Combo Name" bind:value={manageName} />
+    <div>
+      <span class="block text-xs font-medium text-text-muted mb-2">Provider Models in Combo</span>
+      {#if manageModels.length === 0}
+        <p class="text-xs text-text-muted italic mb-2">No provider models in this combo yet.</p>
+      {:else}
+        <div class="space-y-1.5 mb-3">
+          {#each manageModels as model, idx}
+            <div class="flex items-center justify-between px-3 py-1.5 rounded-lg border border-border bg-bg text-xs">
+              <span class="font-mono">{model}</span>
+              <IconButton icon="close" label="Remove" size="sm" variant="danger" onclick={() => removeModelFromManage(idx)} />
+            </div>
           {/each}
         </div>
-      </div>
-      <div class="flex items-center justify-between pt-4 border-t border-border">
-        <Button variant="danger" size="sm" onclick={handleDeleteCombo}><Trash2 class="w-4 h-4 mr-1" /> Delete</Button>
-        <div class="flex gap-2">
-          <Button variant="secondary" size="sm" onclick={() => (managingCombo = null)}>Cancel</Button>
-          <Button size="sm" loading={isSubmitting} onclick={handleSaveCombo}>Save Changes</Button>
-        </div>
+      {/if}
+      <div class="flex flex-wrap gap-2">
+        {#each (managingCombo?.kind === 'webFetch' ? fetchProviders : searchProviders) as p}
+          {@const suffix = managingCombo?.kind === 'webFetch' ? '/fetch' : '/search'}
+          {@const isAdded = manageModels.includes(`${p.id}${suffix}`) || manageModels.includes(p.id)}
+          <Button variant="secondary" size="sm" icon="add" disabled={isAdded} onclick={() => addModelToManage(p)}>
+            {p.name}
+          </Button>
+        {/each}
       </div>
     </div>
   </div>
-{/if}
+  {#snippet footer()}
+    <Button variant="danger" size="sm" onclick={handleDeleteCombo} class="mr-auto"><Trash2 class="w-4 h-4 mr-1" /> Delete</Button>
+    <Button variant="secondary" size="sm" onclick={() => (managingCombo = null)}>Cancel</Button>
+    <Button size="sm" loading={isSubmitting} onclick={handleSaveCombo}>Save Changes</Button>
+  {/snippet}
+</Modal>

@@ -8,8 +8,10 @@
   import { copyToClipboard } from '../lib/clipboard'
   import PeriodSelect from './analytics/PeriodSelect.svelte'
   import { periodLabel, type Period } from './analytics/types'
+  import Card from '../lib/ui/Card.svelte'
   import Menu from '../lib/ui/Menu.svelte'
   import MenuItem from '../lib/ui/MenuItem.svelte'
+  import IconButton from '../lib/ui/IconButton.svelte'
   import { costIn, currentCurrency } from '../lib/currency.svelte'
   import { convertFromUsd } from '../lib/currency'
   import { isPanelVisible } from '../lib/usagePanel.svelte'
@@ -241,7 +243,7 @@
        nothing and left an empty column on wide screens (issue #200). -->
   <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
     <!-- Total Requests -->
-    <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm flex flex-col justify-between">
+    <Card padding="sm" class="flex flex-col justify-between">
       <div class="flex items-center justify-between text-text-muted">
         <span class="text-xs font-medium uppercase tracking-wider">Total Requests</span>
         <span class="material-symbols-outlined text-[20px] text-brand-500">compress</span>
@@ -252,10 +254,10 @@
           {stats?.totalSkipped ? `${stats.totalSkipped} skipped` : 'Processed runs'}
         </p>
       </div>
-    </div>
+    </Card>
 
     <!-- Tokens Saved -->
-    <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm flex flex-col justify-between">
+    <Card padding="sm" class="flex flex-col justify-between">
       <div class="flex items-center justify-between text-text-muted">
         <span class="text-xs font-medium uppercase tracking-wider">Tokens Saved</span>
         <span class="material-symbols-outlined text-[20px] text-emerald-500">token</span>
@@ -266,10 +268,10 @@
         </div>
         <p class="text-xs text-text-subtle mt-1 truncate">Prompt reduction</p>
       </div>
-    </div>
+    </Card>
 
     <!-- Avg Savings -->
-    <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm flex flex-col justify-between">
+    <Card padding="sm" class="flex flex-col justify-between">
       <div class="flex items-center justify-between text-text-muted">
         <span class="text-xs font-medium uppercase tracking-wider">Avg Savings</span>
         <span class="material-symbols-outlined text-[20px] text-blue-400">percent</span>
@@ -280,12 +282,15 @@
         </div>
         <p class="text-xs text-text-subtle mt-1 truncate">Per request savings</p>
       </div>
-    </div>
+    </Card>
 
     <!-- Avg Duration -->
-    <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm flex flex-col justify-between">
+    <Card padding="sm" class="flex flex-col justify-between">
       <div class="flex items-center justify-between text-text-muted">
         <span class="text-xs font-medium uppercase tracking-wider">Avg Duration</span>
+        <!-- purple: this view's "timing/duration" metric color — distinct
+             usage from CacheAnalyticsView's cyan/purple read/write pairing;
+             here purple consistently marks compression overhead timing. -->
         <span class="material-symbols-outlined text-[20px] text-purple-400">timer</span>
       </div>
       <div class="mt-3">
@@ -294,12 +299,15 @@
         </div>
         <p class="text-xs text-text-subtle mt-1 truncate">Compression overhead</p>
       </div>
-    </div>
+    </Card>
 
     <!-- Usage Receipts -->
-    <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm flex flex-col justify-between">
+    <Card padding="sm" class="flex flex-col justify-between">
       <div class="flex items-center justify-between text-text-muted">
         <span class="text-xs font-medium uppercase tracking-wider">Receipts</span>
+        <!-- cyan: this view's "token count" metric color, matched by the
+             Tokens Saved column in both breakdown tables and the Top Savers
+             table below — cyan consistently marks a token quantity here. -->
         <span class="material-symbols-outlined text-[20px] text-cyan-400">receipt_long</span>
       </div>
       <div class="mt-3">
@@ -310,10 +318,10 @@
           {(stats?.realUsage?.totalTokens ?? 0).toLocaleString()} real tokens
         </p>
       </div>
-    </div>
+    </Card>
 
     <!-- Est. Cost Saved -->
-    <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm flex flex-col justify-between">
+    <Card padding="sm" class="flex flex-col justify-between">
       <div class="flex items-center justify-between text-text-muted">
         <span class="text-xs font-medium uppercase tracking-wider">Est. Saved</span>
         <span class="material-symbols-outlined text-[20px] text-emerald-400">attach_money</span>
@@ -324,9 +332,9 @@
         </div>
         <p class="text-xs text-text-subtle mt-1 truncate">Estimated USD saved</p>
       </div>
-    </div>
+    </Card>
     <!-- ROI Speed -->
-    <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm flex flex-col justify-between col-span-2 sm:col-span-1 lg:col-span-2 xl:col-span-1">
+    <Card padding="sm" class="flex flex-col justify-between col-span-2 sm:col-span-1 lg:col-span-2 xl:col-span-1">
       <div class="flex items-center justify-between text-text-muted">
         <span class="text-xs font-medium uppercase tracking-wider">ROI Speed</span>
         <span class="material-symbols-outlined text-[20px] text-emerald-400">bolt</span>
@@ -339,12 +347,12 @@
           ~{Math.round((stats?.roiTokensPerMs ?? 0) * 1000).toLocaleString()} tokens/sec
         </p>
       </div>
-    </div>
+    </Card>
   </div>
 
   <!-- Hourly Trend Chart -->
   {#if isPanelVisible('compression.trend')}
-  <div class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+  <Card padding="md">
     <div class="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div>
         <h3 class="text-sm font-semibold text-text-main flex items-center gap-1.5">
@@ -355,7 +363,7 @@
       </div>
 
       {#if hoveredTrendHour}
-        <div class="flex flex-wrap items-center gap-2.5 px-3 py-1.5 rounded-xl bg-surface-2 border border-border text-xs shadow-sm">
+        <div class="flex flex-wrap items-center gap-2.5 px-3 py-1.5 rounded-[10px] bg-surface-2 border border-border text-xs shadow-sm">
           <span class="font-semibold text-text-muted flex items-center gap-1 font-mono text-[11px]">
             <span class="material-symbols-outlined text-[14px]">schedule</span>
             {hoveredTrendHour.hour.replace('T', ' ').replace(':00:00Z', ':00')}
@@ -404,14 +412,14 @@
         <span>Window: {since.toUpperCase()}</span>
       </div>
     {/if}
-  </div>
+  </Card>
   {/if}
 
   <!-- Breakdown Grid: Modes, Providers, Models -->
   <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
     <!-- Breakdown by Mode -->
     {#if isPanelVisible('compression.mode')}
-    <div class="rounded-2xl border border-border bg-surface p-5 shadow-sm space-y-4">
+    <Card padding="md" class="space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-semibold text-text-main flex items-center gap-1.5">
           <span class="material-symbols-outlined text-[18px] text-brand-500">tune</span>
@@ -451,12 +459,12 @@
           {/each}
         </div>
       {/if}
-    </div>
+    </Card>
     {/if}
 
     <!-- Breakdown by Provider -->
     {#if isPanelVisible('compression.provider')}
-    <div class="rounded-2xl border border-border bg-surface p-5 shadow-sm space-y-4">
+    <Card padding="md" class="space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-semibold text-text-main flex items-center gap-1.5">
           <span class="material-symbols-outlined text-[18px] text-brand-500">dns</span>
@@ -484,6 +492,8 @@
                 </span>
                 <span class="text-text-muted">
                   <span class="text-text-main font-medium">{p.count}</span> runs •
+                  <!-- cyan: same "token count" metric color used throughout this
+                       view (hero Receipts card, Top Savers table). -->
                   <span class="text-cyan-400 font-mono font-medium">{p.tokensSaved.toLocaleString()}</span> tokens
                 </span>
               </div>
@@ -497,12 +507,12 @@
           {/each}
         </div>
       {/if}
-    </div>
+    </Card>
     {/if}
 
     <!-- Breakdown by Model -->
     {#if isPanelVisible('compression.model')}
-    <div class="rounded-2xl border border-border bg-surface p-5 shadow-sm space-y-4">
+    <Card padding="md" class="space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-semibold text-text-main flex items-center gap-1.5">
           <span class="material-symbols-outlined text-[18px] text-brand-500">model_training</span>
@@ -524,11 +534,16 @@
           {#each modelList as m}
             <div class="space-y-1.5">
               <div class="flex flex-wrap items-center justify-between text-xs gap-1">
+                <!-- max-w-[140px]: same request-ID truncation width used in
+                     the Top Savers table above, kept consistent for any long
+                     model name here. -->
                 <span class="font-semibold text-text-main font-mono text-[11px] truncate max-w-[140px]" title={m.model}>
                   {m.model}
                 </span>
                 <span class="text-text-muted text-[11px]">
                   <span class="text-text-main font-medium">{m.count}</span> runs •
+                  <!-- cyan: same "token count" metric color used throughout
+                       this view. -->
                   <span class="text-cyan-400 font-mono font-medium">{m.tokensSaved.toLocaleString()}</span> tokens
                   {#if m.avgSavingsPct > 0}
                     • {m.avgSavingsPct}%
@@ -545,13 +560,13 @@
           {/each}
         </div>
       {/if}
-    </div>
+    </Card>
     {/if}
   </div>
 
   <!-- Top 10 Biggest Savers Table -->
   {#if isPanelVisible('compression.topSavers')}
-  <div class="rounded-2xl border border-border bg-surface p-5 shadow-sm space-y-4">
+  <Card padding="md" class="space-y-4">
     <div class="flex items-center justify-between">
       <div>
         <h3 class="text-sm font-semibold text-text-main flex items-center gap-1.5">
@@ -571,6 +586,12 @@
       </div>
     {:else}
       <div class="overflow-x-auto">
+        <!-- min-w-[850px]: this table has 9 columns (Request ID, Timestamp,
+             Provider/Model, Mode, Original/Compressed, Tokens Saved, Savings %,
+             Overhead, Est. USD) — below this width the numeric columns start
+             wrapping and the table becomes unreadable, so the wrapper scrolls
+             horizontally instead of letting the table itself squish. Not a
+             spacing/layout token; it is this table's own minimum legible width. -->
         <table class="w-full text-left text-xs min-w-[850px]">
           <thead>
             <tr class="border-b border-border text-text-muted">
@@ -589,17 +610,19 @@
             {#each stats.topSavers as s (s.requestId || s.timestamp)}
               <tr class="hover:bg-surface-2/60 transition-colors">
                 <td class="py-2.5 px-3 font-mono text-[11px] text-text-main">
+                  <!-- max-w-[140px]: keeps a long request UUID truncated to one
+                       table cell's worth of width rather than widening the
+                       whole row; matches the model-name truncation below. -->
                   <div class="flex items-center gap-1.5 max-w-[140px]">
                     <span class="truncate" title={s.requestId || '-'}>{s.requestId || '-'}</span>
                     {#if s.requestId}
-                      <button
-                        type="button"
+                      <IconButton
+                        icon="content_copy"
+                        label="Copy Request ID"
+                        size="sm"
                         onclick={() => copyToClipboard(s.requestId)}
-                        class="text-text-subtle hover:text-text-main shrink-0"
-                        title="Copy Request ID"
-                      >
-                        <span class="material-symbols-outlined text-[13px]">content_copy</span>
-                      </button>
+                        class="shrink-0"
+                      />
                     {/if}
                   </div>
                 </td>
@@ -623,6 +646,8 @@
                 <td class="py-2.5 px-3 text-right font-medium text-emerald-500">
                   {s.savingsPct}%
                 </td>
+                <!-- purple: same "duration/timing" metric color as the hero
+                     Avg Duration card above. -->
                 <td class="py-2.5 px-3 text-right text-purple-400 font-mono">
                   {s.durationMs}ms
                 </td>
@@ -635,12 +660,12 @@
         </table>
       </div>
     {/if}
-  </div>
+  </Card>
   {/if}
 
   <!-- Real Usage Receipts & Telemetry Details -->
   {#if isPanelVisible('compression.receipts')}
-  <div class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+  <Card padding="md">
     <h3 class="text-sm font-semibold text-text-main mb-3 flex items-center gap-1.5">
       <span class="material-symbols-outlined text-[18px] text-brand-500">receipt_long</span>
       Upstream Usage Receipts Telemetry
@@ -667,11 +692,12 @@
       </div>
       <div class="p-3 rounded-xl bg-surface-2/60 border border-border-subtle">
         <div class="text-[11px] font-medium text-text-muted uppercase">Cache Read Tokens</div>
+        <!-- cyan: same "token count" metric color used throughout this view. -->
         <div class="text-lg font-bold text-cyan-400 mt-1 font-mono">
           {(stats?.realUsage?.cacheReadTokens ?? 0).toLocaleString()}
         </div>
       </div>
     </div>
-  </div>
+  </Card>
   {/if}
 </div>

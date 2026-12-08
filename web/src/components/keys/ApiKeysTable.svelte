@@ -15,13 +15,17 @@
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte'
-  import { Check, ChevronDown, Copy, Eye, EyeOff, Key, Plus, RotateCcw, RotateCw, Search, Trash2 } from 'lucide-svelte'
+  import { ChevronDown, Key, RotateCcw, RotateCw, Search, Trash2 } from 'lucide-svelte'
   import { api, type APIKey } from '../../api/client'
   import { notifications } from '../../lib/notifications'
   import { copyToClipboard } from '../../lib/clipboard'
+  import Button from '../../lib/ui/Button.svelte'
   import Card from '../../lib/ui/Card.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
+  import Input from '../../lib/ui/Input.svelte'
   import Menu from '../../lib/ui/Menu.svelte'
   import MenuItem from '../../lib/ui/MenuItem.svelte'
+  import Select from '../../lib/ui/Select.svelte'
   import ApiKeyPolicyModal from './ApiKeyPolicyModal.svelte'
   import {
     batchSummary,
@@ -495,15 +499,9 @@
            populated branch, so an operator with no keys read "create your
            first API key" with no button to do it from — the ribbon, the search
            row and Create Key are all inside the {:else} below. -->
-      <button
-        type="button"
-        onclick={() => onCreate?.()}
-        aria-label="Create Key"
-        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold transition cursor-pointer"
-      >
-        <Plus class="w-3.5 h-3.5" />
-        <span>Create Key</span>
-      </button>
+      <Button variant="primary" size="sm" icon="add" onclick={() => onCreate?.()} title="Create Key">
+        Create Key
+      </Button>
     </div>
   {:else}
 
@@ -624,63 +622,53 @@
          and on a phone the header is the first thing to scroll away. -->
     <div class="flex items-center gap-2 rounded-xl border border-border bg-surface-2/50 p-2.5">
       <div class="relative flex-1 min-w-0">
-        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-text-subtle pointer-events-none" aria-hidden="true">
-          <Search class="w-4 h-4" />
-        </span>
-        <input
+        <Input
           type="text"
+          size="sm"
+          icon="search"
+          ariaLabel="Search keys"
           value={searchTerm}
-          oninput={(e) => (searchTerm = e.currentTarget.value)}
+          oninput={(e) => (searchTerm = (e.currentTarget as HTMLInputElement).value)}
           placeholder="Search keys or tokens..."
-          aria-label="Search keys"
-          class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-bg border border-border font-mono text-xs text-text-main placeholder:text-text-subtle focus:outline-none focus:border-brand-500/50 transition-colors"
+          inputClass="font-mono bg-bg"
         />
       </div>
       <label class="flex items-center gap-1.5 rounded-lg border border-border bg-bg px-2.5 py-1.5 text-xs shrink-0">
         <span class="text-text-subtle">Sort</span>
-        <select
+        <Select
           value={sortKey}
-          onchange={(e) => (sortKey = e.currentTarget.value as 'newest' | 'name' | 'requests')}
-          aria-label="Sort keys"
-          class="bg-transparent border-0 p-0 text-xs font-medium text-text-main focus:outline-none cursor-pointer"
-        >
-          <option value="newest">Newest</option>
-          <option value="name">Name</option>
-          <option value="requests">Requests</option>
-        </select>
+          ariaLabel="Sort keys"
+          size="sm"
+          options={[
+            { value: 'newest', label: 'Newest' },
+            { value: 'name', label: 'Name' },
+            { value: 'requests', label: 'Requests' },
+          ]}
+          onChange={(v) => (sortKey = v as 'newest' | 'name' | 'requests')}
+        />
       </label>
       {#if isFiltered}
-        <button
-          type="button"
-          onclick={() => {
+        <Button variant="ghost" size="sm" onclick={() => {
             searchTerm = ''
             activePill = 'off'
             requestsPill = 'off'
             tokensPill = 'off'
             unusedPill = 'off'
-          }}
-          class="shrink-0 rounded-lg px-2.5 py-1.5 text-xs text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors cursor-pointer"
-        >
+          }} class="shrink-0">
           Clear
-        </button>
+        </Button>
       {/if}
-      <button
-        type="button"
-        onclick={() => onCreate?.()}
-        aria-label="Create Key"
-        class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold transition cursor-pointer"
-      >
-        <Plus class="w-3.5 h-3.5" />
+      <Button variant="primary" size="sm" icon="add" onclick={() => onCreate?.()} title="Create Key" class="shrink-0">
         <!-- One label, not a responsive pair. "Create Key" on desktop and
              "New" on a phone gave the same control two accessible names, so
              getByRole('button', {name: 'Create Key'}) — what the e2e suite and
              any screen-reader user addresses it by — matched nothing below sm.
-             aria-label pins one name at every width; the visible text is
+             title pins one name at every width; the visible text is
              shortened with CSS, which changes what is read off the screen
              without changing what the control is called. -->
         <span class="hidden sm:inline">Create Key</span>
         <span class="sm:hidden" aria-hidden="true">New</span>
-      </button>
+      </Button>
     </div>
 
     <!-- Batch bar. It sits directly under the search row, above the list it
@@ -691,40 +679,39 @@
       <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2">
         <span class="text-xs text-text-main">{selectedIds.length} selected</span>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
+            icon="check_circle"
             disabled={isBatchBusy(batchBusy, selectedIds)}
             onclick={() => runBatchAction('enabled', (id) => api.setApiKeyActive(id, true))}
-            class="flex items-center gap-1 rounded-lg border border-emerald-500/30 px-2.5 py-2 sm:py-1 text-[11px] text-emerald-600 transition-colors hover:bg-emerald-500/10 disabled:opacity-50 dark:text-emerald-400"
+            class="!h-auto border-emerald-500/30 !px-2.5 !py-2 !text-[11px] text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400 sm:!py-1"
           >
-            <span class="material-symbols-outlined text-[14px]">check_circle</span>
             Enable
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            icon="pause"
             disabled={isBatchBusy(batchBusy, selectedIds)}
             onclick={() => runBatchAction('paused', (id) => api.setApiKeyActive(id, false))}
-            class="flex items-center gap-1 rounded-lg border border-amber-500/30 px-2.5 py-2 sm:py-1 text-[11px] text-amber-600 transition-colors hover:bg-amber-500/10 disabled:opacity-50 dark:text-amber-400"
+            class="!h-auto border-amber-500/30 !px-2.5 !py-2 !text-[11px] text-amber-600 hover:bg-amber-500/10 dark:text-amber-400 sm:!py-1"
           >
-            <span class="material-symbols-outlined text-[14px]">pause</span>
             Pause
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             disabled={isBatchBusy(batchBusy, selectedIds)}
             onclick={batchDelete}
-            class="flex items-center gap-1 rounded-lg border border-red-500/30 px-2.5 py-2 sm:py-1 text-[11px] text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-50"
+            class="!h-auto border-red-500/30 !px-2.5 !py-2 !text-[11px] text-red-500 hover:bg-red-500/10 sm:!py-1"
           >
             <Trash2 class="w-3 h-3" />
             Delete
-          </button>
-          <button
-            type="button"
-            onclick={() => (selectedIds = [])}
-            class="rounded-lg px-2 py-1 text-[11px] text-text-muted transition-colors hover:bg-surface-3 hover:text-text-main"
-          >
+          </Button>
+          <Button variant="ghost" size="sm" onclick={() => (selectedIds = [])} class="!h-auto !px-2 !py-1 !text-[11px]">
             Clear
-          </button>
+          </Button>
         </div>
       </div>
     {/if}
@@ -834,33 +821,21 @@
           {shown ? renderedKey(k) : maskSecret(renderedKey(k))}
         </code>
         {#if isRevealable(k)}
-          <button
-            type="button"
+          <IconButton
+            icon={shown ? 'visibility_off' : 'visibility'}
+            label={shown ? `Hide key ${keyLabel(k)}` : `Show key ${keyLabel(k)}`}
+            size="sm"
             onclick={() => toggleShow(k.id)}
-            class="shrink-0 ml-auto p-2.5 sm:p-1 rounded-md text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors cursor-pointer"
-            aria-label={shown ? `Hide key ${keyLabel(k)}` : `Show key ${keyLabel(k)}`}
-            title={shown ? 'Hide key' : 'Show key'}
-          >
-            {#if shown}
-              <EyeOff class="w-3.5 h-3.5" />
-            {:else}
-              <Eye class="w-3.5 h-3.5" />
-            {/if}
-          </button>
+            class="ml-auto shrink-0"
+          />
         {/if}
-        <button
-          type="button"
+        <IconButton
+          icon={copiedId === k.id ? 'check' : 'content_copy'}
+          label={`Copy key ${keyLabel(k)}`}
+          size="sm"
           onclick={() => handleCopy(k)}
-          class="shrink-0 p-2.5 sm:p-1 rounded-md text-text-muted hover:text-brand-500 hover:bg-surface-2 transition-colors cursor-pointer"
-          aria-label={`Copy key ${keyLabel(k)}`}
-          title="Copy key"
-        >
-          {#if copiedId === k.id}
-            <Check class="w-3.5 h-3.5 text-success" />
-          {:else}
-            <Copy class="w-3.5 h-3.5" />
-          {/if}
-        </button>
+          class="shrink-0 {copiedId === k.id ? 'text-success' : ''}"
+        />
       </div>
     {/snippet}
     {#snippet policyCell(k: APIKey)}
@@ -934,20 +909,16 @@
           <p class="text-text-main font-medium text-sm">No keys match</p>
           <p class="text-xs text-text-muted">Nothing matches the current search and filters.</p>
         </div>
-        <button
-          type="button"
-          onclick={() => {
+        <Button variant="secondary" size="sm" onclick={() => {
             searchTerm = ''
             activePill = 'off'
             requestsPill = 'off'
             tokensPill = 'off'
             unusedPill = 'off'
-          }}
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface-2 hover:bg-surface-3 text-xs font-semibold text-text-main transition cursor-pointer"
-        >
+          }}>
           <RotateCcw class="w-3.5 h-3.5" />
           Clear filters
-        </button>
+        </Button>
       </div>
     {:else}
     <ul class="md:hidden grid grid-cols-1 gap-3">
@@ -1005,14 +976,10 @@
                    one verb an operator reaches for without reading the menu;
                    the rest stay behind the overflow menu. -->
               <div class="flex items-center justify-between gap-2 pt-2 border-t border-border-subtle">
-                <button
-                  type="button"
-                  onclick={() => handleRotate(k)}
-                  class="text-[11px] text-text-muted hover:text-text-main px-2 py-1 rounded-lg hover:bg-surface-2 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
-                >
+                <Button variant="ghost" size="sm" onclick={() => handleRotate(k)} class="!h-auto !px-2 !py-1 !text-[11px]">
                   <RotateCw class="w-3.5 h-3.5" />
                   Regenerate
-                </button>
+                </Button>
                 {@render keyActions(k)}
               </div>
             </div>

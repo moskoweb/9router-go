@@ -68,6 +68,22 @@ describe('dashboard modals', () => {
     await heading.waitFor({ state: 'detached', timeout: 5_000 })
   })
 
+  test('Create API Key keeps keyboard focus in the dialog and returns it on Escape', async () => {
+    const trigger = page.getByRole('button', { name: 'Create Key', exact: true })
+    await trigger.focus()
+    await trigger.press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'Create API Key' })
+    await dialog.waitFor()
+    expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+    await page.keyboard.press('Shift+Tab')
+    expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+    await page.keyboard.press('Tab')
+    expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'detached' })
+    expect(await trigger.evaluate((el) => el === document.activeElement)).toBe(true)
+  })
+
   test('Create API Key backdrop stacks above the topbar', async () => {
     await page.getByRole('button', { name: 'Create Key' }).click()
     const heading = page.getByRole('heading', { name: 'Create API Key' })

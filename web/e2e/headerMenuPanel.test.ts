@@ -58,7 +58,9 @@ async function inspectPanel() {
       'contain',
     ]
     const offenders: string[] = []
-    let node: HTMLElement | null = el.parentElement
+    // Bits UI positions the floating wrapper, whose transform is intentional.
+    const positioned = el.closest<HTMLElement>('[data-bits-floating-content-wrapper]') ?? el
+    let node = positioned.parentElement
     while (node && node !== document.body) {
       const style = getComputedStyle(node)
       for (const prop of containingBlockProperties) {

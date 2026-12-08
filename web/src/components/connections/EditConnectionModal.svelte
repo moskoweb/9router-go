@@ -7,8 +7,11 @@
   // Credentials and the blocked-key rule are shared with credential.ts
   // (issue #154).
   import { onMount } from 'svelte'
+  import Button from '../../lib/ui/Button.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import Select from '../../lib/ui/Select.svelte'
+  import Modal from '../../lib/ui/Modal.svelte'
   import { api, type ProviderConnection } from '../../api/client'
-  import { pushEscapeHandler } from '../../lib/ui/escapeStack'
   import {
     credentialPlaceholder,
     credentialUpdate,
@@ -33,6 +36,13 @@
      * rate-limit cooldown is active. Omitted means unchanged.
      */
     ignoreRateLimit?: boolean
+    /**
+     * Operator-declared weekly quota reset day (0=Sunday..6=Saturday), or
+     * null to clear the declaration. Omitted means unchanged — the backend
+     * only touches the resetWeekday column when the key is present in the
+     * PUT body (see HandleUpdateConnection).
+     */
+    resetWeekday?: number | null
     /** Partial provider-specific data; the backend merges it into the row. */
     providerSpecificData?: Record<string, unknown>
   }
@@ -68,10 +78,6 @@
     testSpinner = true
   }: Props = $props()
 
-  // Upstream Modal parity: Escape dismisses, backdrop click dismisses. Escape
-  // goes through the shared stack so only the topmost dialog closes.
-  $effect(() => pushEscapeHandler(onClose))
-
   // Seeded masked when privacy masking is on, so screen sharing does not
   // reveal the account email in the form. `originalName` keeps the untouched
   // value from the row: a masked label is a rendering, not a rename, and must
@@ -91,6 +97,12 @@
   let seededPriority = $state<number>(connection.priority ?? 1)
   let ignoreRateLimit = $state<boolean>(connection.ignoreRateLimit === true)
   let seededIgnoreRateLimit = $state<boolean>(connection.ignoreRateLimit === true)
+  // Operator-declared weekly quota reset day. null means "not declared", the
+  // same meaning the backend column carries; the Select below uses the
+  // empty string as its null option since an option value cannot be null.
+  const seededResetWeekday: number | null =
+    typeof connection.resetWeekday === 'number' ? connection.resetWeekday : null
+  let resetWeekday = $state<number | null>(seededResetWeekday)
   let testStatus = $state<TestStatus>(null)
   let testError = $state<string | null>(null)
   let isTesting = $state(false)
@@ -207,6 +219,9 @@
       if (ignoreRateLimit !== seededIgnoreRateLimit) {
         payload.ignoreRateLimit = ignoreRateLimit
       }
+      if (resetWeekday !== seededResetWeekday) {
+        payload.resetWeekday = resetWeekday
+      }
       if (isCodex) {
         const next = [...enabledModels].sort()
         const prev = [...seededEnabledModels].sort()
@@ -238,34 +253,11 @@
   }
 </script>
 
-<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-  <div
-    class="absolute inset-0 bg-black/50 backdrop-blur-[2px] fade-in"
-    onclick={onClose}
-    role="presentation"
-  ></div>
-  <div
-    class="relative w-full bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-elev)] fade-in max-w-md p-6"
-  >
-    <div class="flex items-center justify-between pb-3 border-b border-border-subtle mb-4">
-      <h2 class="text-lg font-semibold text-text-main">Edit Connection</h2>
-      <button
-        type="button"
-        onclick={onClose}
-        class="p-1 rounded text-text-muted hover:text-text-main cursor-pointer"
-      >
-        <span class="material-symbols-outlined text-lg">close</span>
-      </button>
-    </div>
-
-    <div class="space-y-4">
+<Modal isOpen onClose={onClose} title="Edit Connection" size="sm">
+  <div class="space-y-4">
       <div>
         <label class="block text-xs font-medium text-text-muted mb-1" for="edit-conn-name">Name</label>
-        <input
-          id="edit-conn-name"
-          bind:value={name}
-          class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background text-text-main focus:outline-none focus:border-primary"
-        />
+        <Input id="edit-conn-name" size="sm" bind:value={name} />
       </div>
 
       {#if connection.email}
@@ -291,14 +283,9 @@
               oninput={resetKeyCheck}
               class="min-w-0 flex-1 px-2.5 py-1.5 text-xs border border-border rounded-md bg-background text-text-main focus:outline-none focus:border-primary"
             />
-            <button
-              type="button"
-              onclick={checkReplacementKey}
-              disabled={!apiKey.trim() || isCheckingKey || isSaving}
-              class="shrink-0 px-2.5 py-1.5 text-xs font-semibold rounded-[8px] bg-surface-2 hover:bg-surface-3 text-text-main border border-border disabled:opacity-50 cursor-pointer"
-            >
+            <Button variant="secondary" size="sm" onclick={checkReplacementKey} disabled={!apiKey.trim() || isCheckingKey || isSaving} class="shrink-0">
               {isCheckingKey ? 'Checking' : 'Check'}
-            </button>
+            </Button>
           </div>
           {#if keyCheck === 'valid'}
             <p class="mt-1.5 text-xs text-emerald-600 dark:text-emerald-400">The provider accepted this key.</p>
@@ -314,13 +301,7 @@
 
       <div>
         <label class="block text-xs font-medium text-text-muted mb-1" for="edit-conn-priority">Priority</label>
-        <input
-          id="edit-conn-priority"
-          type="number"
-          min="1"
-          bind:value={priority}
-          class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background text-text-main focus:outline-none focus:border-primary"
-        />
+        <Input id="edit-conn-priority" type="number" size="sm" min="1" bind:value={priority} />
       </div>
 
       <div>
@@ -336,6 +317,33 @@
         <p class="mt-1 text-[11px] text-text-subtle">
           Keep serving this connection while its rate-limit cooldown is active, instead of waiting
           the window out. Model locks and OAuth re-login parks still apply.
+        </p>
+      </div>
+
+      <div>
+        <span class="block text-xs font-medium text-text-muted mb-1">
+          Weekly quota reset day (7-day window)
+        </span>
+        <Select
+          value={resetWeekday === null ? '' : String(resetWeekday)}
+          ariaLabel="Weekly quota reset day (7-day window)"
+          size="sm"
+          options={[
+            { value: '', label: 'Not declared' },
+            { value: '0', label: 'Sunday' },
+            { value: '1', label: 'Monday' },
+            { value: '2', label: 'Tuesday' },
+            { value: '3', label: 'Wednesday' },
+            { value: '4', label: 'Thursday' },
+            { value: '5', label: 'Friday' },
+            { value: '6', label: 'Saturday' },
+          ]}
+          onChange={(v) => (resetWeekday = v === '' ? null : Number(v))}
+        />
+        <p class="mt-1 text-[11px] text-text-subtle">
+          Used as a fallback to estimate when the 7-day quota resets, for routing priority and the
+          auto-ping schedule, only when the provider's own API does not report a reset date. Leave
+          "Not declared" if you don't know the day.
         </p>
       </div>
 
@@ -370,40 +378,25 @@
           {testStatus === 'ok' ? 'Connection valid!' : testError || 'Test failed'}
         </div>
       {/if}
+  </div>
 
-      <div class="flex items-center justify-between pt-2">
-        <button
-          type="button"
-          onclick={testConnection}
-          disabled={isTesting}
-          class="px-3 py-1.5 text-xs font-semibold rounded-[8px] bg-surface-2 hover:bg-surface-3 text-text-main border border-border flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-        >
-          {#if testSpinner}
-            <span class="material-symbols-outlined text-sm {isTesting ? 'animate-spin' : ''}">
-              {isTesting ? 'progress_activity' : 'science'}
-            </span>
-          {/if}
-          {isTesting ? 'Testing...' : testLabel}
-        </button>
+  {#snippet footer()}
+    <!-- Modal's footer slot is a single justify-end row; this form also needs a
+         left-aligned Test action, so the row is stretched full-width here
+         rather than forcing Test into the same right-aligned cluster. -->
+    <div class="flex w-full items-center justify-between">
+      <Button variant="secondary" size="sm" icon={testSpinner ? 'science' : ''} loading={testSpinner && isTesting} onclick={testConnection} disabled={isTesting}>
+        {isTesting ? 'Testing...' : testLabel}
+      </Button>
 
-        <div class="flex gap-2">
-          <button
-            type="button"
-            onclick={onClose}
-            class="px-3 py-1.5 text-xs font-semibold rounded-[8px] bg-surface-2 hover:bg-surface-3 text-text-main border border-border cursor-pointer"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onclick={save}
-            disabled={isSaving}
-            class="px-3 py-1.5 text-xs font-semibold rounded-[8px] bg-brand-500 hover:bg-brand-600 text-white shadow-sm disabled:opacity-50 cursor-pointer"
-          >
-            {isSaving ? 'Saving...' : 'Save'}
-          </button>
-        </div>
+      <div class="flex gap-2">
+        <Button variant="secondary" size="sm" onclick={onClose}>
+          Cancel
+        </Button>
+        <Button variant="primary" size="sm" onclick={save} disabled={isSaving} loading={isSaving}>
+          {isSaving ? 'Saving...' : 'Save'}
+        </Button>
       </div>
     </div>
-  </div>
-</div>
+  {/snippet}
+</Modal>

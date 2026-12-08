@@ -1,4 +1,4 @@
-import type { APIKey, APIKeyPolicy, ApiKeyBudget, GuardrailLog, GuardrailPolicy, Plan, PlanInput, VaultStatus } from '../types'
+import type { APIKey, APIKeyPolicy, ApiKeyBudget, ApiKeyCombosResponse, ApiKeyConnectionsResponse, GuardrailLog, GuardrailPolicy, Plan, PlanInput, VaultStatus } from '../types'
 import { request } from '../runtime'
 
 const keysEndpoints = {
@@ -67,6 +67,24 @@ const keysEndpoints = {
       method: 'PUT',
       body: JSON.stringify({ models }),
     }),
+
+  // Sibling allowlists (fase1-rbac backend, fase8-frontend-rbac UI): combo
+  // names and connection ids, same read-through-one-store contract as the
+  // model allowlist above. An empty list means "no allowlist" on both.
+  getApiKeyCombos: (id: string) =>
+    request<ApiKeyCombosResponse>(`/api/keys/${encodeURIComponent(id)}/combos`),
+  setApiKeyCombos: (id: string, combos: string[]) =>
+    request<{ status: string } & ApiKeyCombosResponse>(`/api/keys/${encodeURIComponent(id)}/combos`, {
+      method: 'PUT',
+      body: JSON.stringify({ combos }),
+    }),
+  getApiKeyConnections: (id: string) =>
+    request<ApiKeyConnectionsResponse>(`/api/keys/${encodeURIComponent(id)}/connections`),
+  setApiKeyConnections: (id: string, connections: string[]) =>
+    request<{ status: string } & ApiKeyConnectionsResponse>(
+      `/api/keys/${encodeURIComponent(id)}/connections`,
+      { method: 'PUT', body: JSON.stringify({ connections }) },
+    ),
 
   // F-3 plan templates: the reusable policy a key inherits from.
   getPlans: () => request<{ plans: Plan[] }>('/api/plans'),

@@ -2,6 +2,9 @@
   import { api, type APIKey, type JailbreakModelConfig } from '../../api/client'
   import Button from '../../lib/ui/Button.svelte'
   import Toggle from '../../lib/ui/Toggle.svelte'
+  import Combobox from '../../lib/ui/Combobox.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
+  import Input from '../../lib/ui/Input.svelte'
 
   // One API key's jailbreak overrides. Everything here is scoped to the key
   // once: a row binds a model id to a preset for that key only, and the row
@@ -150,39 +153,41 @@
   <div class="flex flex-wrap items-end gap-3">
     <label class="block space-y-1.5">
       <span class="text-xs text-text-muted">API key</span>
-      <select
-        bind:value={keyId}
-        aria-label="API key"
-        class="min-w-[220px] px-3 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs outline-none focus:border-brand-500"
-      >
-        {#each keys as k (k.id)}
-          <option value={k.id}>{k.name || k.keyDisplay || k.id}</option>
-        {/each}
-      </select>
+      <Combobox
+        value={keyId}
+        ariaLabel="API key"
+        size="sm"
+        class="min-w-[220px]"
+        options={keys.map((k) => ({ value: k.id, label: k.name || k.keyDisplay || k.id }))}
+        onChange={(v) => (keyId = v)}
+      />
     </label>
     <label class="block space-y-1.5">
       <span class="text-xs text-text-muted">Model id</span>
-      <input
+      <Input
         type="text"
+        size="sm"
         bind:value={modelId}
         list="jailbreak-model-catalog"
         placeholder="providerx/deepseek-4-pro"
-        aria-label="Model id for this key"
-        class="min-w-[240px] px-3 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs font-code placeholder:text-text-subtle outline-none focus:border-brand-500"
+        ariaLabel="Model id for this key"
+        class="min-w-[240px]"
+        inputClass="font-code"
       />
     </label>
     <label class="block space-y-1.5">
       <span class="text-xs text-text-muted">Preset</span>
-      <select
-        bind:value={presetId}
-        aria-label="Preset for this key"
-        class="min-w-[200px] px-3 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs outline-none focus:border-brand-500"
-      >
-        <option value="">Default document</option>
-        {#each presets as preset (preset.id ?? preset.name)}
-          <option value={preset.id ?? ''}>{preset.name || preset.id}</option>
-        {/each}
-      </select>
+      <Combobox
+        value={presetId}
+        ariaLabel="Preset for this key"
+        size="sm"
+        class="min-w-[200px]"
+        options={[
+          { value: '', label: 'Default document' },
+          ...presets.map((preset) => ({ value: preset.id ?? '', label: preset.name || preset.id || '' })),
+        ]}
+        onChange={(v) => (presetId = v)}
+      />
     </label>
     <Button variant="primary" size="sm" onclick={save} disabled={saving || !keyId} icon="add">
       {saving ? 'Saving…' : 'Arm for key'}
@@ -218,30 +223,20 @@
               onChange={() => toggle(id, cfg)}
             />
             {#if confirmDeleteId === id}
-              <button
-                type="button"
-                onclick={() => remove(id)}
-                class="text-xs text-error font-medium hover:underline"
-              >
+              <Button variant="ghost" size="sm" onclick={() => remove(id)} class="!h-auto !p-0 !text-xs text-error font-medium hover:underline">
                 Confirm
-              </button>
-              <button
-                type="button"
-                onclick={() => (confirmDeleteId = null)}
-                class="text-xs text-text-subtle hover:underline"
-              >
+              </Button>
+              <Button variant="ghost" size="sm" onclick={() => (confirmDeleteId = null)} class="!h-auto !p-0 !text-xs text-text-subtle hover:underline">
                 Cancel
-              </button>
+              </Button>
             {:else}
-              <button
-                type="button"
+              <IconButton
+                icon="delete"
+                label={`Unbind ${id} for this key`}
+                size="sm"
+                variant="danger"
                 onclick={() => remove(id)}
-                aria-label={`Unbind ${id} for this key`}
-                title="Unbind"
-                class="text-text-subtle hover:text-error leading-none"
-              >
-                <span class="material-symbols-outlined text-[16px]">delete</span>
-              </button>
+              />
             {/if}
           </div>
         </li>

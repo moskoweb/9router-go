@@ -47,6 +47,19 @@ var (
 	KnownFreeModels = []string{"big-pickle"}
 )
 
+// ModelPricingOverride is one stored, partial correction over the static
+// default rates below. A nil field means "keep the default for this rate" —
+// the override only replaces the rates an operator actually typed, mirroring
+// GET/PATCH /api/pricing's merge semantics in the upstream Next.js route
+// (src/lib/db/repos/pricingRepo.js getPricing/updatePricing). Defined here
+// rather than in internal/db so internal/db (which already imports this
+// package for CalculateCost et al.) can depend on it without a cycle.
+type ModelPricingOverride struct {
+	InputPer1M  *float64
+	OutputPer1M *float64
+	CachedPer1M *float64
+}
+
 // zeroPricing is what a free-namespace model costs.
 var zeroPricing = ModelPricing{}
 
@@ -107,6 +120,58 @@ func GetPricingForModel(provider, model string) (ModelPricing, bool) {
 		}
 	}
 	return ModelPricing{}, false
+}
+
+// DefaultProviderPricing returns a copy of the provider-specific override
+// table (providerPricing in tables.go) — the same set upstream's
+// getDefaultPricing()/PROVIDER_PRICING exposes to the dashboard's pricing
+// editor. It is a copy, not the live map, so a caller (the /api/pricing GET
+// handler) can freely merge stored overrides into it without risking a write
+// to package state that every other GetPricingForModel call reads from.
+func DefaultProviderPricing() map[string]map[string]ModelPricing {
+	out := make(map[string]map[string]ModelPricing, len(providerPricing))
+	for provider, models := range providerPricing {
+		copied := make(map[string]ModelPricing, len(models))
+		for model, p := range models {
+			copied[model] = p
+		}
+		out[provider] = copied
+	}
+	return out
+}
+
+// GetPricingForModelWithOverrides is GetPricingForModel plus a per-rate
+// operator correction, matching upstream's getPricing() merge: the stored
+// override's fields win over the resolved default field by field (a nil
+// field keeps the default), so an operator can correct only the rate that was
+// wrong. overrides is keyed provider then model (db.GetPricingOverrides'
+// shape); either level of the map may be absent or nil, which is read as "no
+// override" and returns the plain default.
+//
+// Callers that do not have an overrides map keep calling GetPricingForModel
+// unchanged: this function is strictly additive and never replaces it.
+func GetPricingForModelWithOverrides(provider, model string, overrides map[string]map[string]ModelPricingOverride) (ModelPricing, bool) {
+	defaultPricing, foundDefault := GetPricingForModel(provider, model)
+
+	override, ok := overrides[provider][model]
+	if !ok {
+		return defaultPricing, foundDefault
+	}
+
+	// A model with no default and a partial override still has to report its
+	// overridden rates; the unfilled fields of a model with no default stay
+	// zero rather than fabricating one, same as the static table does.
+	result := defaultPricing
+	if override.InputPer1M != nil {
+		result.InputPer1M = *override.InputPer1M
+	}
+	if override.OutputPer1M != nil {
+		result.OutputPer1M = *override.OutputPer1M
+	}
+	if override.CachedPer1M != nil {
+		result.CachedPer1M = *override.CachedPer1M
+	}
+	return result, true
 }
 
 // matchPricingPattern mirrors upstream matchPattern: `*` stands for any run of

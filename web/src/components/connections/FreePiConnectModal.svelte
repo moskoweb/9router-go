@@ -12,6 +12,8 @@
   // The text is fetched from the API rather than duplicated here, so the wording
   // the user reads cannot drift from the version that was recorded.
   import { api, ApiError } from '../../api/client'
+  import Button from '../../lib/ui/Button.svelte'
+  import Modal from '../../lib/ui/Modal.svelte'
   import { nextPollDelay, shouldStopPolling } from '../../lib/freepi-poll'
 
   interface Props {
@@ -124,10 +126,6 @@
     } catch {
       // Clipboard denied (insecure context): the code is on screen to type.
     }
-  }
-
-  function handleKeyDown(event: KeyboardEvent) {
-    if (event.key === 'Escape') onClose()
   }
 
   async function start() {
@@ -246,38 +244,11 @@
   }
 </script>
 
-{#if isOpen}
-  <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-    role="presentation"
-    onclick={(e) => e.target === e.currentTarget && cancel()}
-    onkeydown={handleKeyDown}
-  >
-    <div
-      class="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-border bg-surface p-5 shadow-xl"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="freepi-connect-title"
-    >
-      <div class="mb-4 flex items-start justify-between gap-4">
-        <div>
-          <h3 id="freepi-connect-title" class="text-sm font-semibold text-text-main">
-            Connect Free Pi
-          </h3>
-          <p class="mt-0.5 text-xs text-text-muted">
-            Sign in with GitHub. Free Pi pays for inference with ads, so it asks you to accept a
-            few terms first.
-          </p>
-        </div>
-        <button
-          type="button"
-          onclick={cancel}
-          aria-label="Close"
-          class="shrink-0 rounded-md p-1 text-text-muted hover:bg-surface-2 hover:text-text-main"
-        >
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
-        </button>
-      </div>
+<Modal {isOpen} onClose={cancel} title="Connect Free Pi" size="lg">
+  <p class="-mt-2 mb-4 text-xs text-text-muted">
+    Sign in with GitHub. Free Pi pays for inference with ads, so it asks you to accept a
+    few terms first.
+  </p>
 
       {#if error}
         <div class="mb-3 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-400">
@@ -295,6 +266,11 @@
             <pre class="whitespace-pre-wrap break-words font-sans text-[11px] leading-relaxed text-text-main">{consentText}</pre>
           </div>
 
+          <!-- Native checkbox, not Toggle: this is a legal consent agreement,
+             and a checkbox is the correct semantic widget for "I agree to
+             this text" -- a switch communicates an on/off setting, which
+             would misrepresent a one-time acknowledgement as a toggleable
+             preference. -->
           <label class="mb-4 flex items-start gap-2 text-xs text-text-main">
             <input
               type="checkbox"
@@ -308,21 +284,12 @@
           </label>
 
           <div class="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onclick={cancel}
-              class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-muted hover:bg-surface-2"
-            >
+            <Button variant="outline" size="sm" onclick={cancel}>
               Decline
-            </button>
-            <button
-              type="button"
-              onclick={start}
-              disabled={!accepted || busy}
-              class="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-            >
+            </Button>
+            <Button variant="primary" size="sm" onclick={start} disabled={!accepted || busy} loading={busy}>
               {busy ? 'Starting…' : 'Accept and sign in'}
-            </button>
+            </Button>
           </div>
         {/if}
       {:else if phase === 'code'}
@@ -333,13 +300,9 @@
           <div class="flex flex-wrap items-center gap-3 rounded-lg border border-border-subtle bg-surface-2 px-3 py-3">
             <span class="text-[10px] font-medium uppercase tracking-wide text-text-subtle">Code</span>
             <code class="font-mono text-lg tracking-widest text-text-main">{userCode}</code>
-            <button
-              type="button"
-              onclick={copyCode}
-              class="rounded-md border border-border px-2 py-0.5 text-[10px] font-medium text-text-muted hover:bg-surface-3"
-            >
+            <Button variant="outline" size="sm" onclick={copyCode} class="!h-auto !px-2 !py-0.5 !text-[10px]">
               {codeCopied ? 'Copied' : 'Copy'}
-            </button>
+            </Button>
           </div>
           <!-- The href carries verification_uri_complete (code pre-filled): a
                bare github.com/login/device link loses the code, and since every
@@ -359,13 +322,9 @@
             Waiting for authorisation… {#if waitedSeconds > 45}<span class="text-amber-500">({waitedSeconds}s — make sure you approved code {userCode}, not an earlier one)</span>{/if}
           </p>
           <div class="flex justify-end">
-            <button
-              type="button"
-              onclick={restart}
-              class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-muted hover:bg-surface-2"
-            >
+            <Button variant="outline" size="sm" onclick={restart}>
               Start over
-            </button>
+            </Button>
           </div>
         </div>
       {:else}
@@ -380,16 +339,10 @@
             needed.
           </p>
           <div class="flex justify-end">
-            <button
-              type="button"
-              onclick={cancel}
-              class="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-hover"
-            >
+            <Button variant="primary" size="sm" onclick={cancel}>
               Done
-            </button>
+            </Button>
           </div>
         </div>
       {/if}
-    </div>
-  </div>
-{/if}
+</Modal>

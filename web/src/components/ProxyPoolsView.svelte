@@ -10,6 +10,9 @@
   import Menu from '../lib/ui/Menu.svelte'
   import MenuItem from '../lib/ui/MenuItem.svelte'
   import CountedSelect from '../lib/ui/CountedSelect.svelte'
+  import Select from '../lib/ui/Select.svelte'
+  import SegmentedControl from '../lib/ui/SegmentedControl.svelte'
+  import IconButton from '../lib/ui/IconButton.svelte'
   import { api, getAuthHeaders, type ProxyPool } from '../api/client'
   import { notifications } from '../lib/notifications'
   import { parseProxyLine } from '../lib/proxy-import'
@@ -68,7 +71,6 @@
   let showCloudflareModal = $state(false)
   let showDenoModal = $state(false)
   let showNetlifyModal = $state(false)
-  let showRelayMenu = $state(false)
   let editingPool = $state<ProxyPool | null>(null)
   let formData = $state<PoolForm>(normalizeFormData())
   let batchImportText = $state('')
@@ -96,7 +98,6 @@
     confirmText?: string
     onConfirm: () => Promise<void> | void
   } | null>(null)
-  let relayMenuRef = $state<HTMLDivElement | null>(null)
 
   // Tested pools float to the top (most recently tested first);
   // never-tested pools keep backend order below.
@@ -122,16 +123,6 @@
 
   onMount(() => {
     fetchProxyPools()
-  })
-
-  // Close the Deploy Relay menu on outside click (upstream parity).
-  $effect(() => {
-    if (!showRelayMenu || typeof document === 'undefined') return
-    const onDown = (e: MouseEvent) => {
-      if (relayMenuRef && !relayMenuRef.contains(e.target as Node)) showRelayMenu = false
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
   })
 
   // Drop selections for pools that no longer exist.
@@ -783,10 +774,7 @@
   </div>
 {:else}
   <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 px-1 sm:gap-6 sm:px-0">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div class="min-w-0">
-        <h1 class="text-xl font-semibold sm:text-2xl">Proxy Pools</h1>
-      </div>
+    <div class="flex justify-end">
 
       <!-- Test All, Batch Import and Add Proxy Pool moved into one menu: the
            header held four controls and wrapped on a phone (issue #261). The
@@ -794,70 +782,22 @@
            its own submenu, not one more verb in this list. -->
       <div class="flex flex-wrap items-center gap-2">
 
-        <div class="relative" bind:this={relayMenuRef}>
-          <Button
-            size="sm"
-            variant="secondary"
-            onclick={() => (showRelayMenu = !showRelayMenu)}
-          >
-            <span class="material-symbols-outlined text-[18px]">rocket_launch</span>
-            Deploy Relay
-            <span class="material-symbols-outlined ml-1 text-[18px]">
-              {showRelayMenu ? 'expand_less' : 'expand_more'}
-            </span>
-          </Button>
-
-          {#if showRelayMenu}
-            <div
-              class="absolute left-0 top-full z-50 mt-1 w-48 rounded-xl border border-black/10 bg-white p-1 shadow-xl dark:border-white/10 dark:bg-zinc-900 sm:left-auto sm:right-0"
-            >
-              <button
-                type="button"
-                onclick={() => {
-                  openCloudflareModal()
-                  showRelayMenu = false
-                }}
-                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-text-main transition-colors hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-              >
-                <span class="material-symbols-outlined text-[20px] text-orange-500">cloud</span>
-                Cloudflare Relay
-              </button>
-              <button
-                type="button"
-                onclick={() => {
-                  openVercelModal()
-                  showRelayMenu = false
-                }}
-                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-text-main transition-colors hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-              >
-                <span class="material-symbols-outlined text-[20px] text-blue-500">cloud_upload</span>
-                Vercel Relay
-              </button>
-              <button
-                type="button"
-                onclick={() => {
-                  openDenoModal()
-                  showRelayMenu = false
-                }}
-                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-text-main transition-colors hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-              >
-                <span class="material-symbols-outlined text-[20px] text-green-500">terminal</span>
-                Deno Relay
-              </button>
-              <button
-                type="button"
-                onclick={() => {
-                  openNetlifyModal()
-                  showRelayMenu = false
-                }}
-                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-text-main transition-colors hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-              >
-                <span class="material-symbols-outlined text-[20px] text-teal-500">deployed_code</span>
-                Netlify Relay
-              </button>
-            </div>
-          {/if}
-        </div>
+        <!-- Was a hand-rolled `absolute` dropdown with its own open state and
+             a document-click listener (bind:this={relayMenuRef} + the
+             $effect above) duplicating exactly what Menu.svelte already owns
+             (outside-click, Escape, viewport clamping). Migrated onto the
+             same primitive the "Proxy pool actions" menu beside it already
+             uses. The per-item brand-colored glyphs (orange/blue/green/teal)
+             have no equivalent in MenuItem's fixed icon-tone API (muted /
+             pressed / danger only) — dropped rather than reinvented, matching
+             every other Menu call site in this dashboard (CacheAnalyticsView,
+             EndpointView), none of which colors its item icons either. -->
+        <Menu label="Deploy relay actions" triggerIcon="rocket_launch" minWidth="13rem">
+          <MenuItem label="Cloudflare Relay" icon="cloud" onSelect={openCloudflareModal} />
+          <MenuItem label="Vercel Relay" icon="cloud_upload" onSelect={openVercelModal} />
+          <MenuItem label="Deno Relay" icon="terminal" onSelect={openDenoModal} />
+          <MenuItem label="Netlify Relay" icon="deployed_code" onSelect={openNetlifyModal} />
+        </Menu>
 
         <Menu label="Proxy pool actions" triggerIcon="menu" minWidth="15rem">
           <MenuItem
@@ -878,6 +818,18 @@
     </div>
 
     <Card>
+      <!-- Every Button from here down to the selection toolbar below is
+           deliberately `size="sm"`: this is the list's own control surface
+           (filter row, bulk-selection bar, per-row actions), the same dense
+           register the row's own IconButtons (edit/delete/test, size="sm")
+           already use. The four deploy modals below (Vercel/Cloudflare/
+           Deno/Netlify) and the create/confirm dialogs are a separate
+           density: a modal footer's Save/Cancel pair is a page-level action,
+           not a row-level one, so it stays at Button's `md` default — the
+           same split TopBar.svelte's row-level Providers-back link (sm)
+           vs. its modal footers (md, via `{#snippet footer()}`) already
+           draws. Not an oversight: keep new buttons on whichever side of
+           that split they belong to. -->
       <!-- Filter & Sort Controls & Quick Cleanup -->
       <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div class="flex items-center gap-1.5">
@@ -894,16 +846,19 @@
         <div class="flex items-center gap-2 flex-wrap">
           <div class="flex items-center gap-1.5">
             <span class="text-xs text-text-muted shrink-0">Sort:</span>
-            <select
-              bind:value={sortOption}
-              class="h-8 rounded-lg border border-border-subtle bg-surface-2 px-2 text-xs text-text-main outline-none transition-colors hover:bg-surface-3 cursor-pointer"
-              aria-label="Sort proxy pools"
-            >
-              <option value="default">Default</option>
-              <option value="fastest">Fastest (Latency asc)</option>
-              <option value="recently_tested">Recently Tested</option>
-              <option value="name">Name (A-Z)</option>
-            </select>
+            <Select
+              value={sortOption}
+              size="sm"
+              class="w-auto"
+              ariaLabel="Sort proxy pools"
+              options={[
+                { value: 'default', label: 'Default' },
+                { value: 'fastest', label: 'Fastest (Latency asc)' },
+                { value: 'recently_tested', label: 'Recently Tested' },
+                { value: 'name', label: 'Name (A-Z)' },
+              ]}
+              onChange={(v) => (sortOption = v as typeof sortOption)}
+            />
           </div>
 
           <Button
@@ -1103,36 +1058,16 @@
                   onChange={() => handleToggleActive(pool)}
                   title={pool.isActive ? 'Disable' : 'Enable'}
                 />
-                <button
-                  type="button"
-                  onclick={() => handleTest(pool.id)}
-                  class="p-2 rounded hover:bg-black/5 dark:hover:bg-white/5 text-text-muted hover:text-primary cursor-pointer disabled:opacity-50"
-                  title="Test proxy"
+                <IconButton
+                  icon={testingId === pool.id ? 'progress_activity' : 'science'}
+                  label="Test proxy"
+                  size="sm"
                   disabled={testingId === pool.id}
-                >
-                  <span
-                    class="material-symbols-outlined text-[18px]"
-                    style={testingId === pool.id ? 'animation: spin 1s linear infinite' : undefined}
-                  >
-                    {testingId === pool.id ? 'progress_activity' : 'science'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onclick={() => openEditModal(pool)}
-                  class="p-2 rounded hover:bg-black/5 dark:hover:bg-white/5 text-text-muted hover:text-primary cursor-pointer"
-                  title="Edit"
-                >
-                  <span class="material-symbols-outlined text-[18px]">edit</span>
-                </button>
-                <button
-                  type="button"
-                  onclick={() => handleDelete(pool)}
-                  class="p-2 rounded hover:bg-red-500/10 text-red-500 cursor-pointer"
-                  title="Delete"
-                >
-                  <span class="material-symbols-outlined text-[18px]">delete</span>
-                </button>
+                  onclick={() => handleTest(pool.id)}
+                  class={testingId === pool.id ? 'animate-spin' : ''}
+                />
+                <IconButton icon="edit" label="Edit" size="sm" onclick={() => openEditModal(pool)} />
+                <IconButton icon="delete" label="Delete" size="sm" variant="danger" onclick={() => handleDelete(pool)} />
               </div>
             </div>
           {/each}
@@ -1433,22 +1368,16 @@
                behind two buttons (issue #224). They are one task, so they are
                one dialog with two tabs: the Batch Import button opens this same
                dialog on the Bulk Add tab rather than a second window. -->
-          <div class="flex gap-1 rounded-lg border border-border/50 bg-surface-2 p-1">
-            {#each [{ value: 'single', label: 'Single' }, { value: 'bulk', label: 'Bulk Add' }] as tab (tab.value)}
-              <button
-                type="button"
-                role="tab"
-                aria-selected={formTab === tab.value}
-                onclick={() => (formTab = tab.value as 'single' | 'bulk')}
-                class="flex-1 rounded-md px-3 py-2.5 sm:py-1.5 text-xs font-medium transition-colors {formTab ===
-                tab.value
-                  ? 'bg-brand-500 text-white shadow-sm'
-                  : 'text-text-muted hover:text-text-main'}"
-              >
-                {tab.label}
-              </button>
-            {/each}
-          </div>
+          <SegmentedControl
+            value={formTab}
+            options={[
+              { value: 'single', label: 'Single' },
+              { value: 'bulk', label: 'Bulk Add' },
+            ]}
+            ariaLabel="Proxy pool form mode"
+            onChange={(v) => (formTab = v as 'single' | 'bulk')}
+            class="w-full"
+          />
 
           {#if formTab === 'single'}
             {@render singleFields()}

@@ -26,10 +26,15 @@
   import { copyToClipboard } from '../lib/clipboard'
   import { emailPrivacy, formatEmailLabel } from '../lib/privacy'
   import Toggle from '../lib/ui/Toggle.svelte'
+  import Button from '../lib/ui/Button.svelte'
   import Menu from '../lib/ui/Menu.svelte'
   import MenuItem from '../lib/ui/MenuItem.svelte'
+  import Select from '../lib/ui/Select.svelte'
+  import Modal from '../lib/ui/Modal.svelte'
   import { maxPanelWidth, placePanel, placementStyle } from '../lib/ui/menuPosition'
   import { portal } from '../lib/ui/portal'
+  import IconButton from '../lib/ui/IconButton.svelte'
+  import Input from '../lib/ui/Input.svelte'
   import { getIconPath } from './connections/types'
   import EditConnectionModal, { type ConnectionUpdate } from './connections/EditConnectionModal.svelte'
   import QuotaTable from './quota/QuotaTable.svelte'
@@ -1177,11 +1182,18 @@
   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
     <div class="flex flex-wrap items-center gap-1.5">
       <!-- Provider filter dropdown -->
+      <!-- Not Button.svelte: the trigger's left glyph is an <img> (the
+           provider's own icon) for every option but "all", and Button only
+           renders a Material Symbols glyph string. The height was its own
+           invented scale (h-11 sm:h-8, matching neither Button's sm
+           h-10 sm:h-7 nor its md h-9) — realigned onto Button's documented
+           sm mobile-tap-target scale (see Button.svelte's sizes comment)
+           since every other interactive control in this row already uses it. -->
       <div class="relative" bind:this={providerDropdownRoot}>
         <button
           type="button"
           onclick={() => (providerMenuOpen = !providerMenuOpen)}
-          class="flex h-11 sm:h-8 items-center justify-between gap-1 rounded-lg border border-border-subtle bg-surface-2 px-2 text-xs text-text-main transition-colors hover:bg-surface-3"
+          class="flex h-10 sm:h-7 items-center justify-between gap-1 rounded-lg border border-border-subtle bg-surface-2 px-2 text-xs text-text-main transition-colors hover:bg-surface-3"
           aria-haspopup="menu"
           aria-expanded={providerMenuOpen}
           title="Filter quota providers"
@@ -1214,6 +1226,9 @@
             style={providerPanelStyle}
             class="fixed z-50 w-max rounded-xl border border-border bg-surface p-1.5 shadow-[var(--shadow-elev)]"
           >
+            <!-- Not MenuItem: every option but "all" renders the provider's own
+                 <img> icon (getIconPath), and MenuItem's `icon` prop only
+                 accepts a Material Symbols glyph name, not an image source. -->
             <button
               type="button"
               onclick={() => selectProviderFilter('all')}
@@ -1259,28 +1274,28 @@
       </div>
 
       <!-- Account status filter -->
-      <select
-        bind:value={accountFilter}
-        onchange={handleAccountFilterChange}
-        class="h-11 sm:h-8 rounded-lg border border-border-subtle bg-surface-2 px-2 text-xs text-text-main outline-none transition-colors hover:bg-surface-3"
-        aria-label="Filter accounts by status"
-      >
-        {#each ACCOUNT_FILTER_OPTIONS as option (option.value)}
-          <option value={option.value}>{option.label}</option>
-        {/each}
-      </select>
+      <Select
+        value={accountFilter}
+        size="sm"
+        class="w-auto"
+        ariaLabel="Filter accounts by status"
+        options={ACCOUNT_FILTER_OPTIONS}
+        onChange={(v) => {
+          accountFilter = v as typeof accountFilter
+          handleAccountFilterChange()
+        }}
+      />
 
       <!-- Codex quota sort -->
       {#if providerFilter === 'codex'}
-        <select
-          bind:value={quotaSortMode}
-          class="h-11 sm:h-8 rounded-lg border border-border-subtle bg-surface-2 px-2 text-xs text-text-main outline-none transition-colors hover:bg-surface-3"
-          aria-label="Sort Codex quotas by remaining"
-        >
-          {#each QUOTA_SORT_OPTIONS as option (option.value)}
-            <option value={option.value}>{option.label}</option>
-          {/each}
-        </select>
+        <Select
+          value={quotaSortMode}
+          size="sm"
+          class="w-auto"
+          ariaLabel="Sort Codex quotas by remaining"
+          options={QUOTA_SORT_OPTIONS}
+          onChange={(v) => (quotaSortMode = v as typeof quotaSortMode)}
+        />
       {/if}
 
       <Menu label="Quota tracker actions" triggerIcon="tune" minWidth="17rem">
@@ -1368,6 +1383,11 @@
     <div class="space-y-5">
       {#each groupedConnections as group (group.provider)}
         <section>
+          <!-- A disclosure header, not a push-button: full-width, left-aligned
+               content (chevron + provider icon + label + count badge), the
+               same shape Sidebar.svelte's own group-toggle header uses (also
+               a raw <button> there) rather than Button's fixed
+               icon+label+iconRight, centered layout. -->
           <button
             type="button"
             onclick={() => toggleProviderGroup(group.provider)}
@@ -1450,6 +1470,15 @@
                         class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-text-muted/80"
                       >
                         {#if tierLabel}
+                          <!-- Violet is deliberate here, not stray: this badge names a
+                               subscription plan tier (Pro/Team/Enterprise/…), a category
+                               label, not a status. Badge.svelte's tone palette
+                               (success/warning/danger/info) is reserved for state
+                               (active/degraded/failed) — reusing one of those for "this is
+                               a Pro account" would read as a status when it is not one.
+                               Kept as a one-off decorative tone rather than added to
+                               Badge's tone set because no other call site needs a sixth
+                               "plan tier" tone; promote it there if a second one shows up. -->
                           {#if tierAmbiguous}
                             <!-- A button, not a focusable span: the explanation
                                  must be reachable by keyboard and screen reader
@@ -1511,6 +1540,11 @@
                       </span>
                       {#if (conn.providerSpecificData as Record<string, unknown> | undefined)?.profileArn}
                         {@const profileArn = String((conn.providerSpecificData as Record<string, unknown>).profileArn)}
+                        <!-- A data chip, not a push-button: it displays the ARN
+                             itself (truncated, monospace) with a copy glyph,
+                             neither Button's label+icon layout nor IconButton's
+                             icon-only square fits a control whose whole point
+                             is to show the value it copies. -->
                         <button
                           type="button"
                           onclick={() => copyArn(profileArn, conn.id)}
@@ -1528,6 +1562,16 @@
                 </div>
               </div>
 
+              <!-- The three provider-specific badge-buttons below (reset
+                   credit / GLM reset card / MiniMax check-in) carry a count
+                   or label text, not just a glyph, so they stay plain
+                   buttons rather than IconButton — and their conditional
+                   two-tone background (count > 0 vs. none) has no match in
+                   Button's fixed variant set either. Their height was its
+                   own invented scale (h-11 sm:h-8, matching neither Button's
+                   sm h-10 sm:h-7 nor its md h-9); realigned onto Button's
+                   documented sm scale so they sit flush with the row's
+                   IconButtons (size="sm") beside them. -->
               <div class="flex shrink-0 items-center gap-2 sm:gap-1">
                 {#if conn.provider === 'codex' || conn.provider === 'claude'}
                   {@const resetCreditCount = getCodexResetCreditCount(quota)}
@@ -1539,7 +1583,7 @@
                     title={resetCreditCount > 0
                       ? `Redeem a ${conn.provider === 'claude' ? 'Claude' : 'Codex'} reset credit (${resetCreditCount} available)`
                       : `Check ${conn.provider === 'claude' ? 'Claude' : 'Codex'} reset credits`}
-                    class="flex h-11 sm:h-8 min-w-10 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60 {resetCreditCount > 0 ? 'border-primary/30 bg-primary/5 text-primary hover:bg-primary/10' : 'border-border-subtle bg-surface-2 text-text-muted'}"
+                    class="flex h-10 sm:h-7 min-w-10 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60 {resetCreditCount > 0 ? 'border-primary/30 bg-primary/5 text-primary hover:bg-primary/10' : 'border-border-subtle bg-surface-2 text-text-muted'}"
                   >
                     <span class="material-symbols-outlined text-[15px]">restart_alt</span>
                     <span>{resetCreditCount}</span>
@@ -1557,7 +1601,7 @@
                     title={resetCardCount > 0
                       ? `Redeem a GLM reset card (${resetCardCount} available)`
                       : 'Check GLM reset cards'}
-                    class="flex h-11 sm:h-8 min-w-10 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60 {resetCardCount > 0 ? 'border-primary/30 bg-primary/5 text-primary hover:bg-primary/10' : 'border-border-subtle bg-surface-2 text-text-muted'}"
+                    class="flex h-10 sm:h-7 min-w-10 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60 {resetCardCount > 0 ? 'border-primary/30 bg-primary/5 text-primary hover:bg-primary/10' : 'border-border-subtle bg-surface-2 text-text-muted'}"
                   >
                     <span class="material-symbols-outlined text-[15px]">restart_alt</span>
                     <span>{resetCardCount}</span>
@@ -1580,7 +1624,7 @@
                     title={ci
                       ? `Daily check-in: ${ci.outcome}${ci.streak ? `, streak ${ci.streak}` : ''}${ci.message ? ` — ${ci.message}` : ''}`
                       : "Claim today's MiniMax Code check-in"}
-                    class="flex h-11 sm:h-8 min-w-10 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60 {ci && (ci.outcome === 'claimed' || ci.outcome === 'done')
+                    class="flex h-10 sm:h-7 min-w-10 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60 {ci && (ci.outcome === 'claimed' || ci.outcome === 'done')
                       ? 'border-primary/30 bg-primary/5 text-primary hover:bg-primary/10'
                       : ci && ci.outcome === 'failed'
                         ? 'border-red-500/30 bg-red-500/5 text-red-600 dark:text-red-400'
@@ -1602,71 +1646,53 @@
                         | { enabled?: boolean }
                         | undefined
                     )?.enabled === true}
-                  <button
-                    type="button"
-                    onclick={() => toggleAutoPing(conn.id, conn.provider, !isAutoPingActive)}
+                  <IconButton
+                    icon="bolt"
+                    label="Toggle auto-ping"
+                    size="sm"
                     title={AUTO_PING_TOOLTIPS[conn.provider]}
-                    aria-label="Toggle auto-ping"
-                    class="tap-target flex h-11 sm:h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-surface-3 cursor-pointer {isAutoPingActive ? 'text-primary' : 'text-text-muted'}"
-                  >
-                    <span class="material-symbols-outlined text-[18px]">bolt</span>
-                  </button>
-                  <button
-                    type="button"
-                    onclick={() => (autoPingEditing = conn)}
+                    onclick={() => toggleAutoPing(conn.id, conn.provider, !isAutoPingActive)}
+                    class={isAutoPingActive ? '!text-primary' : ''}
+                  />
+                  <IconButton
+                    icon="schedule"
+                    label="Configure auto-ping schedule"
+                    size="sm"
                     title="Auto-ping schedule"
-                    aria-label="Configure auto-ping schedule"
-                    class="tap-target flex h-11 sm:h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-surface-3 cursor-pointer {hasSchedule
-                      ? 'text-primary'
-                      : 'text-text-muted'}"
-                  >
-                    <span class="material-symbols-outlined text-[18px]">schedule</span>
-                  </button>
+                    onclick={() => (autoPingEditing = conn)}
+                    class={hasSchedule ? '!text-primary' : ''}
+                  />
                 {/if}
 
                 <!-- Refresh quota -->
-                <button
-                  type="button"
-                  onclick={() => refreshProvider(conn.id, conn.provider)}
+                <IconButton
+                  icon="refresh"
+                  label="Refresh quota"
+                  size="sm"
                   disabled={isLoading || rowBusy}
-                  aria-label="Refresh quota"
-                  title="Refresh quota"
-                  class="tap-target flex h-11 sm:h-8 w-8 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-3 hover:text-text-main disabled:opacity-50 cursor-pointer"
-                >
-                  <span
-                    class="material-symbols-outlined text-[18px] {isLoading
-                      ? 'animate-spin'
-                      : ''}">refresh</span
-                  >
-                </button>
+                  onclick={() => refreshProvider(conn.id, conn.provider)}
+                  class={isLoading ? 'animate-spin' : ''}
+                />
 
                 <!-- Edit connection -->
-                <button
-                  type="button"
-                  onclick={() => openEditModal(conn)}
+                <IconButton
+                  icon="edit"
+                  label="Edit connection"
+                  size="sm"
                   disabled={rowBusy}
-                  aria-label="Edit connection"
-                  title="Edit connection"
-                  class="tap-target flex h-11 sm:h-8 w-8 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-3 hover:text-primary disabled:opacity-50 cursor-pointer"
-                >
-                  <span class="material-symbols-outlined text-[18px]">edit</span>
-                </button>
+                  onclick={() => openEditModal(conn)}
+                />
 
                 <!-- Delete connection -->
-                <button
-                  type="button"
-                  onclick={() => handleDeleteConnection(conn.id)}
+                <IconButton
+                  icon="delete"
+                  label="Delete connection"
+                  size="sm"
+                  variant="danger"
                   disabled={rowBusy}
-                  aria-label="Delete connection"
-                  title="Delete connection"
-                  class="tap-target flex h-11 sm:h-8 w-8 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-red-500/10 hover:text-red-500 disabled:opacity-50 cursor-pointer"
-                >
-                  <span
-                    class="material-symbols-outlined text-[18px] {deletingId === conn.id
-                      ? 'animate-pulse'
-                      : ''}">delete</span
-                  >
-                </button>
+                  onclick={() => handleDeleteConnection(conn.id)}
+                  class={deletingId === conn.id ? 'animate-pulse' : ''}
+                />
 
                 <div
                   class="inline-flex items-center pl-0.5"
@@ -1724,6 +1750,14 @@
                 <div
                   class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap pb-2"
                 >
+                  <!-- Not Button: this chip is denser than Button's smallest
+                       size (px-1.5 py-0.5, no fixed height) so several fit
+                       side by side in this overflow-x-auto strip — Button's sm
+                       (h-10 sm:h-7, px-3) would roughly double this row's
+                       height and would not fit as many chips before scrolling,
+                       the same density reasoning ApiKeysTable's metric pills
+                       and the ARN copy chip below document for their own raw
+                       buttons. -->
                   {#each hiddenQuotaRows as quotaRow (getQuotaVisibilityKey(quotaRow))}
                     <button
                       type="button"
@@ -1747,36 +1781,43 @@
     </div>
 
     <!-- Pagination footer -->
+    <!-- Pagination footer buttons are size="sm": they sit beside the
+         page-size Select and the Prev/Next IconButtons, both already sm, in
+         the same dense footer row — not a different context from the modal
+         footers below, which stay at Button's md default because a modal's
+         Save/Redeem/Close is the page-level action for that dialog, the same
+         split ProxyPoolsView.svelte documents for its own list-row vs.
+         modal-footer buttons. -->
     <div class="rounded-xl border border-border-subtle bg-surface-2/60 px-3 py-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-xs text-text-muted">{connectionsPageSummary}</span>
         <div class="flex flex-wrap items-center gap-2">
-          <select
+          <Select
             value={isCustomPageSize ? 'custom' : String(pageSize)}
-            onchange={(e) => {
-              const nextValue = (e.currentTarget as HTMLSelectElement).value
+            size="sm"
+            class="w-auto"
+            ariaLabel="Accounts per page"
+            options={[
+              ...ACCOUNT_PAGE_SIZE_OPTIONS.map((option) => ({ value: String(option), label: `${option} / page` })),
+              { value: 'custom', label: 'Custom' },
+            ]}
+            onChange={(nextValue) => {
               if (nextValue === 'custom') return
               const nextPageSize = Number.parseInt(nextValue, 10)
               if (Number.isFinite(nextPageSize)) handlePageSizeChange(nextPageSize)
             }}
-            class="h-8 rounded-lg border border-border-subtle bg-surface-2 px-2 text-xs text-text-main outline-none transition-colors hover:bg-surface-3"
-            aria-label="Accounts per page"
-          >
-            {#each ACCOUNT_PAGE_SIZE_OPTIONS as option (option)}
-              <option value={String(option)}>{option} / page</option>
-            {/each}
-            <option value="custom">Custom</option>
-          </select>
-          <input
+          />
+          <Input
             type="number"
+            size="sm"
             min="1"
             max={String(ACCOUNT_PAGE_SIZE_MAX)}
             inputmode="numeric"
             bind:value={customPageSizeInput}
             onblur={commitCustomPageSize}
             onkeydown={handleCustomPageSizeKeydown}
-            class="h-8 w-20 rounded-lg border border-border-subtle bg-surface-2 px-2 text-xs text-text-main outline-none transition-colors hover:bg-surface-3"
-            aria-label="Custom accounts per page"
+            class="w-20"
+            ariaLabel="Custom accounts per page"
             placeholder="Custom"
           />
           <span class="text-xs text-text-muted">
@@ -1784,40 +1825,28 @@
           </span>
         </div>
         <div class="flex items-center gap-1.5">
-          <button
-            type="button"
-            onclick={() => (page = 1)}
-            disabled={pagination.page <= 1 || connectionsLoading || refreshingAll}
-            class="flex h-11 sm:h-8 items-center rounded-lg border border-border-subtle px-3 text-xs text-text-main transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40"
-          >
+          <Button variant="outline" size="sm" onclick={() => (page = 1)} disabled={pagination.page <= 1 || connectionsLoading || refreshingAll}>
             First Page
-          </button>
-          <button
-            type="button"
-            onclick={() => (page = Math.max(1, page - 1))}
+          </Button>
+          <IconButton
+            icon="chevron_left"
+            label="Previous accounts page"
+            size="sm"
+            variant="outline"
             disabled={pagination.page <= 1 || connectionsLoading || refreshingAll}
-            aria-label="Previous accounts page"
-            class="tap-target flex h-11 sm:h-8 w-8 items-center justify-center rounded-lg border border-border-subtle text-text-main transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <span class="material-symbols-outlined text-[16px]">chevron_left</span>
-          </button>
-          <button
-            type="button"
+            onclick={() => (page = Math.max(1, page - 1))}
+          />
+          <IconButton
+            icon="chevron_right"
+            label="Next accounts page"
+            size="sm"
+            variant="outline"
+            disabled={pagination.page >= pagination.totalPages || connectionsLoading || refreshingAll}
             onclick={() => (page = Math.min(pagination.totalPages, page + 1))}
-            disabled={pagination.page >= pagination.totalPages || connectionsLoading || refreshingAll}
-            aria-label="Next accounts page"
-            class="tap-target flex h-11 sm:h-8 w-8 items-center justify-center rounded-lg border border-border-subtle text-text-main transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <span class="material-symbols-outlined text-[16px]">chevron_right</span>
-          </button>
-          <button
-            type="button"
-            onclick={() => (page = pagination.totalPages)}
-            disabled={pagination.page >= pagination.totalPages || connectionsLoading || refreshingAll}
-            class="flex h-11 sm:h-8 items-center rounded-lg border border-border-subtle px-3 text-xs text-text-main transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40"
-          >
+          />
+          <Button variant="outline" size="sm" onclick={() => (page = pagination.totalPages)} disabled={pagination.page >= pagination.totalPages || connectionsLoading || refreshingAll}>
             Last Page
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -1849,27 +1878,12 @@
   />
 {/if}
 
-{#if resetCreditConn}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div
-      class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
-      onclick={closeResetCredits}
-      role="presentation"
-    ></div>
-    <div class="relative w-full max-w-md bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-elev)] p-6">
-      <div class="flex items-center justify-between pb-3 border-b border-border-subtle mb-4">
-        <h2 class="text-lg font-semibold text-text-main">Redeem a {resetCreditConn?.provider === 'claude' ? 'Claude' : 'Codex'} reset credit</h2>
-        <button
-          type="button"
-          onclick={closeResetCredits}
-          disabled={resetCreditConsuming}
-          class="text-text-muted hover:text-text-main transition-colors disabled:opacity-50 cursor-pointer"
-          aria-label="Close"
-        >
-          <span class="material-symbols-outlined">close</span>
-        </button>
-      </div>
-
+<Modal
+  isOpen={!!resetCreditConn}
+  onClose={closeResetCredits}
+  title={`Redeem a ${resetCreditConn?.provider === 'claude' ? 'Claude' : 'Codex'} reset credit`}
+  size="sm"
+>
       {#if resetCreditConfirming && resetCreditPending}
         <div class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
           <div class="flex items-start gap-3">
@@ -1934,14 +1948,13 @@
                   <span class="block text-[11px] text-text-subtle mt-0.5">{credit.description}</span>
                 {/if}
               </span>
-              <button
-                type="button"
-                onclick={() => requestResetCredit(credit)}
-                disabled={resetCreditConsuming}
-                class="shrink-0 px-2.5 py-1.5 rounded-lg bg-primary text-[11px] font-semibold text-white hover:bg-primary-hover transition-colors disabled:opacity-50 cursor-pointer"
-              >
+              <!-- sm: this is a per-row action inside a scrollable list of
+                   credits (same register as the pagination footer's row
+                   buttons), not the dialog's own Save/Close verb — those stay
+                   md below. -->
+              <Button variant="primary" size="sm" class="shrink-0" onclick={() => requestResetCredit(credit)} disabled={resetCreditConsuming}>
                 Redeem
-              </button>
+              </Button>
             </div>
           {/each}
         </div>
@@ -1954,58 +1967,26 @@
 
       <div class="flex justify-end gap-2 mt-5">
         {#if resetCreditConfirming && resetCreditPending}
-          <button
-            type="button"
-            onclick={backToResetCreditList}
-            disabled={resetCreditConsuming}
-            class="px-3 py-2 rounded-lg border border-border text-xs font-semibold text-text-main hover:bg-surface-2 transition-colors disabled:opacity-50 cursor-pointer"
-          >
+          <Button variant="outline" size="md" onclick={backToResetCreditList} disabled={resetCreditConsuming}>
             Back
-          </button>
-          <button
-            type="button"
-            onclick={confirmResetCredit}
-            disabled={resetCreditConsuming}
-            class="px-3 py-2 rounded-lg bg-primary text-xs font-semibold text-white hover:bg-primary-hover transition-colors disabled:opacity-50 cursor-pointer"
-          >
+          </Button>
+          <Button variant="primary" size="md" onclick={confirmResetCredit} disabled={resetCreditConsuming}>
             {resetCreditConsuming ? 'Redeeming…' : 'Redeem credit'}
-          </button>
+          </Button>
         {:else}
-          <button
-            type="button"
-            onclick={closeResetCredits}
-            disabled={resetCreditConsuming}
-            class="px-3 py-2 rounded-lg border border-border text-xs font-semibold text-text-main hover:bg-surface-2 transition-colors disabled:opacity-50 cursor-pointer"
-          >
+          <Button variant="outline" size="md" onclick={closeResetCredits} disabled={resetCreditConsuming}>
             Close
-          </button>
+          </Button>
         {/if}
       </div>
-    </div>
-  </div>
-{/if}
+</Modal>
 
-{#if glmResetCardConn}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div
-      class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
-      onclick={closeGlmResetCards}
-      role="presentation"
-    ></div>
-    <div class="relative w-full max-w-md bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-elev)] p-6">
-      <div class="flex items-center justify-between pb-3 border-b border-border-subtle mb-4">
-        <h2 class="text-lg font-semibold text-text-main">Redeem a GLM reset card</h2>
-        <button
-          type="button"
-          onclick={closeGlmResetCards}
-          disabled={glmResetCardConsuming}
-          class="text-text-muted hover:text-text-main transition-colors disabled:opacity-50 cursor-pointer"
-          aria-label="Close"
-        >
-          <span class="material-symbols-outlined">close</span>
-        </button>
-      </div>
-
+<Modal
+  isOpen={!!glmResetCardConn}
+  onClose={closeGlmResetCards}
+  title="Redeem a GLM reset card"
+  size="sm"
+>
       {#if glmResetCardConfirming && glmResetCardPending}
         <div class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
           <div class="flex items-start gap-3">
@@ -2065,14 +2046,9 @@
                   Expires {new Date(credit.expiresAt).toLocaleString()}
                 </span>
               </span>
-              <button
-                type="button"
-                onclick={() => requestGlmResetCard(credit)}
-                disabled={glmResetCardConsuming}
-                class="shrink-0 px-2.5 py-1.5 rounded-lg bg-primary text-[11px] font-semibold text-white hover:bg-primary-hover transition-colors disabled:opacity-50 cursor-pointer"
-              >
+              <Button variant="primary" size="sm" class="shrink-0" onclick={() => requestGlmResetCard(credit)} disabled={glmResetCardConsuming}>
                 Redeem
-              </button>
+              </Button>
             </div>
           {/each}
         </div>
@@ -2085,33 +2061,16 @@
 
       <div class="flex justify-end gap-2 mt-5">
         {#if glmResetCardConfirming && glmResetCardPending}
-          <button
-            type="button"
-            onclick={backToGlmResetCardList}
-            disabled={glmResetCardConsuming}
-            class="px-3 py-2 rounded-lg border border-border text-xs font-semibold text-text-main hover:bg-surface-2 transition-colors disabled:opacity-50 cursor-pointer"
-          >
+          <Button variant="outline" size="md" onclick={backToGlmResetCardList} disabled={glmResetCardConsuming}>
             Back
-          </button>
-          <button
-            type="button"
-            onclick={confirmGlmResetCard}
-            disabled={glmResetCardConsuming}
-            class="px-3 py-2 rounded-lg bg-primary text-xs font-semibold text-white hover:bg-primary-hover transition-colors disabled:opacity-50 cursor-pointer"
-          >
+          </Button>
+          <Button variant="primary" size="md" onclick={confirmGlmResetCard} disabled={glmResetCardConsuming}>
             {glmResetCardConsuming ? 'Redeeming…' : 'Redeem card'}
-          </button>
+          </Button>
         {:else}
-          <button
-            type="button"
-            onclick={closeGlmResetCards}
-            disabled={glmResetCardConsuming}
-            class="px-3 py-2 rounded-lg border border-border text-xs font-semibold text-text-main hover:bg-surface-2 transition-colors disabled:opacity-50 cursor-pointer"
-          >
+          <Button variant="outline" size="md" onclick={closeGlmResetCards} disabled={glmResetCardConsuming}>
             Close
-          </button>
+          </Button>
         {/if}
       </div>
-    </div>
-  </div>
-{/if}
+</Modal>

@@ -1,6 +1,10 @@
 <script lang="ts">
   import { api, type APIKey } from '../api/client'
   import Button from '../lib/ui/Button.svelte'
+  import Card from '../lib/ui/Card.svelte'
+  import Combobox from '../lib/ui/Combobox.svelte'
+  import Input from '../lib/ui/Input.svelte'
+  import SegmentedControl from '../lib/ui/SegmentedControl.svelte'
   import { renderMarkdown } from '../lib/markdown'
 
   /**
@@ -265,27 +269,30 @@
   <div class="flex flex-wrap items-end gap-3">
     <label class="block space-y-1.5">
       <span class="text-xs text-text-muted">API key (optional)</span>
-      <select
-        bind:value={keyId}
-        aria-label="API key to bill the turn to"
-        class="min-w-[200px] px-3 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs outline-none focus:border-brand-500 cursor-pointer"
-      >
-        <option value="">Global scope — no key</option>
-        {#each keys as k (k.id)}
-          <option value={k.id}>{k.name || k.keyDisplay || k.id}</option>
-        {/each}
-      </select>
+      <Combobox
+        value={keyId}
+        ariaLabel="API key to bill the turn to"
+        size="sm"
+        class="min-w-[200px]"
+        options={[
+          { value: '', label: 'Global scope — no key' },
+          ...keys.map((k) => ({ value: k.id, label: k.name || k.keyDisplay || k.id })),
+        ]}
+        onChange={(v) => (keyId = v)}
+      />
     </label>
 
     <label class="block space-y-1.5">
       <span class="text-xs text-text-muted">Model</span>
-      <input
+      <Input
         type="text"
+        size="sm"
         bind:value={modelId}
         list="playground-model-catalog"
         placeholder="deepseek/deepseek-chat"
-        aria-label="Model to chat with"
-        class="min-w-[240px] px-3 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs font-code placeholder:text-text-subtle outline-none focus:border-brand-500"
+        ariaLabel="Model to chat with"
+        class="min-w-[240px]"
+        inputClass="font-code"
       />
     </label>
     <datalist id="playground-model-catalog">
@@ -298,25 +305,13 @@
       <!-- One control for one decision: whether a reply is read as the model
            wrote it or as the markdown it wrote it in. Raw is kept because the
            markdown view is a rendering of the text, not the text. -->
-      <div
-        class="flex gap-1 rounded-[8px] border border-border-subtle bg-surface-2 p-0.5"
-        role="group"
-        aria-label="Reply view"
-      >
-        {#each REPLY_VIEWS as option (option.value)}
-          <button
-            type="button"
-            aria-pressed={replyView === option.value}
-            onclick={() => (replyView = option.value)}
-            class="rounded-[6px] px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer {replyView ===
-            option.value
-              ? 'bg-surface text-text-main shadow-sm'
-              : 'text-text-muted hover:text-text-main'}"
-          >
-            {option.label}
-          </button>
-        {/each}
-      </div>
+      <SegmentedControl
+        value={replyView}
+        size="sm"
+        options={REPLY_VIEWS}
+        ariaLabel="Reply view"
+        onChange={(v) => (replyView = v as typeof replyView)}
+      />
 
       <Button variant="ghost" size="sm" onclick={reset} icon="add" title="Start a new conversation">
         New
@@ -325,12 +320,8 @@
   </div>
 
   {#if turns.length > 0}
-    <div
-      bind:this={logEl}
-      class="flex max-h-[420px] flex-col gap-3 overflow-y-auto rounded-[14px] border border-border-subtle bg-surface p-3"
-      aria-label="Conversation"
-      role="log"
-    >
+    <Card padding="sm" class="max-h-[420px] overflow-y-auto">
+      <div bind:this={logEl} class="flex flex-col gap-3" aria-label="Conversation" role="log">
       {#each turns as turn, i (i)}
         <div class="flex flex-col gap-1">
           <div class="flex items-center gap-2 text-[11px] text-text-subtle">
@@ -377,6 +368,7 @@
         </div>
       {/each}
       </div>
+    </Card>
   {/if}
 
   <label class="block space-y-1.5">

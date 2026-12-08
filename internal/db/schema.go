@@ -369,6 +369,13 @@ func coreSchema() []tableDef {
 var goOnlyColumns = [][3]string{
 	{"providerConnections", "lastUsedAt", "TEXT"},
 	{"providerConnections", "consecutiveUseCount", "INTEGER DEFAULT 0"},
+	// Manually-declared weekly quota reset day (0=Sunday..6=Saturday, matching
+	// Go's time.Weekday). NULL means unknown, which is a different state from
+	// "resets Sunday": the Anthropic seven_day.resets_at field is not always
+	// reported (or arrives late), so this is the fallback the expiry-first
+	// scorer and the auto-ping scheduler estimate a deadline from when the API
+	// gives none.
+	{"providerConnections", "resetWeekday", "INTEGER"},
 	// F-5 Credential Vault: sealed credential columns
 	{"providerConnections", "secretWrappedDEK", "TEXT DEFAULT ''"},
 	{"providerConnections", "secretCiphertext", "TEXT DEFAULT ''"},
@@ -497,6 +504,39 @@ var keiRouterTables = []tableDef{
 		},
 	},
 	{
+		// api_key_combo_access mirrors api_key_model_access for combos (F-7
+		// extension, fase1-rbac). Keyed by combo_name rather than a combo id:
+		// combos are addressed by name everywhere else in the codebase
+		// (GetComboByName, resolveModelEntry, the fallback loops), there is no
+		// stable numeric id a client or operator ever types, and a rename
+		// support ticket would otherwise have to migrate this table alongside
+		// the rename rather than needing no migration at all.
+		name: "api_key_combo_access",
+		columns: [][2]string{
+			{"api_key_id", "TEXT NOT NULL"},
+			{"combo_name", "TEXT NOT NULL"},
+			{"created_at", "TEXT NOT NULL"},
+		},
+		primaryKey: "PRIMARY KEY (api_key_id, combo_name)",
+		indexes: []string{
+			"CREATE INDEX IF NOT EXISTS idx_akcoa_key ON api_key_combo_access(api_key_id)",
+		},
+	},
+	{
+		// api_key_connection_access grants a key access to specific provider
+		// connections (accounts), the finest granularity below api_key_model_access.
+		name: "api_key_connection_access",
+		columns: [][2]string{
+			{"api_key_id", "TEXT NOT NULL"},
+			{"connection_id", "TEXT NOT NULL"},
+			{"created_at", "TEXT NOT NULL"},
+		},
+		primaryKey: "PRIMARY KEY (api_key_id, connection_id)",
+		indexes: []string{
+			"CREATE INDEX IF NOT EXISTS idx_akcna_key ON api_key_connection_access(api_key_id)",
+		},
+	},
+	{
 		name: "guardrail_policies",
 		columns: [][2]string{
 			{"id", "TEXT PRIMARY KEY"},
@@ -587,6 +627,28 @@ var keiRouterTables = []tableDef{
 			{"updated_at", "TEXT NOT NULL"},
 		},
 		primaryKey: "PRIMARY KEY (provider, model)",
+	},
+	{
+		// Operator-editable pricing overrides for GET/PATCH /api/pricing. A
+		// sparse per-rate row: a column left NULL falls back to the static
+		// default rate in internal/pricing, so an operator who only wants to
+		// correct one rate does not have to restate the other two. Same shape
+		// as model_cap_overrides above (provider+model primary key, one JSON-free
+		// row per entry) deliberately: it is the same "sparse operator
+		// correction over a static table" pattern, not a capability.
+		name: "pricing_overrides",
+		columns: [][2]string{
+			{"provider", "TEXT NOT NULL"},
+			{"model", "TEXT NOT NULL"},
+			{"input_per_million", "REAL"},
+			{"output_per_million", "REAL"},
+			{"cached_per_million", "REAL"},
+			{"updated_at", "TEXT NOT NULL"},
+		},
+		primaryKey: "PRIMARY KEY (provider, model)",
+		indexes: []string{
+			"CREATE INDEX IF NOT EXISTS idx_pricing_overrides_provider ON pricing_overrides(provider)",
+		},
 	},
 }
 

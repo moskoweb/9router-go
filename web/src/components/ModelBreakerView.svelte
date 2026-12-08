@@ -92,8 +92,8 @@
   <Card title="Model breakers" subtitle="Per-model circuit breakers — one bad model must not park the whole provider">
     {#snippet action()}
       <div class="flex items-center gap-2">
-        <Input placeholder="Filter model…" bind:value={search} />
-        <Input placeholder="Provider…" bind:value={providerFilter} />
+        <Input size="sm" placeholder="Filter model…" bind:value={search} />
+        <Input size="sm" placeholder="Provider…" bind:value={providerFilter} />
         <Button variant="ghost" size="sm" loading={loading} onclick={load}>Refresh</Button>
         <Button variant="secondary" size="sm" loading={resettingAll} disabled={heldBack.length === 0} onclick={resetAll}>
           Reset all

@@ -8,6 +8,9 @@
   // where most fields are usually irrelevant.
   import Modal from '../../lib/ui/Modal.svelte'
   import Button from '../../lib/ui/Button.svelte'
+  import Combobox from '../../lib/ui/Combobox.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import SegmentedControl from '../../lib/ui/SegmentedControl.svelte'
   import { copyToClipboard } from '../../lib/clipboard'
   import { api, type ProviderConnection, type ProviderNode } from '../../api/client'
   import {
@@ -322,57 +325,43 @@
       <!-- Scope -->
       <div class="flex flex-col gap-1.5">
         <span class="text-sm font-medium text-text-main">What the link carries</span>
-        <div class="flex flex-wrap gap-2">
-          {#each [{ v: 'single', l: 'This provider' }, { v: 'bulk', l: 'This provider + all keys' }, { v: 'set', l: 'Several providers' }] as opt (opt.v)}
-            <button
-              type="button"
-              onclick={() => (scope = opt.v as Scope)}
-              class="rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer {scope === opt.v
-                ? 'border-brand-500 bg-brand-500/10 text-brand-500'
-                : 'border-border bg-surface-2 text-text-muted hover:text-text-main'}"
-            >
-              {opt.l}
-            </button>
-          {/each}
-        </div>
+        <SegmentedControl
+          value={scope}
+          options={[
+            { value: 'single', label: 'This provider' },
+            { value: 'bulk', label: 'This provider + all keys' },
+            { value: 'set', label: 'Several providers' },
+          ]}
+          ariaLabel="What the link carries"
+          onChange={(v) => (scope = v as Scope)}
+        />
       </div>
 
       {#if scope === 'single'}
         <!-- Credentials -->
         <div class="flex flex-col gap-1.5">
           <span class="text-sm font-medium text-text-main">Credential</span>
-          <div class="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onclick={() => (credentialScope = 'none')}
-              class="rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer {credentialScope === 'none'
-                ? 'border-brand-500 bg-brand-500/10 text-brand-500'
-                : 'border-border bg-surface-2 text-text-muted hover:text-text-main'}"
-            >
-              None
-            </button>
-            <button
-              type="button"
-              onclick={() => (credentialScope = 'single')}
-              class="rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer {credentialScope === 'single'
-                ? 'border-brand-500 bg-brand-500/10 text-brand-500'
-                : 'border-border bg-surface-2 text-text-muted hover:text-text-main'}"
-            >
-              One key
-            </button>
-          </div>
+          <SegmentedControl
+            value={credentialScope}
+            options={[
+              { value: 'none', label: 'None' },
+              { value: 'single', label: 'One key' },
+            ]}
+            ariaLabel="Credential"
+            onChange={(v) => (credentialScope = v as 'none' | 'single')}
+          />
           {#if credentialScope === 'single'}
             {#if keyedConnections.length === 0}
               <p class="text-xs text-text-muted">This provider has no active connection to share a key from.</p>
             {:else}
-              <select
-                bind:value={pickedKeyId}
-                class="w-full rounded-[10px] border border-transparent bg-surface-2 px-3 py-2 text-sm text-text-main focus:border-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
-              >
-                {#each keyedConnections as c (c.id)}
-                  <option value={c.id}>{c.name || c.id}</option>
-                {/each}
-              </select>
+              <Combobox
+                value={pickedKeyId}
+                ariaLabel="Connection to share a key from"
+                size="sm"
+                class="w-full"
+                options={keyedConnections.map((c) => ({ value: c.id, label: c.name || c.id }))}
+                onChange={(v) => (pickedKeyId = v)}
+              />
               {#if exportError}<p class="text-xs text-error">{exportError}</p>{/if}
               {#if pickedKey}
                 <p class="font-mono text-xs text-text-muted">
@@ -401,21 +390,9 @@
           </div>
           {#if modelMode === 'filter'}
             <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <input
-                bind:value={modelFilter.caps}
-                placeholder="capability, e.g. vision"
-                class="rounded-[8px] border border-transparent bg-surface-2 px-3 py-1.5 text-xs text-text-main placeholder:text-text-muted/70 focus:border-brand-500/40 focus:outline-none"
-              />
-              <input
-                bind:value={modelFilter.ctxAtLeast}
-                placeholder="min context, e.g. 128k"
-                class="rounded-[8px] border border-transparent bg-surface-2 px-3 py-1.5 text-xs text-text-main placeholder:text-text-muted/70 focus:border-brand-500/40 focus:outline-none"
-              />
-              <input
-                bind:value={modelFilter.limit}
-                placeholder="limit, e.g. 50"
-                class="rounded-[8px] border border-transparent bg-surface-2 px-3 py-1.5 text-xs text-text-main placeholder:text-text-muted/70 focus:border-brand-500/40 focus:outline-none"
-              />
+              <Input size="sm" bind:value={modelFilter.caps} placeholder="capability, e.g. vision" />
+              <Input size="sm" bind:value={modelFilter.ctxAtLeast} placeholder="min context, e.g. 128k" />
+              <Input size="sm" bind:value={modelFilter.limit} placeholder="limit, e.g. 50" />
             </div>
           {/if}
           {#if modelMode === 'specified'}
@@ -542,17 +519,17 @@
       <div class="flex flex-col gap-1.5">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-sm font-medium text-text-main">Share as</span>
-          {#each [{ v: 'url', l: 'URL' }, { v: 'scheme', l: '9router://' }, { v: 'file', l: '.9router.json' }] as opt (opt.v)}
-            <button
-              type="button"
-              onclick={() => (outputFormat = opt.v as typeof outputFormat)}
-              class="rounded-[8px] border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer {outputFormat === opt.v
-                ? 'border-brand-500 bg-brand-500/10 text-brand-500'
-                : 'border-border bg-surface-2 text-text-muted hover:text-text-main'}"
-            >
-              {opt.l}
-            </button>
-          {/each}
+          <SegmentedControl
+            value={outputFormat}
+            size="sm"
+            options={[
+              { value: 'url', label: 'URL' },
+              { value: 'scheme', label: '9router://' },
+              { value: 'file', label: '.9router.json' },
+            ]}
+            ariaLabel="Share as"
+            onChange={(v) => (outputFormat = v as typeof outputFormat)}
+          />
         </div>
         {#if outputFormat === 'file'}
           <textarea

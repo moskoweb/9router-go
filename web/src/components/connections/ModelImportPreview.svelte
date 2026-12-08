@@ -9,6 +9,11 @@
   //   - The chip's own + and trash buttons act on that one model immediately.
   // Collapsing them would make a stray click on a model name write to the
   // store, with no undo.
+  import Button from '../../lib/ui/Button.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import Select from '../../lib/ui/Select.svelte'
+  import Modal from '../../lib/ui/Modal.svelte'
+  import SegmentedControl from '../../lib/ui/SegmentedControl.svelte'
   import type { ModelTestStatus } from './modelCheckAll'
   import {
     filterImportPreviewModels,
@@ -164,7 +169,7 @@
     Object.values(testStatuses).filter((s) => s === 'error' || s === 'blocked').length
   )
 
-  let searchInput = $state<HTMLInputElement | null>(null)
+  let searchInput = $state<HTMLInputElement | undefined>(undefined)
   // Autofocus: the search is the first thing an operator does with a catalog
   // this size, and a modal that opens without a focused control costs a click.
   $effect(() => {
@@ -187,33 +192,18 @@
     return 'text-red-500'
   }
 
-  // Upstream Modal parity: Escape dismisses, backdrop click dismisses.
-  $effect(() => {
-    if (typeof window === 'undefined') return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
 </script>
 
-<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-  <div
-    class="absolute inset-0 bg-black/60 backdrop-blur-[2px] fade-in"
-    onclick={onClose}
-    role="presentation"
-  ></div>
-  <!-- A fixed header / scrolling body / fixed footer column: with 460 chips the
-       controls must stay reachable without scrolling back to the top, and the
-       footer is where the running totals belong. -->
-  <div
-    class="relative flex max-h-[96vh] w-full max-w-5xl flex-col overflow-hidden rounded-[14px] border border-border-subtle bg-surface shadow-[var(--shadow-elevated)] fade-in"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="import-preview-title"
-    onkeydown={(e) => { if (e.key === 'Escape') onClose() }}
-  >
+<!-- Modal.svelte's header slot takes only a plain string title + glyph icon.
+     This panel's header carries a live result-count badge beside the title,
+     so it stays as the first element of the body (same exception shape as
+     RequestDetailsTab / ChangelogModal, see .changes/ui-reform-C-modals-cards.md). -->
+<Modal isOpen {onClose} size="full" labelledBy="import-preview-title" class="max-w-5xl!">
+  <!-- Fixed-height column (not max-height): the header/toolbar/footer are
+       pinned and only the chip grid in the middle scrolls, which needs a
+       definite height to distribute flex-1 correctly rather than relying on
+       Modal's own ancestor scroll container. -->
+  <div class="-m-6 flex h-[75vh] flex-col overflow-hidden">
     <!-- Header: identity only. The search owns the row below it, full width,
          because it is the primary way through a catalogue this size. -->
     <header class="flex shrink-0 items-center gap-2 border-b border-border-subtle px-4 py-2.5">
@@ -224,79 +214,70 @@
       <span class="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-text-muted">
         {headerCount}
       </span>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
+        icon="close"
         onclick={onClose}
         title="Close the preview panel"
-        aria-label="Close the preview panel"
-        class="ml-auto rounded p-1 text-text-muted hover:bg-surface-2 hover:text-text-main cursor-pointer"
+        class="ml-auto !h-auto !p-1"
       >
-        <span class="material-symbols-outlined text-base">close</span>
-      </button>
+        <span class="sr-only">Close the preview panel</span>
+      </Button>
     </header>
 
     <!-- Search: its own full-width row. -->
     <div class="shrink-0 px-4 pt-3">
       <div class="relative">
         <span class="material-symbols-outlined pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-text-muted">search</span>
-        <input
+        <Input
           type="text"
-          bind:this={searchInput}
+          size="md"
+          bind:el={searchInput}
           value={search}
           oninput={(e) => onSearch((e.target as HTMLInputElement).value)}
           placeholder="Search models (e.g. dee, flash)..."
-          aria-label="Search models by id"
-          class="h-9 w-full rounded-md border border-border bg-background pl-8 pr-8 text-xs text-text-main placeholder:text-text-muted focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+          ariaLabel="Search models by id"
+          class="w-full"
+          inputClass="pl-8 pr-8"
         />
         {#if search.trim()}
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
+            icon="close"
             onclick={() => onSearch('')}
             title="Clear the search"
-            aria-label="Clear the search"
-            class="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-text-muted hover:text-text-main cursor-pointer"
+            class="absolute right-2 top-1/2 -translate-y-1/2 !h-auto !p-0.5"
           >
-            <span class="material-symbols-outlined text-sm">close</span>
-          </button>
+            <span class="sr-only">Clear the search</span>
+          </Button>
         {/if}
       </div>
     </div>
 
     <!-- Toolbar: state split, sort, and the select-all control. -->
     <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-border-subtle px-4 py-2">
-      <div
-        class="flex items-center gap-0.5 rounded-lg border border-border bg-background p-0.5"
-        role="group"
-        aria-label="Filter by state"
-      >
-        {#each IMPORT_PREVIEW_STATE_FILTERS as opt (opt.value)}
-          <button
-            type="button"
-            onclick={() => (stateFilter = opt.value)}
-            aria-pressed={stateFilter === opt.value}
-            class="inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors cursor-pointer {stateFilter ===
-            opt.value
-              ? 'bg-surface text-text-main shadow-[var(--shadow-soft)]'
-              : 'text-text-muted hover:text-text-main'}"
-          >
-            {opt.label}
-            <span class="tabular-nums opacity-60">{stateCounts[opt.value]}</span>
-          </button>
-        {/each}
-      </div>
+      <SegmentedControl
+        value={stateFilter}
+        size="sm"
+        options={IMPORT_PREVIEW_STATE_FILTERS.map((opt) => ({
+          value: opt.value,
+          label: `${opt.label} ${stateCounts[opt.value]}`,
+        }))}
+        ariaLabel="Filter by state"
+        onChange={(v) => (stateFilter = v as typeof stateFilter)}
+      />
 
       <label class="ml-auto flex items-center gap-1 text-[11px] text-text-muted">
         <span class="material-symbols-outlined text-sm">sort</span>
-        <select
+        <Select
           value={sort}
-          onchange={(e) => (sort = (e.target as HTMLSelectElement).value as ImportPreviewSort)}
-          aria-label="Sort the list"
-          class="h-7 cursor-pointer rounded-md border border-border bg-background px-1.5 text-[11px] text-text-main focus:border-primary focus:outline-none"
-        >
-          {#each IMPORT_PREVIEW_SORTS as opt (opt.value)}
-            <option value={opt.value}>{opt.label}</option>
-          {/each}
-        </select>
+          ariaLabel="Sort the list"
+          size="sm"
+          options={IMPORT_PREVIEW_SORTS.map((opt) => ({ value: opt.value, label: opt.label }))}
+          onChange={(v) => (sort = v as ImportPreviewSort)}
+        />
       </label>
 
     </div>
@@ -324,56 +305,52 @@
       </button>
 
       {#if bulkAddIds.length > 0}
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="sm"
+          icon="library_add"
           onclick={() => onAddAll(bulkAddIds)}
           disabled={busy}
           title="Add {bulkAddIds.length} models {bulkScope}"
-          class="inline-flex h-7 items-center gap-1 rounded-md border border-brand-500/40 bg-brand-500/10 px-2.5 text-[11px] font-medium text-brand-600 transition-colors hover:bg-brand-500/20 disabled:opacity-50 cursor-pointer dark:text-brand-400"
+          class="!h-7 border-brand-500/40 bg-brand-500/10 text-brand-600 hover:bg-brand-500/20 dark:text-brand-400"
         >
-          <span class="material-symbols-outlined text-sm">library_add</span>
           Add {hasSelection ? 'selected' : 'all'} ({bulkAddIds.length})
-        </button>
+        </Button>
       {/if}
 
       {#if bulkTestIds.length > 0}
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
+          icon="science"
+          loading={testing}
           onclick={() => onTestSelected(bulkTestIds)}
-          disabled={testing || busy}
+          disabled={busy}
           title="Test {bulkTestIds.length} models {bulkScope}; each probe consumes account quota"
-          class="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-surface px-2.5 text-[11px] font-medium text-text-main transition-colors hover:bg-surface-3 disabled:opacity-50 cursor-pointer"
+          class="!h-7"
         >
-          <span class="material-symbols-outlined text-sm" style={testing ? 'animation: spin 1s linear infinite' : undefined}>
-            {testing ? 'progress_activity' : 'science'}
-          </span>
           {testing ? 'Testing...' : `Test ${hasSelection ? 'selected' : 'all'} (${bulkTestIds.length})`}
-        </button>
+        </Button>
       {/if}
 
       {#if bulkRemoveIds.length > 0}
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="sm"
+          icon="delete_sweep"
           onclick={() => onRemoveAll(bulkRemoveIds)}
           disabled={busy}
           title="Remove {bulkRemoveIds.length} models {bulkScope}"
-          class="inline-flex h-7 items-center gap-1 rounded-md border border-red-500/40 bg-red-500/10 px-2.5 text-[11px] font-medium text-red-600 transition-colors hover:bg-red-500/20 disabled:opacity-50 cursor-pointer dark:text-red-400"
+          class="!h-7 border-red-500/40 bg-red-500/10 text-red-600 hover:bg-red-500/20 dark:text-red-400"
         >
-          <span class="material-symbols-outlined text-sm">delete_sweep</span>
           Remove {hasSelection ? 'selected' : 'all'} ({bulkRemoveIds.length})
-        </button>
+        </Button>
       {/if}
 
       {#if selection.selected > 0}
-        <button
-          type="button"
-          onclick={clearSelection}
-          class="ml-auto inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] text-text-muted hover:text-text-main cursor-pointer"
-          title="Clear the selection"
-        >
-          <span class="material-symbols-outlined text-sm">deselect</span>
+        <Button variant="ghost" size="sm" icon="deselect" onclick={clearSelection} title="Clear the selection" class="ml-auto !h-7">
           Clear
-        </button>
+        </Button>
       {/if}
     </div>
 
@@ -406,13 +383,14 @@
           <span class="material-symbols-outlined text-2xl text-text-subtle">search_off</span>
           <p class="text-xs text-text-muted">No models found</p>
           {#if search.trim() || stateFilter !== 'all'}
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onclick={() => { onSearch(''); stateFilter = 'all' }}
-              class="mt-1 text-[11px] font-medium text-brand-500 hover:underline cursor-pointer"
+              class="mt-1 !h-auto !p-0 !text-[11px] text-brand-500 hover:underline"
             >
               Reset search and filter
-            </button>
+            </Button>
           {/if}
         </div>
       {:else}
@@ -512,17 +490,9 @@
 
       {#if pageCount > 1}
         <nav class="ml-auto flex flex-wrap items-center gap-1" aria-label="Pagination">
-          <button
-            type="button"
-            onclick={() => (page = Math.max(1, page - 1))}
-            disabled={page <= 1}
-            title="Previous page"
-            aria-label="Previous page"
-            class="inline-flex h-7 items-center gap-0.5 rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-text-main transition-colors hover:bg-surface-3 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <span class="material-symbols-outlined text-sm">chevron_left</span>
+          <Button variant="secondary" size="sm" icon="chevron_left" onclick={() => (page = Math.max(1, page - 1))} disabled={page <= 1} title="Previous page" class="!h-7">
             Prev
-          </button>
+          </Button>
 
           {#each pageItems as item, i (i)}
             {#if item === 'gap'}
@@ -543,17 +513,9 @@
             {/if}
           {/each}
 
-          <button
-            type="button"
-            onclick={() => (page = Math.min(pageCount, page + 1))}
-            disabled={page >= pageCount}
-            title="Next page"
-            aria-label="Next page"
-            class="inline-flex h-7 items-center gap-0.5 rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-text-main transition-colors hover:bg-surface-3 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          >
+          <Button variant="secondary" size="sm" iconRight="chevron_right" onclick={() => (page = Math.min(pageCount, page + 1))} disabled={page >= pageCount} title="Next page" class="!h-7">
             Next
-            <span class="material-symbols-outlined text-sm">chevron_right</span>
-          </button>
+          </Button>
 
           <!-- Jump straight to a page: on an 8-page catalogue the window hides
                middle pages, so typing the number is the direct route. -->
@@ -582,4 +544,4 @@
       {/if}
     </footer>
   </div>
-</div>
+</Modal>

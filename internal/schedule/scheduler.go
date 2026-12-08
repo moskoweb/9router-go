@@ -2,9 +2,19 @@ package schedule
 
 import (
 	"context"
+	"sort"
 	"sync"
 	"time"
+
+	"9router/proxy/internal/handlers/chat"
 )
+
+// resetUrgencyWindow is how close a connection's estimated weekly reset must
+// be to count as "urgent" for same-tick ping ordering. 48h, matching the task
+// brief: a reset further out than this is not worth reordering for, since the
+// scheduler already visits every due connection in the same tick regardless
+// of order.
+const resetUrgencyWindow = 48 * time.Hour
 
 // Tick interval matches upstream QUOTA_AUTOPING_CONFIG.tickIntervalMs.
 const DefaultTickInterval = time.Minute
@@ -84,10 +94,8 @@ func (s *Scheduler) Tick(ctx context.Context) []error {
 	var errs []error
 	for _, provider := range Providers {
 		cfg := s.Source(provider)
-		for connID, sched := range cfg.Schedules {
-			if sched == nil {
-				continue
-			}
+		for _, connID := range dueConnectionsByUrgency(cfg, now) {
+			sched := cfg.Schedules[connID]
 			slot := sched.DueSlot(now)
 			if slot == nil || s.Ping == nil {
 				continue
@@ -103,6 +111,67 @@ func (s *Scheduler) Tick(ctx context.Context) []error {
 	}
 	errs = append(errs, s.reactiveTick(ctx)...)
 	return errs
+}
+
+// dueConnectionsByUrgency returns cfg.Schedules' connection ids, due ones
+// first, ordered by ascending reset urgency (soonest estimated weekly reset
+// first) and falling back to connection id for a stable, deterministic tie
+// break.
+//
+// This is a same-tick visiting order, not an exclusion mechanism: the
+// scheduler already fires every connection whose slot is due in the same
+// Tick call regardless of order, because each connection's ping is an
+// independent request against its own account — there is no shared ping
+// budget to ration between them. What ordering buys is that a transient
+// failure, panic-recovery abort, or a context cancellation partway through
+// the loop drops the LEAST urgent connections first (they are visited last),
+// rather than dropping whichever connections a Go map iteration happened to
+// visit last. A connection whose declared reset is within resetUrgencyWindow
+// sorts ahead of one with no estimate or a farther one.
+func dueConnectionsByUrgency(cfg Config, now time.Time) []string {
+	type candidate struct {
+		connID  string
+		due     bool
+		urgency time.Duration // time until estimated reset; max value when unknown
+	}
+	const noEstimate = time.Duration(1<<63 - 1)
+
+	candidates := make([]candidate, 0, len(cfg.Schedules))
+	for connID, sched := range cfg.Schedules {
+		if sched == nil {
+			continue
+		}
+		c := candidate{connID: connID, due: sched.DueSlot(now) != nil, urgency: noEstimate}
+		if cfg.ResetWeekdays != nil {
+			if weekday := cfg.ResetWeekdays[connID]; weekday != nil {
+				estimate := chat.EstimateWeeklyReset(*weekday, now)
+				c.urgency = estimate.Sub(now)
+			}
+		}
+		candidates = append(candidates, c)
+	}
+
+	sort.SliceStable(candidates, func(i, j int) bool {
+		a, b := candidates[i], candidates[j]
+		if a.due != b.due {
+			return a.due // due connections sort ahead of not-due ones
+		}
+		aUrgent := a.urgency <= resetUrgencyWindow
+		bUrgent := b.urgency <= resetUrgencyWindow
+		if aUrgent != bUrgent {
+			return aUrgent
+		}
+		if aUrgent && bUrgent && a.urgency != b.urgency {
+			return a.urgency < b.urgency
+		}
+		return a.connID < b.connID
+	})
+
+	out := make([]string, len(candidates))
+	for i, c := range candidates {
+		out[i] = c.connID
+	}
+	return out
 }
 
 // claim reports whether the key already fired, marking it when it had not.

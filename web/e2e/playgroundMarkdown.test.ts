@@ -162,13 +162,15 @@ describe('playground markdown', () => {
       expect(xss).toBeUndefined()
 
       // The raw view shows the source, so the operator can copy exactly what
-      // the model wrote.
-      await page.getByRole('button', { name: 'Raw' }).click()
+      // the model wrote. ui-reform-I migrated this toggle to SegmentedControl
+      // (bits-ui RadioGroup), so each option is a `role="radio"`, not a
+      // `role="button"`.
+      await page.getByRole('radio', { name: 'Raw' }).click()
       await log.getByText('**Al-Khwarizmi**', { exact: false }).first().waitFor({ timeout: SLOW })
       expect(await log.locator('strong').count()).toBe(0)
 
       // And back to the rendered form.
-      await page.getByRole('button', { name: 'Markdown' }).click()
+      await page.getByRole('radio', { name: 'Markdown' }).click()
       await log.locator('strong', { hasText: 'Al-Khwarizmi' }).waitFor({ timeout: SLOW })
 
       if (CAPTURE) {

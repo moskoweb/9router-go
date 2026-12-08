@@ -9,6 +9,7 @@
   // (internal/handlers/dashboard/settings_autoping.go), so a modal that only
   // wrote `schedules` would leave the switch untouched and vice versa.
   import Modal from '../../lib/ui/Modal.svelte'
+  import Button from '../../lib/ui/Button.svelte'
   import Input from '../../lib/ui/Input.svelte'
   import {
     PING_SCHEDULE_DEFAULTS,
@@ -199,21 +200,12 @@
 
   {#snippet footer()}
     <div class="flex justify-end gap-2">
-      <button
-        type="button"
-        onclick={onClose}
-        class="rounded-lg border border-border-subtle px-3 py-1.5 text-sm font-medium text-text-main transition-colors hover:bg-surface-2 cursor-pointer"
-      >
+      <Button variant="outline" size="md" onclick={onClose}>
         Cancel
-      </button>
-      <button
-        type="button"
-        onclick={handleSave}
-        disabled={!canSave}
-        class="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-      >
+      </Button>
+      <Button variant="primary" size="md" onclick={handleSave} disabled={!canSave}>
         Save
-      </button>
+      </Button>
     </div>
   {/snippet}
 </Modal>

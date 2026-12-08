@@ -85,6 +85,26 @@ func (r *Repo) SetConnectionStatus(id string, isActive bool) error {
 	return nil
 }
 
+// SetConnectionResetWeekday updates the operator-declared weekly quota reset
+// day. weekday must be 0 (Sunday) through 6 (Saturday), matching time.Weekday,
+// or nil to clear it back to "unknown". Any other value is rejected rather
+// than silently clamped, since a mistyped day would make the expiry-first
+// scorer and the auto-ping scheduler estimate the wrong deadline.
+func (r *Repo) SetConnectionResetWeekday(connectionID string, weekday *int) error {
+	if weekday != nil && (*weekday < 0 || *weekday > 6) {
+		return fmt.Errorf("set connection reset weekday %s: weekday must be 0-6, got %d", connectionID, *weekday)
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	_, err := r.db.Exec(
+		`UPDATE providerConnections SET resetWeekday = ?, updatedAt = ? WHERE id = ?`,
+		weekday, now, connectionID,
+	)
+	if err != nil {
+		return fmt.Errorf("set connection reset weekday %s: %w", connectionID, err)
+	}
+	return nil
+}
+
 // SetConnectionPriority updates the priority and updatedAt of a provider connection.
 func (r *Repo) SetConnectionPriority(id string, priority int) error {
 	now := time.Now().UTC().Format(time.RFC3339)

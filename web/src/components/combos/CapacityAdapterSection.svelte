@@ -54,6 +54,49 @@
   }
 </script>
 
+<!--
+  Reorder/remove glyphs for a chip's trailing controls. IconButton's smallest
+  size (sm, 28px) is taller than this chip (px-1.5 py-0.5 around text-xs, ~20px)
+  and would blow out its height, so this stays a bespoke one-off per AGENTS.md
+  section I.2 rather than the primitive -- same call already made for
+  ComboCard's and CreateComboModal's own tiny inline chip glyphs. Extracted
+  into one snippet so the Vision and Audio chips (previously six near-identical
+  <button> blocks) share a single definition instead of two copies to keep
+  in sync.
+-->
+{#snippet chipReorderButtons(type: 'vision' | 'audioInput', idx: number, length: number)}
+  <button
+    type="button"
+    onclick={() => moveAdapterModel(type, idx, -1)}
+    disabled={idx === 0}
+    class="leading-none opacity-0 group-hover/chip:opacity-100 {idx === 0
+      ? 'text-text-muted/20 cursor-not-allowed'
+      : 'text-text-muted hover:text-brand-500'} cursor-pointer"
+    title="Move up"
+  >
+    <ArrowUp class="w-3 h-3" />
+  </button>
+  <button
+    type="button"
+    onclick={() => moveAdapterModel(type, idx, 1)}
+    disabled={idx === length - 1}
+    class="leading-none opacity-0 group-hover/chip:opacity-100 {idx === length - 1
+      ? 'text-text-muted/20 cursor-not-allowed'
+      : 'text-text-muted hover:text-brand-500'} cursor-pointer"
+    title="Move down"
+  >
+    <ArrowDown class="w-3 h-3" />
+  </button>
+  <button
+    type="button"
+    onclick={() => removeAdapterModel(type, idx)}
+    class="leading-none opacity-0 group-hover/chip:opacity-100 text-text-muted hover:text-red-500 cursor-pointer"
+    title="Remove model"
+  >
+    <X class="w-3 h-3" />
+  </button>
+{/snippet}
+
 <div class="flex flex-col gap-3">
   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div class="min-w-0">
@@ -102,37 +145,7 @@
                         <Brain class="w-3 h-3 text-amber-500" />
                       </span>
                     {/if}
-                    <button
-                      type="button"
-                      onclick={() => moveAdapterModel('vision', idx, -1)}
-                      disabled={idx === 0}
-                      class="leading-none opacity-0 group-hover/chip:opacity-100 {idx === 0
-                        ? 'text-text-muted/20 cursor-not-allowed'
-                        : 'text-text-muted hover:text-brand-500'} cursor-pointer"
-                      title="Move up"
-                    >
-                      <ArrowUp class="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onclick={() => moveAdapterModel('vision', idx, 1)}
-                      disabled={idx === capacityAdapter.vision.models.length - 1}
-                      class="leading-none opacity-0 group-hover/chip:opacity-100 {idx ===
-                      capacityAdapter.vision.models.length - 1
-                        ? 'text-text-muted/20 cursor-not-allowed'
-                        : 'text-text-muted hover:text-brand-500'} cursor-pointer"
-                      title="Move down"
-                    >
-                      <ArrowDown class="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onclick={() => removeAdapterModel('vision', idx)}
-                      class="leading-none opacity-0 group-hover/chip:opacity-100 text-text-muted hover:text-red-500 cursor-pointer"
-                      title="Remove model"
-                    >
-                      <X class="w-3 h-3" />
-                    </button>
+                    {@render chipReorderButtons('vision', idx, capacityAdapter.vision.models.length)}
                   </code>
                 {/each}
                 {#if capacityAdapter.vision.models.length > 3}
@@ -193,37 +206,7 @@
                     class="group/chip inline-flex items-center gap-1 rounded bg-black/5 dark:bg-white/5 px-1.5 py-0.5 font-mono text-xs text-text-muted"
                   >
                     <span>{model}</span>
-                    <button
-                      type="button"
-                      onclick={() => moveAdapterModel('audioInput', idx, -1)}
-                      disabled={idx === 0}
-                      class="leading-none opacity-0 group-hover/chip:opacity-100 {idx === 0
-                        ? 'text-text-muted/20 cursor-not-allowed'
-                        : 'text-text-muted hover:text-brand-500'} cursor-pointer"
-                      title="Move up"
-                    >
-                      <ArrowUp class="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onclick={() => moveAdapterModel('audioInput', idx, 1)}
-                      disabled={idx === capacityAdapter.audioInput.models.length - 1}
-                      class="leading-none opacity-0 group-hover/chip:opacity-100 {idx ===
-                      capacityAdapter.audioInput.models.length - 1
-                        ? 'text-text-muted/20 cursor-not-allowed'
-                        : 'text-text-muted hover:text-brand-500'} cursor-pointer"
-                      title="Move down"
-                    >
-                      <ArrowDown class="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onclick={() => removeAdapterModel('audioInput', idx)}
-                      class="leading-none opacity-0 group-hover/chip:opacity-100 text-text-muted hover:text-red-500 cursor-pointer"
-                      title="Remove model"
-                    >
-                      <X class="w-3 h-3" />
-                    </button>
+                    {@render chipReorderButtons('audioInput', idx, capacityAdapter.audioInput.models.length)}
                   </code>
                 {/each}
                 {#if capacityAdapter.audioInput.models.length > 3}

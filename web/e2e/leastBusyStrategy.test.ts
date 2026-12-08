@@ -25,15 +25,16 @@ let app: Dashboard
 let page: Page
 
 /** The card holding the strategy picker: the select's own settings section. */
-function strategyCard(page: Page) {
-  return page.locator('#fallback-strat').locator('xpath=ancestor::div[contains(@class,"rounded-")][1]')
+function strategyPicker(page: Page) {
+  return page.getByRole('combobox', { name: 'Connection Fallback Strategy' })
 }
 
 beforeAll(async () => {
   app = await startDashboard(PORT)
   page = app.page
   await page.goto(`${app.baseURL}/dashboard/profile`)
-  await page.locator('#fallback-strat').waitFor()
+  await page.getByRole('tab', { name: 'Routing' }).click()
+  await strategyPicker(page).waitFor()
 }, 120_000)
 
 afterAll(async () => {
@@ -42,34 +43,28 @@ afterAll(async () => {
 
 describe('least-busy routing strategy', () => {
   test('the strategy picker offers least-busy', async () => {
-    const option = page.locator('#fallback-strat option[value="least-busy"]')
-    await expect(option.count()).resolves.toBe(1)
-    // The label names what the strategy does, not its wire value: an operator
-    // choosing between four strategies needs the sentence, not the slug.
-    await expect(option.innerText()).resolves.toContain('least-loaded')
+    await strategyPicker(page).click()
+    const option = page.getByRole('option', { name: /Least Busy.*least-loaded/ })
+    await option.waitFor()
+    await page.keyboard.press('Escape')
   })
 
   test('selecting it binds the value the server reads', async () => {
-    // Selecting is a real user action on the page, not a rewritten DOM: the
-    // closed control then displays the chosen strategy, which is what the
-    // capture below shows.
-    await page.locator('#fallback-strat').selectOption('least-busy')
-    await expect(page.locator('#fallback-strat').inputValue()).resolves.toBe('least-busy')
-    // innerText() of the control returns every option, so the assertion reads
-    // the selected one.
-    await expect(page.locator('#fallback-strat option:checked').innerText()).resolves.toContain('Least Busy')
+    await strategyPicker(page).click()
+    await page.getByRole('option', { name: /Least Busy/ }).click()
+    await expect(strategyPicker(page).innerText()).resolves.toContain('Least Busy')
 
     if (CAPTURE) {
       mkdirSync(SHOTS, { recursive: true })
-      await strategyCard(page).screenshot({ path: join(SHOTS, '1454-least-busy-strategy-after.png') })
+      await strategyPicker(page).screenshot({ path: join(SHOTS, '1454-least-busy-strategy-after.png') })
     }
   })
 
   test('the neighbouring strategies are unchanged', async () => {
-    // Adding a case must not drop the existing ones: the picker is the only
-    // place an operator sets the global strategy.
-    for (const value of ['failover', 'round-robin', 'sticky-round-robin']) {
-      await expect(page.locator(`#fallback-strat option[value="${value}"]`).count()).resolves.toBe(1)
+    await strategyPicker(page).click()
+    for (const label of [/^Failover/, /^Round Robin/, /^Sticky Round-Robin/]) {
+      await page.getByRole('option', { name: label }).waitFor()
     }
+    await page.keyboard.press('Escape')
   })
 })

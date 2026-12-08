@@ -33,8 +33,13 @@ type ProviderConnection struct {
 	// rotation survives a restart and behaves the same in every process.
 	LastUsedAt          *string `json:"lastUsedAt,omitempty"`
 	ConsecutiveUseCount *int    `json:"consecutiveUseCount,omitempty"`
-	CreatedAt           string  `json:"createdAt"`
-	UpdatedAt           string  `json:"updatedAt"`
+	// ResetWeekday is the operator-declared day the connection's 7-day quota
+	// window resets (0=Sunday..6=Saturday, matching time.Weekday). nil means
+	// unknown, distinct from Sunday (0): the real resets_at the provider's API
+	// reports always wins when present, this is only the fallback estimate.
+	ResetWeekday *int   `json:"resetWeekday,omitempty"`
+	CreatedAt    string `json:"createdAt"`
+	UpdatedAt    string `json:"updatedAt"`
 }
 
 // ProviderNode represents a deployment node / executor config.

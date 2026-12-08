@@ -1,19 +1,28 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import {
-    Check,
-    Copy,
     ExternalLink,
     Key,
     RefreshCw,
-    Search,
-    Terminal,
-    X
+    Terminal
   } from 'lucide-svelte'
   import { copyToClipboard } from '../lib/clipboard'
-  import { api, type APIKey } from '../api/client'
+  import { api, type APIKey, type MitmStatusResponse } from '../api/client'
   import HermesToolCard from './cli-tools/HermesToolCard.svelte'
   import CliToolConfigForm from './cli-tools/CliToolConfigForm.svelte'
+  import Modal from '../lib/ui/Modal.svelte'
+  import Button from '../lib/ui/Button.svelte'
+  import IconButton from '../lib/ui/IconButton.svelte'
+  import SegmentedControl from '../lib/ui/SegmentedControl.svelte'
+  import Input from '../lib/ui/Input.svelte'
+
+  // Domains each MITM card's intercept covers (internal/mitm/dns.go
+  // InterceptedDomains), used to read that tool's slice of the shared
+  // dnsStatus map the backend returns.
+  const MITM_TOOL_DOMAINS: Record<string, string[]> = {
+    antigravity: ['cloudcode-pa.googleapis.com', 'daily-cloudcode-pa.googleapis.com'],
+    kiro: ['runtime.us-east-1.kiro.dev'],
+  }
 
   interface Props {
     apiKeys?: APIKey[]
@@ -26,6 +35,10 @@
 
   let statuses = $state<Record<string, { installed?: boolean; version?: string | null; has9Router?: boolean } | null>>({})
   let isLoading = $state(true)
+  let mitmStatus = $state<MitmStatusResponse>({ running: false, certExists: false, mitmDir: '', dnsStatus: {} })
+  let mitmLoading = $state(true)
+  let mitmActionPending = $state(false)
+  let mitmActionError = $state<string | null>(null)
   let searchQuery = $state('')
   let activeCategory = $state<'all' | 'cli' | 'ide' | 'mitm'>('all')
   let copiedSnippetId = $state<string | null>(null)
@@ -56,6 +69,7 @@
       localOrigin = window.location.origin
     }
     loadStatuses()
+    loadMitmStatus()
   })
 
   // What the guide cards paste. With no key on the instance the snippet still
@@ -72,6 +86,61 @@
       statuses = await api.getCliToolsStatuses()
     } finally {
       isLoading = false
+    }
+  }
+
+  async function loadMitmStatus() {
+    mitmLoading = true
+    try {
+      mitmStatus = await api.getMitmStatus()
+    } finally {
+      mitmLoading = false
+    }
+  }
+
+  // mitmDomainsActive reports whether every domain a given MITM tool
+  // intercepts currently resolves to the local proxy (backend dnsStatus map).
+  function mitmDomainsActive(toolId: string): boolean {
+    const domains = MITM_TOOL_DOMAINS[toolId] || []
+    if (domains.length === 0 || !mitmStatus.dnsStatus) return false
+    return domains.every((d) => mitmStatus.dnsStatus?.[d])
+  }
+
+  async function handleMitmEnable() {
+    if (!confirm('Enable MITM proxy? This binds port 443 locally and adds entries to /etc/hosts to redirect intercepted tool traffic. It requires root or CAP_NET_BIND_SERVICE on the gateway process.')) {
+      return
+    }
+    mitmActionPending = true
+    mitmActionError = null
+    try {
+      const res = await api.enableMitm()
+      if (!res.success) {
+        mitmActionError = res.error || 'Failed to enable MITM proxy'
+      }
+    } catch (err: any) {
+      mitmActionError = err?.message || 'Failed to enable MITM proxy'
+    } finally {
+      mitmActionPending = false
+      loadMitmStatus()
+    }
+  }
+
+  async function handleMitmDisable() {
+    if (!confirm('Disable MITM proxy? This stops the TLS proxy and removes the /etc/hosts redirect entries it added.')) {
+      return
+    }
+    mitmActionPending = true
+    mitmActionError = null
+    try {
+      const res = await api.disableMitm()
+      if (!res.success) {
+        mitmActionError = res.error || 'Failed to disable MITM proxy'
+      }
+    } catch (err: any) {
+      mitmActionError = err?.message || 'Failed to disable MITM proxy'
+    } finally {
+      mitmActionPending = false
+      loadMitmStatus()
     }
   }
 
@@ -549,6 +618,13 @@
 
   let effectiveApiKey = $derived(apiKeys[0]?.key || '')
 
+  const categoryOptions = $derived([
+    { value: 'all', label: `All Tools (${toolsCatalog.length})` },
+    { value: 'cli', label: 'CLI Agents' },
+    { value: 'ide', label: 'IDE & Editors' },
+    { value: 'mitm', label: 'MITM Proxies' },
+  ])
+
   function copyText(text: string, id: string) {
     copyToClipboard(text)
     copiedSnippetId = id
@@ -591,69 +667,33 @@
       </div>
     </div>
 
-    <button
-      type="button"
-      onclick={loadStatuses}
-      disabled={isLoading}
-      class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main font-semibold text-xs border border-border transition cursor-pointer self-start sm:self-auto"
-    >
+    <Button variant="secondary" size="md" class="self-start sm:self-auto" onclick={loadStatuses} disabled={isLoading}>
       <RefreshCw class="w-3.5 h-3.5 {isLoading ? 'animate-spin text-brand-500' : 'text-text-muted'}" />
       <span>Scan Installed Tools</span>
-    </button>
+    </Button>
   </div>
 
   <!-- SEARCH & CATEGORY FILTER TABS -->
   <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
     <!-- Category Tabs -->
-    <div class="flex items-center gap-1.5 bg-surface-2 p-1 rounded-xl border border-border w-full sm:w-auto">
-      <button
-        type="button"
-        onclick={() => (activeCategory = 'all')}
-        class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer {activeCategory === 'all'
-          ? 'bg-surface text-brand-500 shadow-sm'
-          : 'text-text-muted hover:text-text-main'}"
-      >
-        All Tools ({toolsCatalog.length})
-      </button>
-      <button
-        type="button"
-        onclick={() => (activeCategory = 'cli')}
-        class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer {activeCategory === 'cli'
-          ? 'bg-surface text-brand-500 shadow-sm'
-          : 'text-text-muted hover:text-text-main'}"
-      >
-        CLI Agents
-      </button>
-      <button
-        type="button"
-        onclick={() => (activeCategory = 'ide')}
-        class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer {activeCategory === 'ide'
-          ? 'bg-surface text-brand-500 shadow-sm'
-          : 'text-text-muted hover:text-text-main'}"
-      >
-        IDE & Editors
-      </button>
-      <button
-        type="button"
-        onclick={() => (activeCategory = 'mitm')}
-        class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer {activeCategory === 'mitm'
-          ? 'bg-surface text-brand-500 shadow-sm'
-          : 'text-text-muted hover:text-text-main'}"
-      >
-        MITM Proxies
-      </button>
-    </div>
+    <SegmentedControl
+      value={activeCategory}
+      options={categoryOptions}
+      ariaLabel="Filter tools by category"
+      onChange={(v) => (activeCategory = v as typeof activeCategory)}
+      class="w-full max-sm:grid max-sm:grid-cols-2 sm:w-auto"
+    />
 
     <!-- Search Input -->
-    <div class="relative w-full sm:w-64">
-      <Search class="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
-      <input
-        type="text"
-        bind:value={searchQuery}
-        placeholder="Filter tools..."
-        class="w-full pl-9 pr-3 py-1.5 rounded-xl bg-surface-2 border border-border text-xs text-text-main focus:outline-none focus:border-brand-500"
-      />
-    </div>
+    <Input
+      type="text"
+      size="sm"
+      icon="search"
+      bind:value={searchQuery}
+      placeholder="Filter tools..."
+      ariaLabel="Filter tools"
+      class="w-full sm:w-64"
+    />
   </div>
 
   <!-- TOOLS GRID -->
@@ -726,14 +766,10 @@
         </div>
 
         <div class="flex items-center justify-between pt-2 border-t border-border/40 text-xs">
-          <button
-            type="button"
-            onclick={() => (selectedTool = tool)}
-            class="inline-flex h-10 sm:h-7 items-center gap-1.5 px-3 rounded-lg border border-brand-500/40 bg-brand-500/10 text-[11px] font-semibold text-brand-600 transition-colors hover:bg-brand-500/20 dark:text-brand-400 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
-          >
+          <Button variant="outline" size="sm" class="!border-brand-500/40 !bg-brand-500/10 !text-brand-600 hover:!bg-brand-500/20 dark:!text-brand-400" onclick={() => (selectedTool = tool)}>
             <span>Configure</span>
             <ExternalLink class="w-3 h-3" />
-          </button>
+          </Button>
 
           <span class="text-[10px] font-mono text-text-subtle">
             {tool.configType === 'env' ? 'Environment' : tool.configType === 'mitm' ? 'Transparent' : 'Settings UI'}
@@ -747,72 +783,141 @@
 <!-- MODAL: Tool Configuration Detail -->
 {#if selectedTool}
   {@const status = getToolStatus(selectedTool.id)}
-  <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-    onclick={(e) => {
-      if (e.target === e.currentTarget) selectedTool = null
-    }}
-  >
-    <div class="w-full max-w-xl p-6 rounded-2xl bg-surface border border-border shadow-2xl space-y-5">
-      <!-- Modal Header -->
-      <div class="flex items-start justify-between pb-3 border-b border-border">
-        <div class="flex items-center gap-3">
-          <div class="size-12 rounded-xl flex items-center justify-center shrink-0 overflow-hidden bg-surface-2 border border-border/50 p-1.5">
-            {#if selectedTool.image}
-              <img
-                src={selectedTool.image}
-                alt=""
-                class="size-9 object-contain rounded-lg"
-                onerror={(e) => {
-                  const img = e.currentTarget as HTMLElement
-                  img.style.display = 'none'
-                  const fallback = img.nextElementSibling as HTMLElement
-                  if (fallback) fallback.style.display = 'flex'
-                }}
-                loading="lazy"
-                decoding="async"
-              />
-              <div
-                class="size-9 rounded-lg hidden items-center justify-center font-bold text-white text-sm shadow-sm"
-                style="background-color: {selectedTool.color}"
-              >
-                {selectedTool.name.slice(0, 2).toUpperCase()}
-              </div>
-            {:else if selectedTool.icon}
-              <span class="material-symbols-outlined text-[28px]" style="color: {selectedTool.color}">
-                {selectedTool.icon}
-              </span>
-            {:else}
-              <div
-                class="size-9 rounded-lg flex items-center justify-center font-bold text-white text-sm shadow-sm"
-                style="background-color: {selectedTool.color}"
-              >
-                {selectedTool.name.slice(0, 2).toUpperCase()}
-              </div>
-            {/if}
-          </div>
-          <div>
-            <h3 class="text-base font-bold text-text-main flex items-center gap-2">
-              <span>{selectedTool.name}</span>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded border {status.cls}">
-                {status.label}
-              </span>
-            </h3>
-            <p class="text-xs text-text-muted">{selectedTool.description}</p>
-          </div>
+  <!--
+    Exception (documented, not forced): the header carries an icon/image
+    badge, a status pill next to the name, and a description line below it.
+    Modal.svelte's header only accepts a plain string title + glyph icon, so
+    this richer header is kept as the first element of the body instead of
+    being squeezed into the title string.
+  -->
+  <Modal isOpen={!!selectedTool} onClose={() => (selectedTool = null)} size="lg" labelledBy="cli-tool-dialog-title">
+    <div class="space-y-5">
+      <div class="flex items-start gap-3 -mt-2 mb-2">
+        <div class="size-12 rounded-xl flex items-center justify-center shrink-0 overflow-hidden bg-surface-2 border border-border/50 p-1.5">
+          {#if selectedTool.image}
+            <img
+              src={selectedTool.image}
+              alt=""
+              class="size-9 object-contain rounded-lg"
+              onerror={(e) => {
+                const img = e.currentTarget as HTMLElement
+                img.style.display = 'none'
+                const fallback = img.nextElementSibling as HTMLElement
+                if (fallback) fallback.style.display = 'flex'
+              }}
+              loading="lazy"
+              decoding="async"
+            />
+            <div
+              class="size-9 rounded-lg hidden items-center justify-center font-bold text-white text-sm shadow-sm"
+              style="background-color: {selectedTool.color}"
+            >
+              {selectedTool.name.slice(0, 2).toUpperCase()}
+            </div>
+          {:else if selectedTool.icon}
+            <span class="material-symbols-outlined text-[28px]" style="color: {selectedTool.color}">
+              {selectedTool.icon}
+            </span>
+          {:else}
+            <div
+              class="size-9 rounded-lg flex items-center justify-center font-bold text-white text-sm shadow-sm"
+              style="background-color: {selectedTool.color}"
+            >
+              {selectedTool.name.slice(0, 2).toUpperCase()}
+            </div>
+          {/if}
         </div>
-
-        <button
-          type="button"
-          onclick={() => (selectedTool = null)}
-          class="text-text-muted hover:text-text-main cursor-pointer"
-        >
-          <X class="w-4 h-4" />
-        </button>
+        <div>
+          <h3 id="cli-tool-dialog-title" class="text-base font-bold text-text-main flex items-center gap-2">
+            <span>{selectedTool.name}</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded border {status.cls}">
+              {status.label}
+            </span>
+          </h3>
+          <p class="text-xs text-text-muted">{selectedTool.description}</p>
+        </div>
       </div>
 
-      <!-- Hermes has per-profile settings the generic env snippet cannot express. -->
-      {#if selectedTool.id === 'hermes'}
+      <!-- MITM tools show real proxy status (running, cert, DNS redirect) and an
+           Enable/Disable action instead of the generic env/settings panels. -->
+      {#if selectedTool.category === 'mitm'}
+        <div class="space-y-3">
+          {#if mitmLoading}
+            <div class="flex items-center gap-2 text-xs text-text-muted">
+              <RefreshCw class="w-3.5 h-3.5 animate-spin" />
+              <span>Checking MITM proxy status...</span>
+            </div>
+          {:else}
+            <div class="grid grid-cols-3 gap-2 text-xs">
+              <div class="p-2.5 rounded-lg bg-surface-2 border border-border/60 space-y-0.5">
+                <span class="text-text-subtle">Proxy</span>
+                <div class="font-semibold {mitmStatus.running ? 'text-success' : 'text-text-muted'}">
+                  {mitmStatus.running ? 'Running' : 'Stopped'}
+                </div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-surface-2 border border-border/60 space-y-0.5">
+                <span class="text-text-subtle">Root CA</span>
+                <div class="font-semibold {mitmStatus.certExists ? 'text-success' : 'text-text-muted'}">
+                  {mitmStatus.certExists ? 'Installed' : 'Not installed'}
+                </div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-surface-2 border border-border/60 space-y-0.5">
+                <span class="text-text-subtle">DNS redirect</span>
+                <div class="font-semibold {mitmDomainsActive(selectedTool.id) ? 'text-success' : 'text-text-muted'}">
+                  {mitmDomainsActive(selectedTool.id) ? 'Active' : 'Inactive'}
+                </div>
+              </div>
+            </div>
+
+            {#if mitmActionError}
+              <div class="p-2.5 rounded-lg bg-error/10 border border-error/30 text-error text-xs">
+                {mitmActionError}
+              </div>
+            {/if}
+
+            <div class="flex items-center gap-2">
+              {#if mitmStatus.running}
+                <Button variant="outline" size="md" class="!bg-error/10 !border-error/20 !text-error hover:!bg-error/20" onclick={handleMitmDisable} disabled={mitmActionPending}>
+                  {mitmActionPending ? 'Disabling...' : 'Disable MITM Proxy'}
+                </Button>
+              {:else}
+                <Button variant="primary" size="md" onclick={handleMitmEnable} disabled={mitmActionPending}>
+                  {mitmActionPending ? 'Enabling...' : 'Enable MITM Proxy'}
+                </Button>
+              {/if}
+              <Button variant="secondary" size="md" onclick={loadMitmStatus}>
+                <RefreshCw class="w-3.5 h-3.5" />
+                <span>Refresh</span>
+              </Button>
+            </div>
+
+            <p class="text-[11px] text-text-muted">
+              Enabling binds port 443 and writes /etc/hosts entries, so it
+              requires the gateway process to run as root or with
+              CAP_NET_BIND_SERVICE. If Enable fails, the error above names the
+              exact command to retry with.
+            </p>
+          {/if}
+        </div>
+
+        {#if selectedTool.instructions}
+          <div class="space-y-2">
+            <span class="text-xs font-bold text-text-main">How it works</span>
+            <div class="space-y-2 text-xs">
+              {#each selectedTool.instructions as step, idx}
+                <div class="flex items-start gap-2.5 p-2.5 rounded-lg bg-surface-2 border border-border/60">
+                  <span class="w-5 h-5 rounded-full bg-brand-500/10 text-brand-500 font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">
+                    {idx + 1}
+                  </span>
+                  <span class="text-text-muted leading-relaxed select-text flex-1">
+                    {step}
+                  </span>
+                </div>
+              {/each}
+            </div>
+          </div>
+        {/if}
+      {:else if selectedTool.id === 'hermes'}
         <HermesToolCard installed={!!statuses.hermes?.installed} {apiKeys} />
       {:else if ADAPTER_SUPPORTED_TOOLS.has(selectedTool.id)}
         <CliToolConfigForm
@@ -831,42 +936,32 @@
           <div class="space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold text-text-main">One-Click Environment Setup</span>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={copiedSnippetId === 'all-env' ? 'check' : 'content_copy'}
                 onclick={() => {
                   const lines = Object.entries(selectedTool?.envVars || {})
                     .map(([k, v]) => `export ${k}="${k.includes('KEY') ? snippetApiKey : v}"`)
                     .join('\n')
                   copyText(lines, 'all-env')
                 }}
-                class="flex items-center gap-1 text-xs font-semibold text-brand-500 hover:opacity-80 cursor-pointer"
+                class="!h-auto !p-0 text-brand-500 hover:!bg-transparent hover:opacity-80"
               >
-                {#if copiedSnippetId === 'all-env'}
-                  <Check class="w-3.5 h-3.5 text-success" />
-                  <span>Copied!</span>
-                {:else}
-                  <Copy class="w-3.5 h-3.5" />
-                  <span>Copy Export Commands</span>
-                {/if}
-              </button>
+                {copiedSnippetId === 'all-env' ? 'Copied!' : 'Copy Export Commands'}
+              </Button>
             </div>
 
             <div class="p-3 rounded-xl bg-bg border border-border font-mono text-xs text-text-main space-y-1.5 select-all">
               {#each Object.entries(selectedTool.envVars) as [key, val]}
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-text-muted">export {key}="<span class="text-brand-400">{key.includes('KEY') ? snippetApiKey : val}</span>"</span>
-                  <button
-                    type="button"
+                  <IconButton
+                    icon={copiedSnippetId === key ? 'check' : 'content_copy'}
+                    label="Copy single variable"
+                    size="sm"
                     onclick={() => copyText(`export ${key}="${key.includes('KEY') ? snippetApiKey : val}"`, key)}
-                    class="p-1 text-text-subtle hover:text-text-main cursor-pointer"
-                    title="Copy single variable"
-                  >
-                    {#if copiedSnippetId === key}
-                      <Check class="w-3 h-3 text-success" />
-                    {:else}
-                      <Copy class="w-3 h-3" />
-                    {/if}
-                  </button>
+                  />
                 </div>
               {/each}
             </div>
@@ -892,22 +987,15 @@
           </div>
         {/if}
       {/if}
-
-      <!-- Footer -->
-      <div class="flex items-center justify-between pt-3 border-t border-border">
-        <div class="flex items-center gap-1.5 text-xs text-text-subtle font-mono">
-          <Key class="w-3.5 h-3.5 text-brand-500" />
-          <span>Active Token: {noApiKey ? 'none created' : `${effectiveApiKey.slice(0, 10)}••••`}</span>
-        </div>
-
-        <button
-          type="button"
-          onclick={() => (selectedTool = null)}
-          class="py-2 px-5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs transition cursor-pointer"
-        >
-          Done
-        </button>
-      </div>
     </div>
-  </div>
+    {#snippet footer()}
+      <div class="flex items-center gap-1.5 text-xs text-text-subtle font-mono mr-auto">
+        <Key class="w-3.5 h-3.5 text-brand-500" />
+        <span>Active Token: {noApiKey ? 'none created' : `${effectiveApiKey.slice(0, 10)}••••`}</span>
+      </div>
+      <Button variant="primary" size="md" onclick={() => (selectedTool = null)}>
+        Done
+      </Button>
+    {/snippet}
+  </Modal>
 {/if}

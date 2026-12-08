@@ -6,6 +6,8 @@
     getRemainingPercentage,
     type NormalizedQuota,
   } from './types'
+  import Button from '../../lib/ui/Button.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
 
   interface Props {
     quotas?: NormalizedQuota[]
@@ -74,37 +76,43 @@
     if (page > totalPages) page = totalPages
   })
 
+  // Mapped onto this project's status tokens (index.css §6.C): unknown is
+  // neutral surface text/fill rather than a status color, >70% remaining is
+  // `success`, 30-70% is `warning`, below that is `danger` — the same
+  // three-state semantics Badge.svelte's tone prop already encodes elsewhere
+  // in the dashboard, just expressed as raw utility classes here since this
+  // is a progress bar fill + text pairing, not a pill.
   function colorClassesFor(remaining: number | null) {
-    // Unknown reads gray, not red: a quota with no reading is not a drained
-    // quota, and red would report an alarm that does not exist.
+    // Unknown reads neutral, not danger: a quota with no reading is not a
+    // drained quota, and danger would report an alarm that does not exist.
     if (remaining === null || !Number.isFinite(remaining)) {
       return {
         text: 'text-text-muted',
-        bg: 'bg-gray-400 dark:bg-gray-600',
-        bgLight: 'bg-gray-400/10 dark:bg-gray-600/10',
+        bg: 'bg-surface-3',
+        bgLight: 'bg-surface-3/40',
         emoji: '⚪',
       }
     }
     if (remaining > 70) {
       return {
-        text: 'text-green-600 dark:text-green-400',
-        bg: 'bg-green-500',
-        bgLight: 'bg-green-500/10',
+        text: 'text-success',
+        bg: 'bg-success',
+        bgLight: 'bg-success/10',
         emoji: '🟢',
       }
     }
     if (remaining >= 30) {
       return {
-        text: 'text-yellow-600 dark:text-yellow-400',
-        bg: 'bg-yellow-500',
-        bgLight: 'bg-yellow-500/10',
+        text: 'text-warning',
+        bg: 'bg-warning',
+        bgLight: 'bg-warning/10',
         emoji: '🟡',
       }
     }
     return {
-      text: 'text-red-600 dark:text-red-400',
-      bg: 'bg-red-500',
-      bgLight: 'bg-red-500/10',
+      text: 'text-danger',
+      bg: 'bg-danger',
+      bgLight: 'bg-danger/10',
       emoji: '🔴',
     }
   }
@@ -143,9 +151,9 @@
         {@const isUnknown = quota.remainingPct === null}
         {@const colors = isCreditBalance
           ? {
-              text: 'text-blue-600 dark:text-blue-400',
-              bg: 'bg-blue-500',
-              bgLight: 'bg-blue-500/10',
+              text: 'text-info',
+              bg: 'bg-info',
+              bgLight: 'bg-info/10',
               emoji: '💰',
             }
           : colorClassesFor((quota.colorPercentage as number | undefined) ?? quota.remainingPct)}
@@ -202,9 +210,9 @@
               </span>
               <span
                 class="font-medium shrink-0 {isUnlimited
-                  ? 'text-green-600 dark:text-green-400'
+                  ? 'text-success'
                   : isCreditBalance
-                    ? 'text-blue-600 dark:text-blue-400'
+                    ? 'text-info'
                     : colors.text}"
               >
                 {isUnlimited ? 'Unlimited' : isCreditBalance ? '' : isUnknown ? '—' : `${quota.remainingPct}%`}
@@ -246,15 +254,14 @@
 
           <!-- Hide action -->
           {#if typeof onHideQuota === 'function'}
-            <button
-              type="button"
-              onclick={() => onHideQuota?.(quota)}
-              class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-3 hover:text-text-main"
+            <IconButton
+              icon="visibility_off"
+              label="Hide quota {quota.name}"
+              size="sm"
               title="Hide this quota row"
-              aria-label="Hide quota {quota.name}"
-            >
-              <span class="material-symbols-outlined text-[15px]">visibility_off</span>
-            </button>
+              onclick={() => onHideQuota?.(quota)}
+              class="shrink-0"
+            />
           {/if}
         </div>
       {/each}
@@ -272,22 +279,12 @@
           </span>
         </div>
         <div class="mt-1.5 flex items-center justify-end gap-1">
-          <button
-            type="button"
-            onclick={() => (page = Math.max(1, page - 1))}
-            disabled={page === 1}
-            class="flex h-6 items-center rounded-md border border-border-subtle px-2 text-[10px] text-text-main transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40"
-          >
+          <Button variant="outline" size="sm" onclick={() => (page = Math.max(1, page - 1))} disabled={page === 1} class="!h-6 !text-[10px]">
             Prev
-          </button>
-          <button
-            type="button"
-            onclick={() => (page = Math.min(totalPages, page + 1))}
-            disabled={page === totalPages}
-            class="flex h-6 items-center rounded-md border border-border-subtle px-2 text-[10px] text-text-main transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40"
-          >
+          </Button>
+          <Button variant="outline" size="sm" onclick={() => (page = Math.min(totalPages, page + 1))} disabled={page === totalPages} class="!h-6 !text-[10px]">
             Next
-          </button>
+          </Button>
         </div>
       </div>
     {/if}

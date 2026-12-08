@@ -1,6 +1,10 @@
 <script lang="ts">
   // Per-provider outbound header overrides (issue #101 part 4, upstream
   // decolua/9router v0.5.95 b3cf3fde). Upstream calls this CustomConfigCard.
+  import Button from '../../lib/ui/Button.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import Modal from '../../lib/ui/Modal.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
   import { api } from '../../api/client'
   import type { ProviderOverridesResponse } from '../../api/client'
   import { headerNameError, headerValueError } from './headerOverrideValidation'
@@ -112,41 +116,13 @@
     }
   }
 
-  function handleKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape') onClose()
-  }
 </script>
 
-{#if isOpen}
-  <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-    role="presentation"
-    onclick={(e) => e.target === e.currentTarget && onClose()}
-    onkeydown={handleKeyDown}
-  >
-    <div
-      class="w-full max-w-2xl rounded-2xl border border-border bg-surface p-5 shadow-xl"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="provider-overrides-title"
-    >
-      <div class="mb-4 flex items-start justify-between gap-4">
-        <div>
-          <h3 id="provider-overrides-title" class="text-sm font-semibold text-text-main">Custom headers</h3>
-          <p class="mt-0.5 text-xs text-text-muted">
-            Added to every request this provider receives. An override replaces what the gateway
-            sends.
-          </p>
-        </div>
-        <button
-          type="button"
-          onclick={onClose}
-          aria-label="Close"
-          class="shrink-0 rounded-md p-1 text-text-muted hover:bg-surface-2 hover:text-text-main"
-        >
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
-        </button>
-      </div>
+<Modal {isOpen} {onClose} title="Custom headers" size="lg">
+  <p class="-mt-2 mb-4 text-xs text-text-muted">
+    Added to every request this provider receives. An override replaces what the gateway
+    sends.
+  </p>
 
       {#if loading}
         <p class="py-6 text-center text-sm text-text-muted">Loading…</p>
@@ -171,36 +147,39 @@
           {#each rows as row, index (index)}
             <div class="flex flex-col gap-1">
               <div class="flex flex-wrap items-center gap-2">
-                <input
+                <Input
                   type="text"
+                  size="sm"
                   placeholder="Header name"
-                  aria-label={`Header name ${index + 1}`}
+                  ariaLabel={`Header name ${index + 1}`}
                   value={row.key}
                   oninput={(e) => {
                     const value = (e.target as HTMLInputElement).value
                     rows = rows.map((r, i) => (i === index ? { ...r, key: value } : r))
                   }}
-                  class="min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-main outline-none focus:border-primary"
+                  class="min-w-0 flex-1"
+                  inputClass="font-mono"
                 />
-                <input
+                <Input
                   type="text"
+                  size="sm"
                   placeholder="Value"
-                  aria-label={`Header value ${index + 1}`}
+                  ariaLabel={`Header value ${index + 1}`}
                   value={row.value}
                   oninput={(e) => {
                     const value = (e.target as HTMLInputElement).value
                     rows = rows.map((r, i) => (i === index ? { ...r, value } : r))
                   }}
-                  class="min-w-0 flex-[2] rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-main outline-none focus:border-primary"
+                  class="min-w-0 flex-[2]"
+                  inputClass="font-mono"
                 />
-                <button
-                  type="button"
+                <IconButton
+                  icon="delete"
+                  label={`Remove header ${index + 1}`}
+                  size="sm"
                   onclick={() => removeRow(index)}
-                  aria-label={`Remove header ${index + 1}`}
-                  class="shrink-0 rounded-md p-1.5 text-text-muted hover:bg-surface-2 hover:text-text-main"
-                >
-                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
-                </button>
+                  class="shrink-0"
+                />
               </div>
               {#if rowError(row)}
                 <p class="text-[11px] text-red-600 dark:text-red-400">{rowError(row)}</p>
@@ -210,15 +189,9 @@
         </div>
 
         <div class="mt-3 flex items-center justify-between">
-          <button
-            type="button"
-            onclick={addRow}
-            disabled={rows.length >= MAX_HEADERS}
-            class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-text-muted hover:bg-surface-2 hover:text-text-main disabled:opacity-50"
-          >
-            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+          <Button variant="ghost" size="sm" icon="add" onclick={addRow} disabled={rows.length >= MAX_HEADERS}>
             Add header
-          </button>
+          </Button>
           <span class="text-[11px] text-text-muted">{Object.keys(payload).length} / {MAX_HEADERS}</span>
         </div>
 
@@ -233,23 +206,12 @@
         {/if}
       {/if}
 
-      <div class="mt-5 flex justify-end gap-2">
-        <button
-          type="button"
-          onclick={onClose}
-          class="rounded-lg px-3 py-1.5 text-xs font-semibold text-text-muted hover:bg-surface-2"
-        >
-          Close
-        </button>
-        <button
-          type="button"
-          onclick={save}
-          disabled={saving || loading || tooMany || anyRowError || (!hasRows && saved)}
-          class="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
-        >
-          {saving ? 'Saving…' : 'Save headers'}
-        </button>
-      </div>
-    </div>
-  </div>
-{/if}
+  {#snippet footer()}
+    <Button variant="ghost" size="sm" onclick={onClose}>
+      Close
+    </Button>
+    <Button variant="primary" size="sm" onclick={save} disabled={saving || loading || tooMany || anyRowError || (!hasRows && saved)} loading={saving}>
+      {saving ? 'Saving…' : 'Save headers'}
+    </Button>
+  {/snippet}
+</Modal>

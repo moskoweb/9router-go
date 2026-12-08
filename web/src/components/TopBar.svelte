@@ -2,8 +2,11 @@
   import { api } from '../api/client'
   import ProviderIcon from './connections/ProviderIcon.svelte'
   import ChangelogModal from './ChangelogModal.svelte'
+  import Button from '../lib/ui/Button.svelte'
   import Menu from '../lib/ui/Menu.svelte'
   import MenuItem from '../lib/ui/MenuItem.svelte'
+  import Modal from '../lib/ui/Modal.svelte'
+  import IconButton from '../lib/ui/IconButton.svelte'
   import { type ActiveTab } from '../lib/router'
   import { promptInstall, subscribeInstallPrompt } from '../lib/pwa'
 
@@ -14,6 +17,7 @@
     selectedProvider = null,
     onBackToProviders,
     onMenuClick,
+    mobileMenuOpen = false,
     onLogout,
     onOpenSearch,
     requireLogin = false,
@@ -24,6 +28,7 @@
     selectedProvider?: { id: string; name: string; icon: string } | null
     onBackToProviders?: () => void
     onMenuClick?: () => void
+    mobileMenuOpen?: boolean
     onLogout?: () => void
     onOpenSearch?: () => void
     requireLogin?: boolean
@@ -242,31 +247,22 @@
   <!-- Left: Mobile menu toggle + Dynamic Title & Description -->
   <div class="flex items-center gap-3 min-w-0 flex-1">
     {#if onMenuClick}
-      <button
-        type="button"
-        onclick={onMenuClick}
-        class="lg:hidden p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors cursor-pointer"
-        aria-label="Toggle menu"
-      >
-        <span class="material-symbols-outlined text-[22px]">menu</span>
-      </button>
+      <IconButton icon="menu" label="Toggle menu" expanded={mobileMenuOpen} onclick={onMenuClick} class="lg:hidden" />
     {/if}
 
     {#if activeTab === 'connections' && selectedProvider}
       <div class="flex items-center gap-2 min-w-0">
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            onclick={onBackToProviders}
-            class="hidden sm:block text-text-muted hover:text-primary transition-colors cursor-pointer text-sm font-normal"
-          >
+        <div class="hidden sm:block">
+          <Button variant="ghost" size="sm" onclick={onBackToProviders} class="!h-auto !p-0 !font-normal">
             Providers
-          </button>
+          </Button>
         </div>
         <div class="flex items-center gap-2 min-w-0">
           <span class="hidden sm:inline material-symbols-outlined text-text-muted text-base">chevron_right</span>
           <div class="flex items-center gap-2 min-w-0">
-            <ProviderIcon id={selectedProvider.id} size="sm" />
+            <span class="hidden shrink-0 sm:inline-flex">
+              <ProviderIcon id={selectedProvider.id} size="sm" />
+            </span>
             <h1 class="text-base lg:text-2xl font-semibold text-text-main tracking-tight truncate">
               {selectedProvider.name}
             </h1>
@@ -300,20 +296,20 @@
        English only, and the item's handler was an empty function, so clicking
        it did nothing (issue #240). -->
   <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-    <button
-      type="button"
+    <Button
+      variant="outline"
+      size="sm"
+      icon="search"
       onclick={() => onOpenSearch?.()}
       title="Search models, providers, pages and settings (Ctrl+K)"
-      aria-label="Open search"
-      class="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:border-brand-500/40 hover:text-text-main cursor-pointer"
+      class="!bg-surface-2"
     >
-      <span class="material-symbols-outlined text-[16px]">search</span>
       <span class="hidden sm:inline">Search</span>
       <kbd
         class="hidden lg:inline rounded border border-border bg-bg px-1 font-code text-[10px] text-text-subtle"
         >Ctrl K</kbd
       >
-    </button>
+    </Button>
     <Menu label="Account and display options" triggerIcon="account_circle" minWidth="15rem">
       <MenuItem label="Donate" icon="volunteer_activism" onSelect={() => (isDonateOpen = true)} />
 
@@ -337,46 +333,8 @@
   </div>
 </header>
 
-<!-- Escape closes the modal from anywhere on the page. The handler used to sit
-     on the backdrop, which never receives focus, so it never fired; a
-     <svelte:window> binding is the only place it actually runs. -->
-<svelte:window
-  onkeydown={(e) => {
-    if (e.key !== 'Escape') return
-    isDonateOpen = false
-    isLogoutNoticeOpen = false
-  }}
-/>
-
 <!-- Donate Modal -->
-{#if isDonateOpen}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div
-      class="absolute inset-0 bg-black/40 backdrop-blur-sm"
-      onclick={() => (isDonateOpen = false)}
-      role="button"
-      tabindex="-1"
-      aria-label="Close background"
-    ></div>
-
-    <div
-      class="relative w-full max-w-lg bg-surface border border-border-subtle rounded-2xl shadow-2xl p-6 flex flex-col gap-5 z-10 animate-in fade-in zoom-in-95"
-    >
-      <div class="flex items-center justify-between pb-3 border-b border-border-subtle">
-        <h2 class="text-lg font-semibold text-text-main flex items-center gap-2">
-          <span class="material-symbols-outlined text-pink-500">volunteer_activism</span>
-          Support 9router-go
-        </h2>
-        <button
-          type="button"
-          onclick={() => (isDonateOpen = false)}
-          class="p-1 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors cursor-pointer"
-          aria-label="Close"
-        >
-          <span class="material-symbols-outlined text-[20px]">close</span>
-        </button>
-      </div>
-
+<Modal isOpen={isDonateOpen} onClose={() => (isDonateOpen = false)} title="Support 9router-go" icon="volunteer_activism" size="lg">
       <p class="text-sm text-text-muted leading-relaxed">
         9router-go is a fast, lightweight and open-source high-throughput AI gateway in Go. If 9router-go saves you time and tokens, consider supporting the project!
       </p>
@@ -439,72 +397,26 @@
           </div>
         </a>
       </div>
-
-      <div class="flex justify-end pt-2">
-        <button
-          type="button"
-          onclick={() => (isDonateOpen = false)}
-          class="px-4 py-2 text-sm rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main font-medium transition-colors cursor-pointer"
-        >
-          Close
-        </button>
-      </div>
-    </div>
-  </div>
-{/if}
+  {#snippet footer()}
+    <Button variant="secondary" size="md" onclick={() => (isDonateOpen = false)}>
+      Close
+    </Button>
+  {/snippet}
+</Modal>
 
 <!-- Logout with login disabled: there is no session to end. -->
-{#if isLogoutNoticeOpen}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div
-      class="absolute inset-0 bg-black/40 backdrop-blur-sm"
-      onclick={() => (isLogoutNoticeOpen = false)}
-      role="button"
-      tabindex="-1"
-      aria-label="Close background"
-    ></div>
-
-    <div
-      class="relative w-full max-w-md bg-surface border border-border-subtle rounded-2xl shadow-2xl p-6 flex flex-col gap-4 z-10 animate-in fade-in zoom-in-95"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="logout-notice-title"
-      aria-describedby="logout-notice-body"
-    >
-      <div class="flex items-center justify-between">
-        <h2 id="logout-notice-title" class="text-base font-semibold text-text-main flex items-center gap-2">
-          <span class="material-symbols-outlined text-amber-500">lock_open</span>
-          Login is not required
-        </h2>
-        <button
-          type="button"
-          onclick={() => (isLogoutNoticeOpen = false)}
-          class="p-1 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors cursor-pointer"
-          aria-label="Close"
-        >
-          <span class="material-symbols-outlined text-[20px]">close</span>
-        </button>
-      </div>
-
-      <p id="logout-notice-body" class="text-sm text-text-muted leading-relaxed">
-        This dashboard is accessible without an account or session. Logout is unavailable while
-        <span class="font-semibold text-text-main">Require login</span> is turned off. You can enable
-        password protection in <span class="font-semibold text-text-main">Profile → Security &amp; Password</span>.
-      </p>
-
-      <div class="flex justify-end pt-1">
-        <button
-          bind:this={logoutNoticeButton}
-          type="button"
-          onclick={() => (isLogoutNoticeOpen = false)}
-          class="px-4 py-2 text-sm rounded-lg bg-brand-500 hover:bg-brand-600 text-white font-medium transition-colors cursor-pointer"
-        >
-          Got it
-        </button>
-      </div>
-    </div>
-  </div>
-{/if}
+<Modal isOpen={isLogoutNoticeOpen} onClose={() => (isLogoutNoticeOpen = false)} title="Login is not required" icon="lock_open" size="sm">
+  <p id="logout-notice-body" class="text-sm text-text-muted leading-relaxed">
+    This dashboard is accessible without an account or session. Logout is unavailable while
+    <span class="font-semibold text-text-main">Require login</span> is turned off. You can enable
+    password protection in <span class="font-semibold text-text-main">Profile → Security &amp; Password</span>.
+  </p>
+  {#snippet footer()}
+    <Button bind:el={logoutNoticeButton} variant="primary" onclick={() => (isLogoutNoticeOpen = false)}>
+      Got it
+    </Button>
+  {/snippet}
+</Modal>
 
 <!-- Change Log Modal -->
 <ChangelogModal isOpen={isChangelogOpen} onClose={() => (isChangelogOpen = false)} />

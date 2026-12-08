@@ -1,6 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { api } from '../../api/client'
+  import Input from '../../lib/ui/Input.svelte'
+  import Select from '../../lib/ui/Select.svelte'
+  import Button from '../../lib/ui/Button.svelte'
+  import Toggle from '../../lib/ui/Toggle.svelte'
 
   interface AuditEntry {
     provider: string
@@ -105,15 +109,9 @@
         succeeds again — only if you turn auto-enable on.
       </p>
     </div>
-    <button
-      type="button"
-      onclick={load}
-      disabled={loading}
-      class="inline-flex items-center gap-1 rounded-md border border-border bg-surface-2 px-2 py-1 text-[11px] font-medium text-text-muted transition-colors hover:text-text-main cursor-pointer disabled:opacity-50"
-    >
-      <span class="material-symbols-outlined text-[13px] {loading ? 'animate-spin' : ''}">sync</span>
+    <Button variant="outline" size="sm" icon="sync" loading={loading} onclick={load} class="!text-[11px]">
       Refresh
-    </button>
+    </Button>
   </div>
 
   {#if error}
@@ -123,11 +121,12 @@
   {/if}
 
   <!-- Master switch -->
-  <label class="flex items-start gap-2.5 rounded-lg border border-border bg-surface-2/40 p-3 cursor-pointer">
-    <input
-      type="checkbox"
-      bind:checked={config.enabled}
-      class="mt-0.5 size-3.5 accent-brand-500 cursor-pointer"
+  <div class="flex items-start gap-2.5 rounded-lg border border-border bg-surface-2/40 p-3">
+    <Toggle
+      checked={config.enabled}
+      size="sm"
+      label="Enable automatic model health checks"
+      onChange={(v) => (config.enabled = v)}
     />
     <span class="min-w-0">
       <span class="block text-xs font-semibold text-text-main">Enable automatic model health checks</span>
@@ -136,19 +135,13 @@
         install costs nothing until you press Test on a model.
       </span>
     </span>
-  </label>
+  </div>
 
   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
     <label class="block">
       <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-text-muted/70">Check every</span>
       <div class="flex items-center gap-1.5">
-        <input
-          type="number"
-          min="5"
-          max="1440"
-          bind:value={config.intervalMin}
-          class="w-24 rounded-md border border-border bg-background px-2 py-1.5 text-xs text-text-main focus:border-primary focus:outline-none"
-        />
+        <Input type="number" size="sm" min="5" max="1440" bind:value={config.intervalMin} class="w-24" />
         <span class="text-xs text-text-muted">minutes</span>
       </div>
     </label>
@@ -156,13 +149,7 @@
     <label class="block">
       <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-text-muted/70">Disable after</span>
       <div class="flex items-center gap-1.5">
-        <input
-          type="number"
-          min="2"
-          max="100"
-          bind:value={config.threshold}
-          class="w-24 rounded-md border border-border bg-background px-2 py-1.5 text-xs text-text-main focus:border-primary focus:outline-none"
-        />
+        <Input type="number" size="sm" min="2" max="100" bind:value={config.threshold} class="w-24" />
         <span class="text-xs text-text-muted">failures in a row</span>
       </div>
       <span class="mt-1 block text-[11px] text-text-muted leading-relaxed">
@@ -172,23 +159,27 @@
 
     <label class="block">
       <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-text-muted/70">Which models to probe</span>
-      <select
-        bind:value={config.scope}
-        class="w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs text-text-main focus:border-primary focus:outline-none cursor-pointer"
-      >
-        <option value="history">Everything with a verdict</option>
-        <option value="failed">Only the ones already failing</option>
-      </select>
+      <Select
+        value={config.scope}
+        size="sm"
+        ariaLabel="Which models to probe"
+        options={[
+          { value: 'history', label: 'Everything with a verdict' },
+          { value: 'failed', label: 'Only the ones already failing' },
+        ]}
+        onChange={(v) => (config.scope = v as typeof config.scope)}
+      />
       <span class="mt-1 block text-[11px] text-text-muted leading-relaxed">
         "Only failing" is cheaper and re-enables sooner, but a model nobody has probed yet is never watched.
       </span>
     </label>
 
-    <label class="flex items-start gap-2.5 rounded-lg border border-border bg-surface-2/40 p-3 cursor-pointer sm:mt-5">
-      <input
-        type="checkbox"
-        bind:checked={config.autoEnable}
-        class="mt-0.5 size-3.5 accent-brand-500 cursor-pointer"
+    <div class="flex items-start gap-2.5 rounded-lg border border-border bg-surface-2/40 p-3 sm:mt-5">
+      <Toggle
+        checked={config.autoEnable}
+        size="sm"
+        label="Re-enable automatically"
+        onChange={(v) => (config.autoEnable = v)}
       />
       <span class="min-w-0">
         <span class="block text-xs font-semibold text-text-main">Re-enable automatically</span>
@@ -196,19 +187,13 @@
           Only models the scheduler itself switched off. Anything you disabled by hand stays off.
         </span>
       </span>
-    </label>
+    </div>
   </div>
 
   <div class="flex items-center gap-2">
-    <button
-      type="button"
-      onclick={save}
-      disabled={saving}
-      class="inline-flex items-center gap-1.5 rounded-md bg-brand-500 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-600 cursor-pointer disabled:opacity-50"
-    >
-      <span class="material-symbols-outlined text-[14px] {saving ? 'animate-spin' : ''}">{saving ? 'sync' : 'save'}</span>
+    <Button variant="primary" size="sm" icon="save" loading={saving} onclick={save}>
       {saving ? 'Saving...' : 'Save'}
-    </button>
+    </Button>
     {#if savedAt}
       <span class="text-[11px] text-text-muted">Saved at {savedAt} — takes effect on the next pass, no restart needed.</span>
     {/if}

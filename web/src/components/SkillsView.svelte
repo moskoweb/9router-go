@@ -1,6 +1,9 @@
 <script lang="ts">
   import { copyToClipboard } from '../lib/clipboard'
   import { api, type FeaturedSkill, type SkillSearchHit } from '../api/client'
+  import Button from '../lib/ui/Button.svelte'
+  import Card from '../lib/ui/Card.svelte'
+  import Input from '../lib/ui/Input.svelte'
 
   interface Skill {
     id: string
@@ -150,25 +153,26 @@
 
 <div class="max-w-4xl mx-auto space-y-6">
   <!-- Top instruction banner -->
-  <div class="p-5 rounded-[14px] bg-surface border border-border-subtle shadow-[var(--shadow-soft)]">
+  <Card padding="sm">
     <div class="text-xs font-medium text-text-muted mb-2">Paste this to your AI:</div>
     <div
       class="px-3.5 py-2.5 rounded-lg bg-surface-2 border border-border-subtle font-mono text-[12px] text-text-main flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap"
     >
       <span class="min-w-0 sm:truncate break-all">{promptInstruction}</span>
-      <button
-        type="button"
+      <Button
+        variant="primary"
+        size="sm"
         onclick={() => handleCopy('main', promptInstruction)}
-        class="px-2.5 py-1.5 rounded-md bg-brand-500 hover:bg-brand-600 text-white text-[11px] font-medium transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1.5"
         title={promptInstruction}
+        class="shrink-0"
       >
         <span class="material-symbols-outlined text-[14px]">
           {copiedMap['main'] ? 'check' : 'content_copy'}
         </span>
         <span>{copiedMap['main'] ? 'Copied!' : 'Copy prompt'}</span>
-      </button>
+      </Button>
     </div>
-  </div>
+  </Card>
 
   <!-- List of skill cards -->
   <div class="space-y-3">
@@ -246,7 +250,7 @@
   </div>
 
   <!-- GitHub agent-skills live search -->
-  <div class="p-5 rounded-[14px] bg-surface border border-border-subtle shadow-[var(--shadow-soft)] space-y-4">
+  <Card padding="sm" class="space-y-4">
     <div>
       <h2 class="text-sm font-semibold text-text-main">Agent Skills on GitHub</h2>
       <p class="text-xs text-text-muted mt-0.5">
@@ -256,22 +260,25 @@
     </div>
 
     <div class="flex gap-2">
-      <input
+      <Input
         bind:value={ghQuery}
         type="search"
+        size="sm"
         placeholder="Search skills — e.g. reverse engineering, diagrams, humanizer"
         onkeydown={(e) => e.key === 'Enter' && searchSkills()}
-        class="min-w-0 flex-1 px-3.5 py-2 rounded-lg bg-surface-2 border border-border-subtle text-xs text-text-main placeholder:text-text-subtle focus:outline-none focus:border-brand-500"
+        class="min-w-0 flex-1"
       />
-      <button
-        type="button"
+      <Button
+        variant="primary"
+        size="sm"
         onclick={() => searchSkills()}
         disabled={ghLoading}
-        class="px-3.5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0"
+        loading={ghLoading}
+        icon="search"
+        class="shrink-0"
       >
-        <span class="material-symbols-outlined text-[14px]">{ghLoading ? 'progress_activity' : 'search'}</span>
-        <span>{ghLoading ? 'Searching' : 'Search'}</span>
-      </button>
+        {ghLoading ? 'Searching' : 'Search'}
+      </Button>
     </div>
 
     {#if ghError}
@@ -331,10 +338,10 @@
         </div>
       </div>
     {/if}
-  </div>
+  </Card>
 
   <!-- Bottom card: More on GitHub -->
-  <div class="p-5 rounded-[14px] bg-surface border border-border-subtle shadow-[var(--shadow-soft)]">
+  <Card padding="sm">
     <div class="flex items-center justify-between gap-3 flex-wrap">
       <div>
         <h2 class="text-sm font-semibold text-text-main">More on GitHub</h2>
@@ -351,5 +358,5 @@
         <span class="material-symbols-outlined text-[16px]">open_in_new</span>
       </a>
     </div>
-  </div>
+  </Card>
 </div>

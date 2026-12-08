@@ -13,7 +13,7 @@ import (
 // providerConnectionColumns is the single column list every connection read
 // selects, so a schema addition lands in one place instead of three literals
 // that have to stay in step by hand.
-const providerConnectionColumns = `id, provider, authType, name, email, priority, isActive, data, lastUsedAt, consecutiveUseCount, createdAt, updatedAt`
+const providerConnectionColumns = `id, provider, authType, name, email, priority, isActive, data, lastUsedAt, consecutiveUseCount, resetWeekday, createdAt, updatedAt`
 
 // connectionSortOrder mirrors the JavaScript ordering: rows with no priority sort
 // last, ties break on the most recently updated row.
@@ -27,6 +27,7 @@ func scanConnection(scan func(dest ...any) error, conn *models.ProviderConnectio
 	err := scan(
 		&conn.ID, &conn.Provider, &conn.AuthType, &conn.Name, &conn.Email,
 		&conn.Priority, &isActive, &conn.Data, &conn.LastUsedAt, &conn.ConsecutiveUseCount,
+		&conn.ResetWeekday,
 		&conn.CreatedAt, &conn.UpdatedAt,
 	)
 	if err != nil {
@@ -157,6 +158,7 @@ func (r *Repo) GetProviderConnectionByName(provider, authType, name string) (*mo
 		provider, authType, name,
 	).Scan(&conn.ID, &conn.Provider, &conn.AuthType, &conn.Name, &conn.Email,
 		&conn.Priority, &conn.IsActive, &conn.Data, &conn.LastUsedAt, &conn.ConsecutiveUseCount,
+		&conn.ResetWeekday,
 		&conn.CreatedAt, &conn.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -216,6 +218,34 @@ func (r *Repo) ResolveConnectionRoutingByPrefix(prefix string) (provider string,
 		return p, id, true
 	}
 	return "", "", false
+}
+
+// ResetWeekdaysForProvider reads the declared resetWeekday for every
+// connection of one provider, in one query. Used by the auto-ping scheduler's
+// same-tick urgency ordering (internal/schedule), which needs the whole
+// provider's weekdays per tick rather than one lookup per connection.
+func (r *Repo) ResetWeekdaysForProvider(provider string) (map[string]*int, error) {
+	rows, err := r.db.Query(`SELECT id, resetWeekday FROM providerConnections WHERE provider = ?`, provider)
+	if err != nil {
+		return nil, fmt.Errorf("reset weekdays for provider %s: %w", provider, err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	out := make(map[string]*int)
+	for rows.Next() {
+		var id string
+		var weekday sql.NullInt64
+		if err := rows.Scan(&id, &weekday); err != nil {
+			return nil, fmt.Errorf("reset weekdays for provider %s: scan: %w", provider, err)
+		}
+		if weekday.Valid {
+			v := int(weekday.Int64)
+			out[id] = &v
+		} else {
+			out[id] = nil
+		}
+	}
+	return out, rows.Err()
 }
 
 // ReplaceProviderConnectionPayload rewrites an existing connection's name and

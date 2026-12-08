@@ -4,7 +4,10 @@
   // Priority + Proxy Pool, provider-specific sub-forms (Azure, Cloudflare
   // Workers AI, Ollama host, Region) and Save/Cancel footer.
   import Button from '../../lib/ui/Button.svelte'
-  import { pushEscapeHandler } from '../../lib/ui/escapeStack'
+  import Input from '../../lib/ui/Input.svelte'
+  import Select from '../../lib/ui/Select.svelte'
+  import Combobox from '../../lib/ui/Combobox.svelte'
+  import Modal from '../../lib/ui/Modal.svelte'
   import { api, type CreateConnectionPayload, type ProxyPool } from '../../api/client'
   import { PROVIDER_CATALOG } from '../../lib/providers'
   import { planBulkAdd } from '../../lib/bulk-add'
@@ -43,14 +46,10 @@
   const NONE_PROXY_POOL_VALUE = '__none__'
   const BULK_PLACEHOLDER = 'name1|sk-key1\nname2|sk-key2\nsk-key-only-auto-named'
 
-  // Field styling mirrors upstream shared Input/Select (bg-surface-2, rounded 10px).
+  // Label styling mirrors upstream shared Input/Select; the input itself is
+  // now the shared Input.svelte primitive (size="md" default matches what this
+  // class string used to hand-roll).
   const labelCls = 'block text-sm font-medium text-text-main mb-1.5'
-  const inputCls =
-    'w-full py-2.5 px-3 text-sm text-text-main bg-surface-2 rounded-[10px] border border-transparent placeholder:text-text-muted/70 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500/40 transition-all duration-150 ease-out'
-  const selectWrapCls = 'relative'
-  const selectCls =
-    'w-full py-2.5 px-3 pr-10 text-sm text-text-main bg-surface-2 border border-transparent rounded-[10px] appearance-none focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500/40 transition-all duration-150'
-
   // Provider-specific branches (upstream AddApiKeyModal).
   let catalogItem = $derived(PROVIDER_CATALOG.find((p) => p.id === providerId))
   let providerAuthType = $derived(catalogItem?.authType || '')
@@ -172,14 +171,6 @@
     if (isOpen) {
       resetForm()
     }
-  })
-
-  // Upstream Modal parity: Escape closes, overlay click closes (see markup
-  // below). Escape goes through the shared stack, so a dialog opened over this
-  // one is dismissed first.
-  $effect(() => {
-    if (!isOpen) return
-    return pushEscapeHandler(onClose)
   })
 
   function resetForm() {
@@ -503,44 +494,7 @@
   }
 </script>
 
-{#if isOpen}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div
-      class="absolute inset-0 bg-black/50 backdrop-blur-[2px] fade-in"
-      onclick={onClose}
-      role="presentation"
-    ></div>
-    <div class="relative w-full bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-elev)] fade-in max-w-md">
-      <div class="flex items-center justify-between p-2 border-b border-border-subtle">
-        <div class="flex items-center">
-          <div class="hidden md:flex items-center gap-2 mr-4 ml-2">
-            <button
-              type="button"
-              onclick={onClose}
-              aria-label="Close"
-              title="Close"
-              class="w-4 h-4 rounded-full bg-[#FF5F56] hover:brightness-90 transition-all cursor-pointer flex items-center justify-center group/dot"
-            >
-              <span class="text-[9px] font-bold text-white opacity-0 group-hover/dot:opacity-100 transition-opacity leading-none">✕</span>
-            </button>
-            <div class="w-4 h-4 rounded-full bg-[#3a3a3a]/20 dark:bg-white/15 cursor-not-allowed"></div>
-            <div class="w-4 h-4 rounded-full bg-[#3a3a3a]/20 dark:bg-white/15 cursor-not-allowed"></div>
-          </div>
-          <h2 class="text-lg font-semibold text-text-main">
-            {modalTitle}
-          </h2>
-        </div>
-        <button
-          type="button"
-          onclick={onClose}
-          aria-label="Close"
-          class="md:hidden p-1.5 rounded-[10px] text-text-muted hover:bg-surface-2 hover:text-text-main transition-colors cursor-pointer"
-        >
-          <span class="material-symbols-outlined text-[20px]">close</span>
-        </button>
-      </div>
-
-      <div class="p-6 max-h-[calc(85vh-100px)] overflow-y-auto custom-scrollbar">
+<Modal {isOpen} {onClose} title={modalTitle} size="sm">
       <div class="flex flex-col gap-4">
         <!-- Mode switcher -->
         <div class="flex gap-2">
@@ -595,9 +549,16 @@
             {#if isMistral}
               <div class="flex flex-col gap-1.5">
                 <span class={labelCls}>Usage Lane / Key Type</span>
-                <div class="grid grid-cols-2 gap-2">
+                <!-- Two-line radio cards (color dot + title + description),
+                     kept raw per AGENTS.md §6.I.2 -- same reasoning as
+                     OAuthConnectModal's Kiro method picker and TokenSaverView's
+                     headroom-engine group: Button's fixed single-row height
+                     scale cannot fit two lines without an !important size
+                     override. -->
+                <div class="grid grid-cols-2 gap-2" role="group" aria-label="Usage Lane / Key Type">
                   <button
                     type="button"
+                    aria-pressed={formMistralUsageType === 'vibe'}
                     class="flex flex-col items-start p-2.5 rounded-lg border text-left transition-all {formMistralUsageType === 'vibe' ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-accent/20 bg-surface-2 hover:bg-surface-3'}"
                     onclick={() => {
                       formMistralUsageType = 'vibe'
@@ -612,6 +573,7 @@
                   </button>
                   <button
                     type="button"
+                    aria-pressed={formMistralUsageType === 'api'}
                     class="flex flex-col items-start p-2.5 rounded-lg border text-left transition-all {formMistralUsageType === 'api' ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-accent/20 bg-surface-2 hover:bg-surface-3'}"
                     onclick={() => {
                       formMistralUsageType = 'api'
@@ -639,13 +601,12 @@
               <label for="connName" class={labelCls}>
                 Name <span class="text-red-500">*</span>
               </label>
-              <input
+              <Input
                 id="connName"
                 type="text"
                 required
                 bind:value={formName}
                 placeholder={isOllamaLocal ? 'Ollama Local' : 'Production Key'}
-                class={inputCls}
               />
             </div>
 
@@ -653,12 +614,12 @@
               <div class="flex gap-2">
                 <div class="flex-1">
                   <label for="ollamaHost" class={labelCls}>Ollama Host URL</label>
-                  <input
+                  <Input
                     id="ollamaHost"
                     type="text"
                     bind:value={formOllamaHostUrl}
                     placeholder="http://localhost:11434"
-                    class="{inputCls} font-mono"
+                    inputClass="font-mono"
                   />
                 </div>
                 <div class="pt-8">
@@ -673,13 +634,13 @@
                   <label for="connApiKey" class={labelCls}>
                     {credentialLabel}{#if credentialIsOptional}<span class="text-text-muted text-xs font-normal"> (optional in profile mode)</span>{/if}
                   </label>
-                  <input
+                  <Input
                     id="connApiKey"
                     type={isCookie ? 'text' : 'password'}
                     required={!credentialIsOptional}
                     bind:value={formApiKey}
                     placeholder={credentialPlaceholder}
-                    class="{inputCls} font-mono"
+                    inputClass="font-mono"
                   />
                 </div>
                 <div class="pt-8">
@@ -722,42 +683,42 @@
                 <h3 class="font-semibold text-sm">AWS Bedrock Credentials</h3>
                 <div>
                   <label for="awsAccessKeyId" class={labelCls}>Access Key ID</label>
-                  <input
+                  <Input
                     id="awsAccessKeyId"
                     type="text"
                     bind:value={awsData.accessKeyId}
                     placeholder="AKIA… / ASIA…"
-                    class="{inputCls} font-mono"
+                    inputClass="font-mono"
                   />
                 </div>
                 <div>
                   <label for="awsSessionToken" class={labelCls}>Session Token</label>
-                  <input
+                  <Input
                     id="awsSessionToken"
                     type="password"
                     bind:value={awsData.sessionToken}
                     placeholder="Only for temporary (ASIA…) keys"
-                    class="{inputCls} font-mono"
+                    inputClass="font-mono"
                   />
                 </div>
                 <div>
                   <label for="awsProfile" class={labelCls}>Profile</label>
-                  <input
+                  <Input
                     id="awsProfile"
                     type="text"
                     bind:value={awsData.profile}
                     placeholder="Name from ~/.aws/config"
-                    class="{inputCls} font-mono"
+                    inputClass="font-mono"
                   />
                 </div>
                 <div>
                   <label for="awsRegion" class={labelCls}>Region</label>
-                  <input
+                  <Input
                     id="awsRegion"
                     type="text"
                     bind:value={awsData.region}
                     placeholder="us-east-1"
-                    class="{inputCls} font-mono"
+                    inputClass="font-mono"
                   />
                 </div>
                 <p class="text-xs text-text-muted mt-2">
@@ -945,12 +906,12 @@
                 <label for="connDeepSeekCookie" class={labelCls}>
                   Session cookie <span class="text-text-muted text-xs font-normal">(the site's own)</span>
                 </label>
-                <input
+                <Input
                   id="connDeepSeekCookie"
                   type="text"
                   bind:value={formDeepSeekCookie}
                   placeholder="ds_session_id=…; aws-waf-token=…"
-                  class="{inputCls} font-mono"
+                  inputClass="font-mono"
                 />
                 <p class="text-xs text-text-muted mt-1">
                   The WAF reads this cookie, so a request without it is a request the site does not
@@ -963,12 +924,12 @@
                 <label for="connOpenDesignControlKey" class={labelCls}>
                   Control key <span class="text-text-muted text-xs font-normal">(vela_ctrl_…)</span>
                 </label>
-                <input
+                <Input
                   id="connOpenDesignControlKey"
                   type="text"
                   bind:value={formOpenDesignControlKey}
                   placeholder="vela_ctrl_live_…"
-                  class="{inputCls} font-mono"
+                  inputClass="font-mono"
                 />
                 <p class="text-xs text-text-muted mt-1">
                   Account sign-in key for the Design Plan allowance read. It never touches model
@@ -979,21 +940,15 @@
 
             {#if providerRegions}
               <div>
-                <label for="connRegion" class={labelCls}>Region</label>
-                <div class={selectWrapCls}>
-                  <select
-                    id="connRegion"
-                    bind:value={region}
-                    class={selectCls}
-                  >
-                    {#each providerRegions as r (r.id)}
-                      <option value={r.id}>{r.label}</option>
-                    {/each}
-                  </select>
-                  <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-text-muted">
-                    <span class="material-symbols-outlined text-[20px]">expand_more</span>
-                  </div>
-                </div>
+                <span class={labelCls}>Region</span>
+                <Select
+                  value={region}
+                  ariaLabel="Region"
+                  size="md"
+                  class="w-full"
+                  options={(providerRegions ?? []).map((r) => ({ value: r.id, label: r.label }))}
+                  onChange={(v) => (region = v)}
+                />
               </div>
             {/if}
 
@@ -1002,12 +957,12 @@
                 <label for="connDefaultModel" class={labelCls}>
                   Default Model <span class="text-red-500">*</span>
                 </label>
-                <input
+                <Input
                   id="connDefaultModel"
                   type="text"
                   bind:value={formDefaultModel}
                   placeholder={isAnthropic ? 'claude-3-5-sonnet-latest' : 'gpt-4o-mini'}
-                  class="{inputCls} font-mono"
+                  inputClass="font-mono"
                 />
               </div>
             {/if}
@@ -1023,12 +978,12 @@
                 <h3 class="font-semibold mb-3 text-sm">Cloudflare Workers AI</h3>
                 <div>
                   <label for="cfAccountId" class={labelCls}>Account ID</label>
-                  <input
+                  <Input
                     id="cfAccountId"
                     type="text"
                     bind:value={cloudflareAccountId}
                     placeholder="abc123def456..."
-                    class="{inputCls} font-mono"
+                    inputClass="font-mono"
                   />
                 </div>
                 <p class="text-xs text-text-muted mt-2">
@@ -1046,42 +1001,42 @@
                 <div class="flex flex-col gap-3">
                   <div>
                     <label for="azureEndpoint" class={labelCls}>Azure Endpoint</label>
-                    <input
+                    <Input
                       id="azureEndpoint"
                       type="text"
                       bind:value={azureData.azureEndpoint}
                       placeholder="https://your-resource.openai.azure.com"
-                      class="{inputCls} font-mono"
+                      inputClass="font-mono"
                     />
                   </div>
                   <div>
                     <label for="azureDeployment" class={labelCls}>Deployment Name</label>
-                    <input
+                    <Input
                       id="azureDeployment"
                       type="text"
                       bind:value={azureData.deployment}
                       placeholder="gpt-4"
-                      class="{inputCls} font-mono"
+                      inputClass="font-mono"
                     />
                   </div>
                   <div>
                     <label for="azureApiVersion" class={labelCls}>API Version</label>
-                    <input
+                    <Input
                       id="azureApiVersion"
                       type="text"
                       bind:value={azureData.apiVersion}
                       placeholder="2024-10-01-preview"
-                      class="{inputCls} font-mono"
+                      inputClass="font-mono"
                     />
                   </div>
                   <div>
                     <label for="azureOrganization" class={labelCls}>Organization</label>
-                    <input
+                    <Input
                       id="azureOrganization"
                       type="text"
                       bind:value={azureData.organization}
                       placeholder="Organization ID"
-                      class="{inputCls} font-mono"
+                      inputClass="font-mono"
                     />
                   </div>
                 </div>
@@ -1101,32 +1056,22 @@
 
             <div>
               <label for="connPriority" class={labelCls}>Priority</label>
-              <input
-                id="connPriority"
-                type="number"
-                min="1"
-                bind:value={formPriority}
-                class={inputCls}
-              />
+              <Input id="connPriority" type="number" min="1" bind:value={formPriority} />
             </div>
 
             <div>
-              <label for="connProxyPool" class={labelCls}>Proxy Pool</label>
-              <div class={selectWrapCls}>
-                <select
-                  id="connProxyPool"
-                  bind:value={formProxyPoolId}
-                  class={selectCls}
-                >
-                  <option value={NONE_PROXY_POOL_VALUE}>None</option>
-                  {#each proxyPools as pool (pool.id)}
-                    <option value={pool.id}>{pool.name}</option>
-                  {/each}
-                </select>
-                <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-text-muted">
-                  <span class="material-symbols-outlined text-[20px]">expand_more</span>
-                </div>
-              </div>
+              <span class={labelCls}>Proxy Pool</span>
+              <Combobox
+                value={formProxyPoolId}
+                ariaLabel="Proxy Pool"
+                size="md"
+                class="w-full"
+                options={[
+                  { value: NONE_PROXY_POOL_VALUE, label: 'None' },
+                  ...proxyPools.map((pool) => ({ value: pool.id, label: pool.name })),
+                ]}
+                onChange={(v) => (formProxyPoolId = v)}
+              />
             </div>
 
             {#if proxyPools.length === 0}
@@ -1160,7 +1105,4 @@
           </form>
         {/if}
       </div>
-      </div>
-    </div>
-  </div>
-{/if}
+</Modal>

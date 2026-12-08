@@ -1,4 +1,4 @@
-import type { CliToolSettingsApplyPayload, CliToolSettingsApplyResponse, CliToolSettingsResponse, HermesApplyPayload, HermesApplyResponse, HermesProfilesResponse, HermesResetResponse, HermesSettingsResponse } from '../types'
+import type { CliToolSettingsApplyPayload, CliToolSettingsApplyResponse, CliToolSettingsResponse, HermesApplyPayload, HermesApplyResponse, HermesProfilesResponse, HermesResetResponse, HermesSettingsResponse, MitmStatusResponse } from '../types'
 import { request } from '../runtime'
 
 const cliEndpoints = {
@@ -7,6 +7,26 @@ const cliEndpoints = {
     request<Record<string, { installed?: boolean; version?: string | null; has9Router?: boolean } | null>>(
       '/api/cli-tools/all-statuses'
     ).catch(() => ({})),
+
+  // MITM proxy lifecycle (Antigravity MITM / Kiro MITM cards). Read-only
+  // status sits behind a plain dashboard session; enable/disable are in the
+  // stricter admin-only group (same as shutdown/update) because they bind
+  // :443 and write /etc/hosts.
+  getMitmStatus: () =>
+    request<MitmStatusResponse>('/api/mitm/status').catch(() => ({
+      running: false,
+      certExists: false,
+      mitmDir: '',
+      dnsStatus: {},
+    })),
+  enableMitm: () =>
+    request<{ success?: boolean; error?: string }>('/api/mitm/enable', {
+      method: 'POST',
+    }),
+  disableMitm: () =>
+    request<{ success?: boolean; error?: string }>('/api/mitm/disable', {
+      method: 'POST',
+    }),
 
   // Hermes per-profile configuration.
   // Hermes is usually absent, so the profile list degrades to an empty list

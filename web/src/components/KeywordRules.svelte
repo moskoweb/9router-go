@@ -7,6 +7,9 @@
     normalizeJailbreakKeywords,
   } from '../lib/jailbreakKeywords'
   import type { JailbreakKeyword } from '../api/client'
+  import Button from '../lib/ui/Button.svelte'
+  import Input from '../lib/ui/Input.svelte'
+  import Select from '../lib/ui/Select.svelte'
 
   interface Props {
     label: string
@@ -74,30 +77,29 @@
     </ul>
   {/if}
   <div class="flex flex-col sm:flex-row gap-2">
-    <input
+    <Input
       type="text"
       bind:value={draft}
       placeholder="deepseek"
       onkeydown={(e) => {
         if (e.key === 'Enter') add()
       }}
-      class="flex-1 px-3 py-2 rounded-[10px] bg-surface-2 border border-border text-text-main text-sm outline-none focus:border-brand-500"
+      class="flex-1"
     />
-    <select
-      bind:value={mode}
-      class="px-3 py-2 rounded-[10px] bg-surface-2 border border-border text-text-main text-sm outline-none focus:border-brand-500"
-    >
-      <option value={JAILBREAK_KEYWORD_WORD}>word</option>
-      <option value={JAILBREAK_KEYWORD_PARTIAL}>partial</option>
-      <option value={JAILBREAK_KEYWORD_REGEX}>regex</option>
-    </select>
-    <button
-      type="button"
-      onclick={add}
-      class="px-3 py-2 rounded-[10px] border border-border text-text-main text-sm font-medium hover:bg-surface-2"
-    >
+    <Select
+      value={mode}
+      ariaLabel="Keyword match mode"
+      size="md"
+      options={[
+        { value: JAILBREAK_KEYWORD_WORD, label: 'word' },
+        { value: JAILBREAK_KEYWORD_PARTIAL, label: 'partial' },
+        { value: JAILBREAK_KEYWORD_REGEX, label: 'regex' },
+      ]}
+      onChange={(v) => (mode = v)}
+    />
+    <Button variant="outline" size="md" onclick={add}>
       Add
-    </button>
+    </Button>
   </div>
   {#if error}<p class="text-xs text-error">{error}</p>{/if}
 </div>

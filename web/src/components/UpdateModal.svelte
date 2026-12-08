@@ -2,7 +2,8 @@
   import { api, type SystemVersionInfo } from '../api/client'
   import { marked } from 'marked'
   import { copyToClipboard } from '../lib/clipboard'
-  import { pushEscapeHandler } from '../lib/ui/escapeStack'
+  import Button from '../lib/ui/Button.svelte'
+  import Modal from '../lib/ui/Modal.svelte'
 
   let {
     isOpen = $bindable(false),
@@ -85,18 +86,11 @@
     isOpen = false
   }
 
-  // Close on Escape key & lock scroll. The stack keeps Escape on the topmost
-  // dialog, so this one does not close over a dialog opened above it.
+  // Modal.svelte already owns Escape (shared stack, topmost dialog only) and
+  // background-scroll lock; only the shutdown-timer teardown stays local.
   $effect(() => {
     if (!isOpen) return
-    const releaseEscape = pushEscapeHandler(dismiss)
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      releaseEscape()
-      document.body.style.overflow = prevOverflow
-      clearShutdownTimer()
-    }
+    return () => clearShutdownTimer()
   })
 
   async function copyInstallCmd(): Promise<boolean> {
@@ -170,45 +164,17 @@
   }
 </script>
 
-{#if isOpen}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div
-      class="absolute inset-0 bg-black/50 backdrop-blur-sm"
-      onclick={dismiss}
-      onkeydown={(e) => e.key === 'Escape' && dismiss()}
-      role="button"
-      tabindex="-1"
-      aria-label="Close background"
-    ></div>
+<Modal {isOpen} onClose={dismiss} size="xl" labelledBy="update-dialog-title">
+  <div class="-mt-2 mb-2">
+    <h2 id="update-dialog-title" class="text-base font-semibold text-text-main">
+      Update 9router-go{updateInfo?.latestVersion ? ` to v${updateInfo.latestVersion}` : ''}
+    </h2>
+    <p class="text-xs text-text-muted">
+      Current version: v{currentVersion || '1.9.1'}
+    </p>
+  </div>
 
-    <div
-      class="relative w-full max-w-2xl bg-surface border border-border-subtle rounded-2xl shadow-2xl p-6 flex flex-col gap-4 z-10 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto custom-scrollbar"
-    >
-      <div class="flex items-center justify-between pb-3 border-b border-border-subtle">
-        <div class="flex items-center gap-2.5">
-          <div class="size-9 rounded-full flex items-center justify-center bg-amber-500/10 text-amber-500">
-            <span class="material-symbols-outlined text-[20px]">upgrade</span>
-          </div>
-          <div>
-            <h2 class="text-base font-semibold text-text-main">
-              Update 9router-go{updateInfo?.latestVersion ? ` to v${updateInfo.latestVersion}` : ''}
-            </h2>
-            <p class="text-xs text-text-muted">
-              Current version: v{currentVersion || '1.9.1'}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onclick={dismiss}
-          class="p-1 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors cursor-pointer"
-          aria-label="Close"
-        >
-          <span class="material-symbols-outlined text-[20px]">close</span>
-        </button>
-      </div>
-
+  <div class="flex flex-col gap-4">
       {#if releaseNotesHtml || updateInfo?.releaseNotes || isLoadingChangelog}
         <div class="flex flex-col gap-1.5">
           <span class="text-xs font-medium text-text-muted">Changes & Release Notes</span>
@@ -235,14 +201,9 @@
           <code class="text-xs font-mono text-amber-600 dark:text-amber-400 flex-1 truncate select-all">
             {INSTALL_CMD}
           </code>
-          <button
-            type="button"
-            onclick={copyInstallCmd}
-            class="px-2.5 py-1 text-xs rounded-lg bg-surface hover:bg-surface-3 border border-border-subtle text-text-main transition-colors cursor-pointer shrink-0 flex items-center gap-1"
-          >
-            <span class="material-symbols-outlined text-[14px]">content_copy</span>
-            <span>{copied ? 'Copied!' : 'Copy'}</span>
-          </button>
+          <Button variant="outline" size="sm" icon="content_copy" onclick={copyInstallCmd} class="!bg-surface shrink-0">
+            {copied ? 'Copied!' : 'Copy'}
+          </Button>
         </div>
       </div>
 
@@ -265,37 +226,22 @@
 
       <!-- Action buttons -->
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
-        <button
-          type="button"
-          onclick={dismiss}
-          disabled={isUpdating}
-          class="px-3.5 py-2 text-xs font-medium rounded-lg text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors cursor-pointer"
-        >
+        <Button variant="ghost" size="md" onclick={dismiss} disabled={isUpdating}>
           Cancel
-        </button>
-        <button
-          type="button"
-          onclick={handleCopyAndShutdown}
-          disabled={isUpdating || shutdownCountdown > 0}
-          class="px-3.5 py-2 text-xs font-medium rounded-lg border border-border-subtle text-text-main hover:bg-surface-2 transition-colors cursor-pointer"
-        >
+        </Button>
+        <Button variant="outline" size="md" onclick={handleCopyAndShutdown} disabled={isUpdating || shutdownCountdown > 0}>
           {shutdownCountdown > 0 ? `Stopping in ${shutdownCountdown}s...` : 'Copy & Shutdown'}
-        </button>
-        <button
-          type="button"
-          onclick={handleAutoUpdate}
-          disabled={isUpdating}
-          class="px-4 py-2 text-xs font-semibold rounded-lg bg-primary hover:bg-primary-hover text-white transition-colors cursor-pointer flex items-center gap-1.5 shadow-sm"
-        >
-          <span class="material-symbols-outlined text-[16px]">autorenew</span>
-          <span>{isUpdating ? 'Updating...' : 'Auto Update'}</span>
-        </button>
+        </Button>
+        <Button variant="primary" size="md" icon="autorenew" onclick={handleAutoUpdate} disabled={isUpdating}>
+          {isUpdating ? 'Updating...' : 'Auto Update'}
+        </Button>
       </div>
     </div>
-  </div>
-{/if}
+</Modal>
 
-<!-- Disconnected Overlay -->
+<!-- Disconnected Overlay (not a dismissible dialog: no Escape/overlay-click
+     close is wanted once the server has actually stopped, so Modal's
+     onClose semantics do not fit; kept as a bespoke full-screen state). -->
 {#if isDisconnected}
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-6">
     <div class="text-center p-8 bg-surface border border-border-subtle rounded-2xl shadow-2xl max-w-sm w-full animate-in fade-in">
@@ -306,13 +252,9 @@
       <p class="text-xs text-text-muted mb-4">
         Now run <code class="px-1.5 py-0.5 rounded bg-surface-2 font-mono text-amber-500">9router-go update</code> in your terminal.
       </p>
-      <button
-        type="button"
-        onclick={() => globalThis.location.reload()}
-        class="w-full py-2 px-4 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer"
-      >
+      <Button variant="primary" size="md" fullWidth onclick={() => globalThis.location.reload()}>
         Reload Dashboard
-      </button>
+      </Button>
     </div>
   </div>
 {/if}

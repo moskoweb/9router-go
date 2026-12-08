@@ -28,7 +28,10 @@
   import ProviderTopologyCard from './ProviderTopologyCard.svelte'
   import ComboFlowCard from './ComboFlowCard.svelte'
   import { usageBlocks, isPanelVisible } from '../../lib/usagePanel.svelte'
+  import Button from '../../lib/ui/Button.svelte'
   import Card from '../../lib/ui/Card.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
+  import SegmentedControl from '../../lib/ui/SegmentedControl.svelte'
   import { emailPrivacy, formatEmailLabel } from '../../lib/privacy'
   interface Props {
     connections?: ProviderConnection[]
@@ -535,20 +538,14 @@
      same chevron the Details panels use, so a reader recognizes the affordance
      without learning a second one. -->
 {#snippet panelToggle(open: boolean, label: string, onToggle: () => void)}
-  <button
-    type="button"
-    aria-expanded={open}
-    aria-label="Toggle {label}"
+  <IconButton
+    icon={open ? 'expand_less' : 'expand_more'}
+    label="Toggle {label}"
+    size="sm"
+    expanded={open}
     onclick={onToggle}
-    class="shrink-0 cursor-pointer self-start rounded-lg p-1 text-text-muted transition-colors hover:bg-surface-3 hover:text-text-main focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 sm:self-auto"
-  >
-    <span
-      class="material-symbols-outlined text-[18px] transition-transform duration-200"
-      style:transform={open ? 'rotate(180deg)' : 'rotate(0deg)'}
-    >
-      expand_more
-    </span>
-  </button>
+    class="self-start sm:self-auto"
+  />
 {/snippet}
 
 
@@ -571,26 +568,20 @@
        happened and mark them stale rather than let them read as current. The
        retry is the same load the refresh button already calls. -->
   {#if section === 'overview' && statsError}
-    <div
-      role="alert"
-      class="flex flex-col gap-2 rounded-[14px] border border-red-500/30 bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <div class="flex min-w-0 items-start gap-2">
-        <span class="material-symbols-outlined mt-px text-[18px] text-red-600 dark:text-red-400" aria-hidden="true">error</span>
-        <div class="min-w-0">
-          <p class="text-sm font-medium text-text-main">Usage could not be loaded. The figures below are from the last successful read.</p>
-          <p class="mt-0.5 break-words text-[11px] text-text-muted">{statsError}</p>
+    <Card padding="sm" class="border-red-500/30">
+      <div role="alert" class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex min-w-0 items-start gap-2">
+          <span class="material-symbols-outlined mt-px text-[18px] text-red-600 dark:text-red-400" aria-hidden="true">error</span>
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-text-main">Usage could not be loaded. The figures below are from the last successful read.</p>
+            <p class="mt-0.5 break-words text-[11px] text-text-muted">{statsError}</p>
+          </div>
         </div>
+        <Button variant="outline" size="sm" onclick={() => loadStats(period)} disabled={isFetching} class="shrink-0 self-start sm:self-auto">
+          {isFetching ? 'Retrying…' : 'Retry'}
+        </Button>
       </div>
-      <button
-        type="button"
-        onclick={() => loadStats(period)}
-        disabled={isFetching}
-        class="shrink-0 self-start rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-main transition-colors hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 disabled:opacity-50 sm:self-auto"
-      >
-        {isFetching ? 'Retrying…' : 'Retry'}
-      </button>
-    </div>
+    </Card>
   {/if}
 
   {#if section === 'overview'}
@@ -666,32 +657,15 @@
               </div>
             </div>
             <div class="flex items-center gap-2 self-start sm:self-auto">
-              <div
-                class="inline-flex rounded-xl bg-surface border border-border p-1 shadow-sm"
-                role="group"
-                aria-label="Chart metric"
-              >
-                <button
-                  type="button"
-                  onclick={() => (trendMode = 'costs')}
-                  class="rounded-lg px-3 py-1 text-xs font-semibold transition-colors cursor-pointer {trendMode ===
-                  'costs'
-                    ? 'bg-brand-500 text-white shadow-sm'
-                    : 'text-text-muted hover:text-text-main'}"
-                >
-                  Costs
-                </button>
-                <button
-                  type="button"
-                  onclick={() => (trendMode = 'tokens')}
-                  class="rounded-lg px-3 py-1 text-xs font-semibold transition-colors cursor-pointer {trendMode ===
-                  'tokens'
-                    ? 'bg-brand-500 text-white shadow-sm'
-                    : 'text-text-muted hover:text-text-main'}"
-                >
-                  Tokens
-                </button>
-              </div>
+              <SegmentedControl
+                value={trendMode}
+                options={[
+                  { value: 'costs', label: 'Costs' },
+                  { value: 'tokens', label: 'Tokens' },
+                ]}
+                ariaLabel="Chart metric"
+                onChange={(v) => (trendMode = v as typeof trendMode)}
+              />
               {@render panelToggle(usageTrendOpen, 'Usage trend', () => (usageTrendOpen = !usageTrendOpen))}
             </div>
           </div>
@@ -745,10 +719,7 @@
 {/snippet}
 
 {#snippet recentRequestsCard()}
-  <div
-    class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-4 flex min-w-0 flex-col overflow-hidden"
-    style="height: 480px"
-  >
+  <Card padding="sm" class="flex min-w-0 flex-col overflow-hidden h-[480px]">
     <div class="px-1 py-2 border-b border-border shrink-0">
       <span class="text-xs font-semibold text-text-muted uppercase tracking-wide">Recent Requests</span>
     </div>
@@ -807,5 +778,5 @@
         </table>
       </div>
     {/if}
-  </div>
+  </Card>
 {/snippet}

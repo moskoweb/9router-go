@@ -49,40 +49,43 @@ describe('Pi models editor', () => {
     await piCard.waitFor()
     await piCard.getByRole('button', { name: 'Configure' }).click()
 
-    const dialog = page.locator('.fixed.inset-0')
+    const dialog = page.getByRole('dialog', { name: /^Pi\b/ })
     await dialog.waitFor({ timeout: 10_000 })
     await dialog.getByText('Pi Models', { exact: true }).waitFor({ timeout: 10_000 })
 
-    // The picker is the Pi Models section's own select, not the dialog's first
-    // `select` (the base-URL/model inputs share the dialog).
-    const picker = dialog.getByTestId('pi-model-select')
-    // `option` elements are hidden by the browser; wait for attachment, not
-    // visibility.
-    const reasonerOption = picker.locator('option').filter({ hasText: 'deepseek-reasoner' })
-    await reasonerOption.waitFor({ state: 'attached', timeout: 10_000 })
-    const reasonerId = (await reasonerOption.getAttribute('value'))!
+    // The picker is the Pi Models section's own Combobox (ui-reform-E3), not
+    // the dialog's first `input` (the base-URL/model inputs share the dialog).
+    const picker = dialog.getByRole('combobox', { name: 'Add model' })
+    await picker.waitFor({ timeout: 10_000 })
+    await picker.click()
+    const listbox = dialog.page().getByRole('listbox')
+    await listbox.waitFor({ timeout: 10_000 })
+    const reasonerOption = listbox.getByRole('option', { name: /deepseek-reasoner/ }).first()
+    await reasonerOption.waitFor({ timeout: 10_000 })
+    const reasonerId = (await reasonerOption.innerText()).replace(/\s*check\s*$/, '').trim()
     expect(reasonerId).toContain('deepseek-reasoner')
+    await reasonerOption.click()
 
-    await picker.selectOption(reasonerId)
-    // The Add button is the picker's sibling inside the Pi Models section.
-    await picker.locator('xpath=following-sibling::button').click()
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click()
 
     // The added row is the one carrying this model id; every cap assertion
     // below is scoped to it so a second row cannot satisfy them.
     const row = dialog
       .locator('div.rounded-xl')
       .filter({ has: page.locator('span', { hasText: reasonerId }) })
-      .filter({ hasNot: page.locator('select[data-testid="pi-model-select"]') })
+      .filter({ hasNot: page.getByRole('combobox', { name: 'Add model' }) })
     await row.waitFor({ timeout: 5_000 })
 
     // Seeded from the catalog, not from a click: `*reasoner*` carries
     // Reasoning + ThinkingFormat in internal/providers/capabilities.go, so the
     // row must arrive with `reasoning` already checked.
-    const reasoningBox = row.locator('label').filter({ hasText: 'reasoning' }).locator('input[type="checkbox"]')
-    expect(await reasoningBox.isChecked()).toBe(true)
+    const reasoning = row.getByRole('switch', { name: `Reasoning for ${reasonerId}` })
+    expect(await reasoning.getAttribute('aria-checked')).toBe('true')
 
-    // `image input` only exists once a model row is on screen.
-    await row.getByText(/image input/i).waitFor({ timeout: 5_000 })
+    const imageInput = row.getByRole('switch', { name: `Image input for ${reasonerId}` })
+    const initialImageInput = await imageInput.getAttribute('aria-checked')
+    await imageInput.click()
+    expect(await imageInput.getAttribute('aria-checked')).toBe(initialImageInput === 'true' ? 'false' : 'true')
 
     // Thinking levels render per row, from the model's thinking_levels.
     await row.getByText('Thinking levels', { exact: true }).waitFor({ timeout: 5_000 })
@@ -117,7 +120,7 @@ describe('Pi models editor', () => {
     await codexCard.waitFor()
     await codexCard.getByRole('button', { name: 'Configure' }).click()
 
-    const dialog = page.locator('.fixed.inset-0')
+    const dialog = page.getByRole('dialog', { name: 'OpenAI Codex CLI' })
     await dialog.waitFor({ timeout: 10_000 })
 
     const modelInput = dialog.locator('input[list="cli-tool-models-datalist"]').first()

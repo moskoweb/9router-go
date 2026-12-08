@@ -4,6 +4,7 @@
   import Button from '../../lib/ui/Button.svelte'
   import Input from '../../lib/ui/Input.svelte'
   import Modal from '../../lib/ui/Modal.svelte'
+  import Select from '../../lib/ui/Select.svelte'
   import ProviderNodeLimitsField from './ProviderNodeLimitsField.svelte'
   import { EMPTY_NODE_LIMITS, nodeLimitsPatchOf, type NodeLimitsDraft } from '../../lib/node-limits'
   import { getReservedPrefixes } from '../../lib/providers'
@@ -384,15 +385,17 @@
 
     {#if config.hasApiType}
       <div>
-        <label for="api-type" class="text-sm font-medium text-text-main mb-1.5 block">API Type</label>
-        <select
-          id="api-type"
-          bind:value={formApiType}
-          class="w-full py-2.5 px-3 text-sm text-text-main bg-surface-2 rounded-[10px] border border-transparent focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500/40 transition-all duration-150 ease-out text-[16px] sm:text-sm"
-        >
-          <option value="chat">Chat Completions</option>
-          <option value="responses">Responses API</option>
-        </select>
+        <span class="text-sm font-medium text-text-main mb-1.5 block">API Type</span>
+        <Select
+          value={formApiType}
+          ariaLabel="API Type"
+          size="md"
+          options={[
+            { value: 'chat', label: 'Chat Completions' },
+            { value: 'responses', label: 'Responses API' },
+          ]}
+          onChange={(v) => (formApiType = v as 'chat' | 'responses')}
+        />
       </div>
     {/if}
 

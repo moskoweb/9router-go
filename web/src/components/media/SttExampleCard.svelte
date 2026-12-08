@@ -4,7 +4,11 @@
   import { copyToClipboard } from '../../lib/clipboard'
   import { getModelKind, getModelsByProviderId, PROVIDER_ID_TO_ALIAS } from '../../lib/models'
   import { parseCustomModelsResponse, subscribeCustomModelsChanged } from '../../lib/customModels'
+  import Button from '../../lib/ui/Button.svelte'
   import Card from '../../lib/ui/Card.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import Select from '../../lib/ui/Select.svelte'
+  import Toggle from '../../lib/ui/Toggle.svelte'
 
   interface Props {
     providerId: string
@@ -189,25 +193,20 @@
       <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">Model</span>
         <div class="w-full min-w-0 flex-1">
-          <select
-            bind:value={selectedModel}
-            class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main"
-          >
-            {#each sttModels as m (m.id)}
-              <option value={m.id}>{m.name || m.id}</option>
-            {/each}
-          </select>
+          <Select
+            value={selectedModel}
+            ariaLabel="Model"
+            size="md"
+            options={sttModels.map((m) => ({ value: m.id, label: m.name || m.id }))}
+            onChange={(v) => (selectedModel = v)}
+          />
         </div>
       </div>
     {:else}
       <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">Model</span>
         <div class="w-full min-w-0 flex-1">
-          <input
-            bind:value={selectedModel}
-            placeholder="Enter model id"
-            class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
-          />
+          <Input bind:value={selectedModel} ariaLabel="Model" placeholder="Enter model id" inputClass="font-mono" />
         </div>
       </div>
     {/if}
@@ -220,15 +219,16 @@
           {effectiveEndpoint}/v1/audio/transcriptions
         </span>
         {#if tunnelEndpoint}
-          <button
-            type="button"
+          <Button
+            variant={useTunnel ? 'outline' : 'ghost'}
+            size="sm"
+            icon="wifi_tethering"
             onclick={() => (useTunnel = !useTunnel)}
             title={useTunnel ? 'Using tunnel' : 'Using local'}
-            class="flex items-center gap-1 text-xs px-2 py-1.5 rounded-lg border shrink-0 transition-colors cursor-pointer {useTunnel ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border text-text-muted hover:text-primary'}"
+            class="shrink-0 {useTunnel ? '!border-primary/40 !bg-primary/10 !text-primary' : ''}"
           >
-            <span class="material-symbols-outlined text-[14px]">wifi_tethering</span>
             Tunnel
-          </button>
+          </Button>
         {/if}
       </div>
     </div>
@@ -253,6 +253,11 @@
     <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
       <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">Audio File</span>
       <div class="flex flex-col gap-1.5 flex-1 min-w-0">
+        <!-- ponytail: Input.svelte has no file-input support (no file:* slot
+             styling, no FileList typing) — left raw, same as every other
+             type="file" input in web/src/components/ (ProfileSettingsView,
+             JailbreakView, ImportProviderModal). Add a variant if a second
+             shape (drag-drop, preview) is ever needed. -->
         <input
           type="file"
           accept="audio/*,video/mp4,.m4a,.mp3,.wav,.ogg,.flac,.webm,.opus"
@@ -275,11 +280,7 @@
       <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">Language</span>
         <div class="w-full min-w-0 flex-1">
-          <input
-            bind:value={language}
-            placeholder="e.g. en, vi, id, ja (auto-detect if empty)"
-            class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
-          />
+          <Input bind:value={language} ariaLabel="Language" placeholder="e.g. en, vi, id, ja (auto-detect if empty)" inputClass="font-mono" />
         </div>
       </div>
     {/if}
@@ -289,11 +290,7 @@
       <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">Prompt</span>
         <div class="w-full min-w-0 flex-1">
-          <input
-            bind:value={prompt}
-            placeholder="optional context to improve accuracy"
-            class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main"
-          />
+          <Input bind:value={prompt} ariaLabel="Prompt" placeholder="optional context to improve accuracy" />
         </div>
       </div>
     {/if}
@@ -303,14 +300,14 @@
       <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">Temperature</span>
         <div class="w-full min-w-0 flex-1">
-          <input
+          <Input
             type="number"
             step="0.1"
             min="0"
             max="1"
+            ariaLabel="Temperature"
             bind:value={temperature}
             placeholder="0 - 1 (default 0)"
-            class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main"
           />
         </div>
       </div>
@@ -321,16 +318,19 @@
       <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">Response Format</span>
         <div class="w-full min-w-0 flex-1">
-          <select
-            bind:value={responseFormat}
-            class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main"
-          >
-            <option value="json">json</option>
-            <option value="text">text</option>
-            <option value="srt">srt</option>
-            <option value="verbose_json">verbose_json</option>
-            <option value="vtt">vtt</option>
-          </select>
+          <Select
+            value={responseFormat}
+            ariaLabel="Response Format"
+            size="md"
+            options={[
+              { value: 'json', label: 'json' },
+              { value: 'text', label: 'text' },
+              { value: 'srt', label: 'srt' },
+              { value: 'verbose_json', label: 'verbose_json' },
+              { value: 'vtt', label: 'vtt' },
+            ]}
+            onChange={(v) => (responseFormat = v as typeof responseFormat)}
+          />
         </div>
       </div>
     {/if}
@@ -340,15 +340,18 @@
       <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">Timestamps</span>
         <div class="w-full min-w-0 flex-1">
-          <select
-            bind:value={granularity}
-            class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main"
-          >
-            <option value="">provider default</option>
-            <option value="word">word</option>
-            <option value="character">character</option>
-            <option value="none">none</option>
-          </select>
+          <Select
+            value={granularity}
+            ariaLabel="Timestamps"
+            size="md"
+            options={[
+              { value: '', label: 'provider default' },
+              { value: 'word', label: 'word' },
+              { value: 'character', label: 'character' },
+              { value: 'none', label: 'none' },
+            ]}
+            onChange={(v) => (granularity = v as typeof granularity)}
+          />
         </div>
       </div>
     {/if}
@@ -357,14 +360,10 @@
       <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">Tag audio events</span>
         <div class="w-full min-w-0 flex-1">
-          <label class="flex items-center gap-2 text-sm text-text-muted">
-            <input
-              type="checkbox"
-              bind:checked={tagAudioEvents}
-              class="accent-primary"
-            />
-            Label non-speech sounds as [laughter], [applause], ...
-          </label>
+          <div class="flex items-center gap-2">
+            <Toggle size="sm" checked={tagAudioEvents} label="Tag audio events" onChange={(v) => (tagAudioEvents = v)} />
+            <span class="text-sm text-text-muted">Label non-speech sounds as [laughter], [applause], ...</span>
+          </div>
         </div>
       </div>
     {/if}
@@ -373,14 +372,10 @@
       <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">Speaker labels</span>
         <div class="w-full min-w-0 flex-1">
-          <label class="flex items-center gap-2 text-sm text-text-muted">
-            <input
-              type="checkbox"
-              bind:checked={diarize}
-              class="accent-primary"
-            />
-            Detect speakers automatically (overrides speaker count)
-          </label>
+          <div class="flex items-center gap-2">
+            <Toggle size="sm" checked={diarize} label="Speaker labels" onChange={(v) => (diarize = v)} />
+            <span class="text-sm text-text-muted">Detect speakers automatically (overrides speaker count)</span>
+          </div>
         </div>
       </div>
     {/if}
@@ -389,15 +384,15 @@
       <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">Speaker count</span>
         <div class="w-full min-w-0 flex-1">
-          <input
+          <Input
             type="number"
             step="1"
             min="1"
             max="32"
+            ariaLabel="Speaker count"
             bind:value={numSpeakers}
             disabled={diarize}
             placeholder="auto-detect"
-            class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main disabled:opacity-50"
           />
         </div>
       </div>
@@ -408,25 +403,12 @@
       <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-1.5">
         <span class="text-xs font-semibold text-text-muted uppercase tracking-wider">Request</span>
         <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-          <button
-            type="button"
-            onclick={handleCopyCurl}
-            class="inline-flex items-center gap-1 text-xs text-text-muted hover:text-primary transition-colors cursor-pointer"
-          >
-            <span class="material-symbols-outlined text-[14px]">{copiedCurl ? 'check' : 'content_copy'}</span>
+          <Button variant="ghost" size="sm" icon={copiedCurl ? 'check' : 'content_copy'} onclick={handleCopyCurl} class="!h-auto !p-0 text-text-muted hover:text-primary">
             {copiedCurl ? 'Copied' : 'Copy'}
-          </button>
-          <button
-            type="button"
-            onclick={handleRun}
-            disabled={running || !audioFile || !modelFull}
-            class="flex w-full sm:w-auto items-center justify-center gap-1.5 px-3 py-1 rounded-lg bg-primary text-white text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <span class="material-symbols-outlined text-[14px] {running ? 'animate-spin' : ''}">
-              play_arrow
-            </span>
+          </Button>
+          <Button variant="primary" size="sm" icon="play_arrow" onclick={handleRun} disabled={running || !audioFile || !modelFull} fullWidth class="sm:w-auto">
             {running ? 'Transcribing...' : 'Run'}
-          </button>
+          </Button>
         </div>
       </div>
       <pre class="bg-sidebar rounded-lg px-3 py-2.5 text-xs font-mono text-text-main overflow-x-auto whitespace-pre-wrap break-all">{curlSnippet}</pre>
@@ -443,14 +425,9 @@
           Response {#if result && latency}<span class="font-normal normal-case">⚡ {latency}ms</span>{/if}
         </span>
         {#if result}
-          <button
-            type="button"
-            onclick={handleCopyRes}
-            class="inline-flex items-center gap-1 text-xs text-text-muted hover:text-primary transition-colors cursor-pointer"
-          >
-            <span class="material-symbols-outlined text-[14px]">{copiedRes ? 'check' : 'content_copy'}</span>
+          <Button variant="ghost" size="sm" icon={copiedRes ? 'check' : 'content_copy'} onclick={handleCopyRes} class="!h-auto !p-0 text-text-muted hover:text-primary">
             {copiedRes ? 'Copied' : 'Copy'}
-          </button>
+          </Button>
         {/if}
       </div>
       <pre class="bg-sidebar rounded-lg px-3 py-2.5 text-xs font-mono text-text-main overflow-x-auto whitespace-pre-wrap break-all opacity-70">

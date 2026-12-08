@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { RotateCcw, ArrowLeftRight, AlertTriangle, CircleAlert } from 'lucide-svelte'
+  import { ArrowLeftRight, AlertTriangle, CircleAlert } from 'lucide-svelte'
+  import Combobox from '../../lib/ui/Combobox.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
   import type {
     FreebuffSessionStatusResponse,
     FreebuffSessionSwitchResponse,
@@ -215,15 +217,14 @@
           </span>
         {/if}
       </p>
-      <button
-        type="button"
-        title="Refresh session status"
+      <IconButton
+        icon="refresh"
+        label="Refresh session status"
+        size="sm"
         disabled={isLoading}
         onclick={onRefresh}
-        class="p-1 rounded-md {tone.muted} hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
-      >
-        <RotateCcw class="w-3.5 h-3.5 {isLoading ? 'animate-spin' : ''}" />
-      </button>
+        class="{isLoading ? 'animate-spin' : ''} {tone.muted}"
+      />
     </div>
 
     <p class="mt-1 {tone.muted}">{detail}</p>
@@ -257,10 +258,16 @@
     {#if connections && connections.length > 1}
       <div class="mt-2.5 flex items-center gap-2 flex-wrap text-xs">
         <span class="font-medium {tone.muted}">Manage Account:</span>
+        <!-- Kept as raw <button>s, not Button: each chip renders a trailing
+             conditional sub-badge (current model or "(banned)"), and the
+             selected tone is a banner-local two-color pair
+             (bg-primary/border-primary), not one of Button's fixed variant
+             tones. -->
         <div class="flex items-center gap-1.5 flex-wrap">
           {#each connections as conn (conn.id)}
             <button
               type="button"
+              aria-pressed={selectedConnectionId === conn.id}
               onclick={() => onSelectConnection?.(conn.id)}
               class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer {selectedConnectionId === conn.id ? 'bg-primary text-white border-primary shadow-xs' : 'border-border bg-surface-2 hover:bg-surface-3 text-text-main'}"
             >
@@ -281,18 +288,24 @@
 
     {#if onSwitch && models.length > 0}
       <div class="mt-2.5 flex items-center gap-2 flex-wrap">
-        <select
-          bind:value={selectedModel}
+        <Combobox
+          value={selectedModel}
+          ariaLabel="Model to switch to"
+          size="sm"
           disabled={isSwitching}
-          class="min-w-0 max-w-full px-2 py-1 text-xs rounded-md border {tone.button} bg-background text-text-main focus:outline-none font-mono cursor-pointer disabled:opacity-50"
-        >
-          {#each models as model (model.id)}
-            <option value={model.id}>{model.id}</option>
-          {/each}
-          {#if activeModel && !models.some((m) => m.id === activeModel)}
-            <option value={activeModel}>{activeModel}</option>
-          {/if}
-        </select>
+          class="min-w-0 max-w-full font-mono"
+          options={[
+            ...models.map((model) => ({ value: model.id, label: model.id })),
+            ...(activeModel && !models.some((m) => m.id === activeModel)
+              ? [{ value: activeModel, label: activeModel }]
+              : []),
+          ]}
+          onChange={(v) => (selectedModel = v)}
+        />
+        <!-- Kept as a raw <button>, not Button: its color (tone.button) is
+             one of four banner-status palettes (banned/country-blocked/
+             active/idle) computed above, not one of Button's fixed variant
+             tones. -->
         <button
           type="button"
           disabled={!canSwitch}

@@ -1884,6 +1884,22 @@ var ProviderRegistry = map[string]ProviderMeta{
 		Website:      "https://v1m.ir",
 		Notice:       &Notice{Text: "v1m System One calibrated decision engine. Fast probabilistic evaluations over state and questions.", APIKeyURL: "https://v1m.ir"},
 	},
+	// Nace Drex — decision models on the System One protocol, the same lane
+	// shape as v1m above: a console.nace.ai API key answers calibrated
+	// probability questions, not chat. See providers.go for the lane detail.
+	"nace": {
+		ID:           "nace",
+		Name:         "Nace Drex (System One)",
+		Alias:        "nace",
+		Category:     CategoryAPIKey,
+		AuthType:     "apikey",
+		Color:        "#6366F1",
+		Icon:         "psychology",
+		Priority:     46,
+		ServiceKinds: []string{"systemone"},
+		Website:      "https://console.nace.ai",
+		Notice:       &Notice{Text: "Nace Drex calibrated decision engine on the System One protocol. API key from console.nace.ai.", APIKeyURL: "https://console.nace.ai"},
+	},
 	"venice": {
 		ID:           "venice",
 		Name:         "Venice AI",
@@ -2019,6 +2035,37 @@ var ProviderRegistry = map[string]ProviderMeta{
 		AuthHint:     "Paste your sso= cookie value from grok.com",
 		ServiceKinds: []string{"llm"},
 		Website:      "https://grok.com",
+	},
+	// UC web (uncensored.com persona): the credential is the full
+	// uncensored.com Cookie header, same shape as the other webCookie
+	// providers above — see providers.go for the Clerk-session detail.
+	"uc-web": {
+		ID:           "uc-web",
+		Name:         "Uncensored.com (UC Web)",
+		Alias:        "uc",
+		Category:     CategoryWebCookie,
+		AuthType:     "cookie",
+		Color:        "#E11D48",
+		Icon:         "image",
+		AuthHint:     "Paste the full Cookie header from a signed-in uncensored.com session",
+		ServiceKinds: []string{"image", "video"},
+		Website:      "https://uncensored.com",
+	},
+	// veoaifree.com free tier: WordPress AJAX, no credentials needed (rate
+	// limited to ~6 requests/hour/IP); see providers.go for the lane detail.
+	// NoAuth true keeps it reachable without any stored credential.
+	"veoaifree-web": {
+		ID:           "veoaifree-web",
+		Name:         "VeoAIFree (Free Tier)",
+		Alias:        "veo-free",
+		Category:     CategoryAPIKey,
+		AuthType:     "apikey",
+		Color:        "#0EA5E9",
+		Icon:         "movie",
+		NoAuth:       true,
+		ServiceKinds: []string{"image", "video"},
+		Website:      "https://veoaifree.com",
+		Notice:       &Notice{Text: "veoaifree.com free tier: no credentials needed, rate limited to ~6 requests/hour per IP."},
 	},
 	"perplexity-web": {
 		ID:           "perplexity-web",

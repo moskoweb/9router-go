@@ -10,6 +10,7 @@
     loadSidebarPrefs,
   } from '../lib/sidebarPrefs.svelte'
   import { pinnedNavEntries } from '../lib/navFavorites.svelte'
+  import Button from '../lib/ui/Button.svelte'
 
   export type { ActiveTab }
   let {
@@ -215,17 +216,6 @@
     ? 'w-[56px]'
     : 'w-72'} flex-col overflow-hidden border-r border-border-subtle bg-sidebar backdrop-blur-xl transition-all duration-300 flex-shrink-0 select-none z-30"
 >
-  <!-- Window control / traffic lights. Decoration lifted from the macOS
-       desktop frame; on a phone the drawer has no window around it, so the
-       three dots read as broken UI. Mobile hides them. -->
-  {#if !iconRail}
-    <div class="hidden lg:flex items-center gap-2 px-6 pt-5 pb-2 shrink-0">
-      <div class="w-3 h-3 rounded-full bg-[#FF5F56]"></div>
-      <div class="w-3 h-3 rounded-full bg-[#FFBD2E]"></div>
-      <div class="w-3 h-3 rounded-full bg-[#27C93F]"></div>
-    </div>
-  {/if}
-
   <!-- Brand header: 9router-go with official favicon.svg logo -->
   <div class="{iconRail ? 'px-2 py-4' : 'px-6 py-4'} flex flex-col gap-2 shrink-0">
     <a
@@ -265,23 +255,25 @@
           <span class="truncate">New version available: v{updateInfo.latestVersion}</span>
         </span>
         <div class="flex items-center gap-1.5">
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             onclick={() => (showUpdateModal = true)}
-            class="px-2 py-0.5 rounded bg-green-600 hover:bg-green-700 dark:bg-amber-500 dark:hover:bg-amber-600 text-white text-[11px] font-semibold transition-colors cursor-pointer shrink-0"
+            class="!h-auto !px-2 !py-0.5 !text-[11px] shrink-0 !bg-green-600 hover:!bg-green-700 dark:!bg-amber-500 dark:hover:!bg-amber-600"
           >
             Update now
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             onclick={copyInstallCmd}
             title="Copy install command"
-            class="flex-1 text-left hover:opacity-80 transition-opacity cursor-pointer min-w-0"
+            class="!h-auto flex-1 !justify-start !p-0 min-w-0 hover:!bg-transparent hover:opacity-80"
           >
-            <code class="block text-[10px] text-green-700 dark:text-amber-300 font-mono truncate bg-surface/70 px-1 py-0.5 rounded">
+            <code class="block w-full text-[10px] text-green-700 dark:text-amber-300 font-mono truncate bg-surface/70 px-1 py-0.5 rounded">
               {copied ? '✓ copied!' : INSTALL_CMD}
             </code>
-          </button>
+          </Button>
         </div>
       </div>
     {/if}
@@ -289,6 +281,7 @@
 
   <!-- Navigation -->
   <nav
+    aria-label="Dashboard"
     class="flex-1 min-h-0 {iconRail ? 'px-2' : 'px-4'} py-2 space-y-0.5 overflow-y-auto custom-scrollbar"
   >
     {#if favoritesEnabled && visiblePins.length > 0}
@@ -303,6 +296,7 @@
           {@const pinBadge = badgeFor(entry.id)}
           <a
             href={TAB_ROUTES[entry.id]}
+            aria-current={pinActive ? 'page' : undefined}
             onclick={(e) => handleNav(entry.id, e)}
             title={iconRail ? entry.label : undefined}
             class="flex items-center {iconRail
@@ -409,6 +403,7 @@
                   {@const childActive = isNavLinkActive(child.id, activeTab)}
                   <a
                     href={TAB_ROUTES[child.id]}
+                    aria-current={childActive ? 'page' : undefined}
                     onclick={(e) => handleNav(child.id, e)}
                     class="flex items-center gap-3 px-3 py-2.5 sm:py-1.5 rounded-lg transition-all group cursor-pointer {childActive
                       ? 'bg-primary/10 text-primary font-medium'
@@ -431,6 +426,7 @@
             {@const badge = badgeFor(entry.id)}
             <a
               href={TAB_ROUTES[entry.id]}
+              aria-current={active ? 'page' : undefined}
               onclick={(e) => handleNav(entry.id, e)}
               title={iconRail ? entry.label : undefined}
               class="flex items-center {iconRail

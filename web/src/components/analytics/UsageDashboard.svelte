@@ -5,6 +5,7 @@
   import { cachedUsageDashboard, rememberUsageDashboard } from '../../lib/usageDashboardCache'
   import { fmtTokens } from '../../lib/compactNumber'
   import Card from '../../lib/ui/Card.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
   import ActivityHeatmap from './ActivityHeatmap.svelte'
   import NodeHealthTable from './NodeHealthTable.svelte'
   import { isDetailsExpandedByDefault } from '../../lib/displayPrefs'
@@ -165,7 +166,7 @@
     {#if cards.length > 0}
       <div class="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 sm:gap-4">
         {#each cards as c (c.label)}
-          <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] flex min-w-0 flex-col gap-1 px-4 py-3">
+          <Card padding="sm" class="flex min-w-0 flex-col gap-1">
             <span class="truncate text-text-muted text-sm uppercase font-semibold">{c.label}</span>
             <div class="flex h-8 items-center min-w-0">
               <span
@@ -178,7 +179,7 @@
             {:else}
               <span class="text-[10px] invisible select-none leading-none">&nbsp;</span>
             {/if}
-          </div>
+          </Card>
         {/each}
       </div>
     {/if}
@@ -227,18 +228,12 @@
 </div>
 
 {#snippet panelToggle(open: boolean, label: string, onToggle: () => void)}
-  <button
-    type="button"
-    aria-expanded={open}
-    aria-label="Toggle {label}"
+  <IconButton
+    icon={open ? 'expand_less' : 'expand_more'}
+    label="Toggle {label}"
+    size="sm"
+    expanded={open}
     onclick={onToggle}
-    class="shrink-0 cursor-pointer self-start rounded-lg p-1 text-text-muted transition-colors hover:bg-surface-3 hover:text-text-main focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 sm:self-auto"
-  >
-    <span
-      class="material-symbols-outlined text-[18px] transition-transform duration-200"
-      style:transform={open ? 'rotate(180deg)' : 'rotate(0deg)'}
-    >
-      expand_more
-    </span>
-  </button>
+    class="self-start sm:self-auto"
+  />
 {/snippet}

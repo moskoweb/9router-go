@@ -27,15 +27,9 @@ afterAll(async () => {
   await app.stop()
 })
 
-/**
- * The bulk panel's submit button.
- *
- * Addressed by its exact name rather than a /^Create/ prefix: the empty-state
- * button is "Create Key" and the submit is "Create", so a prefix matches both
- * and strict mode refuses.
- */
 function bulkSubmit() {
-  return page.getByRole('button', { name: 'Create keys' })
+  return page.getByRole('dialog', { name: 'Create API Key' })
+    .getByRole('button', { name: /^Create (?:\d+ )?keys?$/i })
 }
 
 /**
@@ -45,10 +39,14 @@ function bulkSubmit() {
  * and the search row carries another — so the first is taken. Both open the same
  * dialog; only one is on screen at a time in practice, and `first()` keeps the
  * helper stable across the empty and populated states.
+ *
+ * The Single/Bulk pill switched from a hand-rolled `role="button"` pair to
+ * `SegmentedControl` (bits-ui RadioGroup), so the tab is a `role="radio"`
+ * with `aria-checked`, not a `role="button"`.
  */
 async function openBulkTab() {
   await page.getByRole('button', { name: 'Create Key' }).first().click()
-  await page.getByRole('button', { name: 'Bulk' }).click()
+  await page.getByRole('radio', { name: 'Bulk' }).click()
   await page.locator('#bulk-keys-input').waitFor()
 }
 

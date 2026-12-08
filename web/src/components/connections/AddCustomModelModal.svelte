@@ -2,7 +2,9 @@
   // Port of upstream AddCustomModelModal.js (dashboard/providers/[id]).
   import Button from '../../lib/ui/Button.svelte'
   import Modal from '../../lib/ui/Modal.svelte'
+  import Select from '../../lib/ui/Select.svelte'
   import Toggle from '../../lib/ui/Toggle.svelte'
+  import Input from '../../lib/ui/Input.svelte'
   import { api, type CustomModelBatchEntry } from '../../api/client'
   import { parseModelIds, summarizeBulkModels } from '../../lib/bulk-models'
   import { parseExtraBodyInput } from '../../lib/extraBody'
@@ -190,21 +192,18 @@
   <div class="flex flex-col gap-4">
     <div>
       <label class="text-sm font-medium mb-1.5 block" for="add-custom-model-type">Model type</label>
-      <select
-        id="add-custom-model-type"
+      <Select
         value={modelType}
+        size="md"
         disabled={!!editing || saving || bulkSaving || testStatus === 'testing'}
-        onchange={(e) => {
-          modelType = (e.target as HTMLSelectElement).value as CustomModelType
+        options={MODEL_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+        ariaLabel="Model type"
+        onChange={(next) => {
+          modelType = next as CustomModelType
           testStatus = null
           testError = ''
         }}
-        class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        {#each MODEL_TYPE_OPTIONS as option (option.value)}
-          <option value={option.value}>{option.label}</option>
-        {/each}
-      </select>
+      />
       <p class="text-xs text-text-muted mt-1">
         Stored as the model's kind, which is what decides the endpoint a client is
         forwarded to. Leave it on Chat / LLM unless the id would be misread.
@@ -214,7 +213,7 @@
     <div>
       <label class="text-sm font-medium mb-1.5 block" for="add-custom-model-id">Model ID</label>
       <div class="flex gap-2">
-        <input
+        <Input
           id="add-custom-model-id"
           type="text"
           value={modelId}
@@ -224,10 +223,10 @@
             testStatus = null
             testError = ''
           }}
-          readonly={!!editing}
+          disabled={!!editing}
           onkeydown={handleKeyDown}
           placeholder="e.g. claude-opus-4-5 — paste a list to add several"
-          class="flex-1 px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary"
+          class="flex-1"
         />
         {#if !isPaste}
           <Button
@@ -321,7 +320,7 @@
         <div class="grid gap-3 sm:grid-cols-2">
           <div>
             <label class="text-xs text-text-muted mb-1 block" for="add-custom-model-ctx">Context window</label>
-            <input
+            <Input
               id="add-custom-model-ctx"
               type="text"
               inputmode="numeric"
@@ -330,12 +329,11 @@
               oninput={(e) => {
                 limits = { ...limits, contextWindow: parseLimit((e.target as HTMLInputElement).value) }
               }}
-              class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary"
             />
           </div>
           <div>
             <label class="text-xs text-text-muted mb-1 block" for="add-custom-model-out">Max output</label>
-            <input
+            <Input
               id="add-custom-model-out"
               type="text"
               inputmode="numeric"
@@ -344,9 +342,7 @@
               oninput={(e) => {
                 limits = { ...limits, maxOutput: parseLimit((e.target as HTMLInputElement).value) }
               }}
-              aria-describedby={limitsError ? 'add-custom-model-limits-error' : undefined}
-              aria-invalid={limitsError ? 'true' : undefined}
-              class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary"
+              error={limitsError}
             />
           </div>
         </div>
@@ -354,11 +350,6 @@
           Published to <code class="font-mono bg-sidebar px-1 rounded">/v1/models</code> instead of a guessed
           value. Leave blank to keep the default.
         </p>
-        {#if limitsError}
-          <p id="add-custom-model-limits-error" class="text-xs text-red-600 dark:text-red-400 mt-1" role="alert">
-            {limitsError}
-          </p>
-        {/if}
       </div>
     {/if}
 

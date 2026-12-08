@@ -109,7 +109,7 @@ describe('Settings › Display card layout', () => {
         .filter((node): node is Element => node !== undefined)
       if (rows.length !== 4) return null
       // Each label sits in its own row; the row's parent is the card.
-      const rowOf = (node: Element) => node.closest('div.flex.items-center, div.space-y-3')
+      const rowOf = (node: Element) => node.closest('div.flex.items-center, div.grid.border-t, div.space-y-3')
       const card = rowOf(rows[0])?.parentElement
       if (!card) return null
       return rows.map((node) => rowOf(node)?.parentElement === card)
@@ -118,4 +118,28 @@ describe('Settings › Display card layout', () => {
     expect(nesting).not.toBeNull()
     expect(nesting).toEqual([true, true, true, true])
   }, SLOW)
+
+  test('the animation setting has room for its description and a compact control', async () => {
+    const animation = page.getByRole('combobox', { name: 'Animation level' })
+    const description = page.getByText(/How much the dashboard animates/)
+    const originalViewport = page.viewportSize()
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await animation.waitFor()
+      expect((await description.boundingBox())?.width).toBeGreaterThan(180)
+      expect((await animation.boundingBox())?.width).toBeLessThan(180)
+      await page.setViewportSize({ width: 320, height: 900 })
+      for (const section of ['Access', 'Routing', 'System']) {
+        await page.getByRole('tab', { name: section }).click()
+        await page.getByRole('tabpanel').waitFor()
+        expect(await animation.isVisible()).toBe(false)
+        expect(await page.locator('main').evaluate((el) => el.scrollWidth)).toBe(320)
+      }
+      await page.getByRole('tab', { name: 'Display' }).click()
+      await animation.waitFor()
+    } finally {
+      if (originalViewport) await page.setViewportSize(originalViewport)
+    }
+  }, SLOW)
+
 })

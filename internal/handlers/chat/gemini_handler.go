@@ -149,7 +149,17 @@ func (h *ChatHandler) forwardGeminiNativeRequest(
 		defer release()
 	}
 
-	resp, err := proxy.ForwardGemini(ctx, httpClient, cfg, apiKey, string(body), isStream, projectID, modelName, func() string {
+	// Antigravity is an OAuth session run from a datacenter IP against a
+	// Google-fronted WAF — exactly the profile most likely to be flagged on
+	// Go's net/http fingerprint alone. gemini-cli shares this handler but
+	// authenticates against a different surface and keeps the plain pooled
+	// client; see internal/handlers/chat/antigravity_tls.go.
+	geminiClient := httpClient
+	if provider == "antigravity" && !antigravityPlainHTTP() {
+		geminiClient = antigravityFingerprintedClient(httpClient)
+	}
+
+	resp, err := proxy.ForwardGemini(ctx, geminiClient, cfg, apiKey, string(body), isStream, projectID, modelName, func() string {
 		if key := requestKeyFromContext(ctx); key != nil {
 			return key.ID
 		}
@@ -192,7 +202,7 @@ func (h *ChatHandler) forwardGeminiNativeRequest(
 	// is consumed and a fresh one is obtained for each hop.
 	// Handle long-decode continuation hops
 	if isLongDecodeModel(modelName) && !isStream && projectID != "" {
-		contResp, contErr := h.followLongDecodeContinuation(ctx, httpClient, cfg, apiKey, body, modelName, projectID, resp, translateResponse, metrics)
+		contResp, contErr := h.followLongDecodeContinuation(ctx, geminiClient, cfg, apiKey, body, modelName, projectID, resp, translateResponse, metrics)
 		// Guard both nil checks: contResp is nil on every error path, so a
 		// plain `defer contResp.Body.Close()` would panic exactly where
 		// bodyclose wants a Close — release the connection safely instead.

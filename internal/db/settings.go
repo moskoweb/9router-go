@@ -120,9 +120,19 @@ func (c ComboStrategy) FirstTokenGrace() int {
 // and that fallback is why pool rotation must stay behind a NoAuth gate: for a
 // keyed provider `rotateStrategy` is an account-rotation value and must never
 // steer egress. See connRotationStrategy in the chat package.
+// "expiry-urgency" and "session-urgency" are account-rotation (connection)
+// strategies only, never a valid pool-rotation (ProxyRotateStrategy) value: a
+// proxy pool carries no quota data of its own to rank by, only the
+// connections behind a provider do. They order the candidate connections of
+// an ordinary, non-combo request by which one is closest to losing its 7-day
+// (expiry-urgency) or 5-hour (session-urgency) quota window at its reset —
+// reusing the same ScoreExpiryFirstQuotas scoring the expiry-first COMBO
+// strategy already uses, applied to real connections instead of a combo's
+// model list. See applyConnectionStrategy and connection_urgency.go in the
+// chat package.
 type ProviderStrategy struct {
 	ProxyPoolID           string `json:"proxyPoolId,omitempty"`
-	RotateStrategy        string `json:"rotateStrategy,omitempty"` // "none", "round-robin", "random", "sticky"
+	RotateStrategy        string `json:"rotateStrategy,omitempty"` // "none", "round-robin", "random", "sticky", "least-busy", "expiry-urgency", "session-urgency"
 	StickyLimit           int    `json:"stickyLimit,omitempty"`
 	StrictModelAssignment bool   `json:"strictModelAssignment,omitempty"`
 	ProxyRotateStrategy   string `json:"proxyRotateStrategy,omitempty"`

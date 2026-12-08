@@ -13,6 +13,8 @@
     type Settings
   } from '../../api/client'
   import { PROVIDER_CATALOG, PROVIDER_CATALOG_MAP, type ProviderCatalogItem } from '../../lib/providers'
+  import Button from '../../lib/ui/Button.svelte'
+  import Modal from '../../lib/ui/Modal.svelte'
   import ClaudeCacheTtl from '../quota/ClaudeCacheTtl.svelte'
   import {
     clearCallback,
@@ -39,9 +41,6 @@
   } from '../../lib/customModels'
   import { emailPrivacy, formatEmailLabel } from '../../lib/privacy'
   import { loadDeprecations, refreshDeprecations, subscribeDeprecations, deprecationFor } from '../../lib/modelDeprecations.svelte'
-  import DeprecatedBadge from '../../lib/ui/DeprecatedBadge.svelte'
-  import Menu from '../../lib/ui/Menu.svelte'
-  import MenuItem from '../../lib/ui/MenuItem.svelte'
   import {
     buildAvailableModels,
     fetchProviderModelsData,
@@ -53,9 +52,7 @@
     type ModelItem,
     type SuggestedModel
   } from './types'
-  import { isBannedConnection, appealUrl } from '../../lib/ban'
-  import { planLabel } from '../../lib/planBadge'
-  import { proxyBadgeInfo } from './proxyBadge'
+  import { isBannedConnection } from '../../lib/ban'
   import {
     formatCheckAllSummary,
     getBlockedModelIds,
@@ -72,11 +69,7 @@
     type ModelListFilter,
     type ModelRowView,
   } from './modelListFilter'
-  import ModelSearchBar from './ModelSearchBar.svelte'
-  import ModelFilterChips from './ModelFilterChips.svelte'
-  import ModelBatchBar from './ModelBatchBar.svelte'
   import {
-    badgeFor,
     canProbeRow,
     probeOutcomeFrom,
     probeOutcomeFromError,
@@ -89,24 +82,23 @@
   import AddConnectionModal from './AddConnectionModal.svelte'
   import { buildEditedRow, pruneDisabledAfterDelete } from '../../lib/customModelEdit'
   import AddCustomModelModal from './AddCustomModelModal.svelte'
-  import { nodeLimitsDraftOf, nodeLimitsSummary, nodeLimitsUsageSummary } from '../../lib/node-limits'
   import type { ProviderNodeLimitsPatch } from '../../api/client'
-  import Badge from '../../lib/ui/Badge.svelte'
-  import Toggle from '../../lib/ui/Toggle.svelte'
-  import { PauseCircle } from 'lucide-svelte'
   import ProviderHeaderOverridesModal from './ProviderHeaderOverridesModal.svelte'
   import ModelCapsEditorModal from './ModelCapsEditorModal.svelte'
   import FreePiConnectModal from './FreePiConnectModal.svelte'
-  import FreePiAdBanner from './FreePiAdBanner.svelte'
   import EditCompatibleNodeModal from './EditCompatibleNodeModal.svelte'
   import ExportKeysModal from './ExportKeysModal.svelte'
   import ShareProviderModal from './ShareProviderModal.svelte'
-  import FreebuffSessionBanner from './FreebuffSessionBanner.svelte'
-  import FreebuffAdBanner from './FreebuffAdBanner.svelte'
-  import ProviderIcon from './ProviderIcon.svelte'
+  import ProviderNotices from './ProviderNotices.svelte'
+  import ProviderHeader from './ProviderHeader.svelte'
+  import AvailableModelsSection from './AvailableModelsSection.svelte'
+  import CompatibleNodeDetailsCard from './CompatibleNodeDetailsCard.svelte'
+  import NoAuthProxyCard from './NoAuthProxyCard.svelte'
+  import ConnectionsCard from './ConnectionsCard.svelte'
+  import OAuthConnectModal from './OAuthConnectModal.svelte'
+  import ApplyProxyModal from './ApplyProxyModal.svelte'
   import {
     computeProviderThinkingOptions,
-    formatThinkingOptionLabel,
     resolveProviderThinkingSuffix,
   } from './providerThinking'
 
@@ -190,12 +182,69 @@
   // need their Connect/OAuth + API Key buttons.
   let isNoAuth = $derived(selectedCatalogItem?.noAuth === true)
 
-  // Filtered connections for this provider, sorted by priority ASC
-  let providerConnections = $derived(
-    connections
-      .filter((c) => c.provider === providerId)
-      .sort((a, b) => (a.priority ?? 999999) - (b.priority ?? 999999))
-  )
+  // Manual display-order control for this provider's connection list.
+  // 'priority' is the only axis the automatic rotation itself can act on;
+  // the quota axes below are a triage/visualization aid for the operator
+  // only — see the DISPLAY_SORT_OPTIONS doc comment further down for the
+  // exact wording shown in the UI about what this control does and does not
+  // affect.
+  type DisplaySortMode = 'priority' | 'fiveHour:asc' | 'fiveHour:desc' | 'sevenDay:asc' | 'sevenDay:desc'
+  const DISPLAY_SORT_OPTIONS: { value: DisplaySortMode; label: string }[] = [
+    { value: 'priority', label: 'Priority (default)' },
+    { value: 'fiveHour:asc', label: '5h quota — closest to empty first' },
+    { value: 'fiveHour:desc', label: '5h quota — most remaining first' },
+    { value: 'sevenDay:asc', label: '7-day quota — closest to empty first' },
+    { value: 'sevenDay:desc', label: '7-day quota — most remaining first' },
+  ]
+  let displaySortMode = $state<DisplaySortMode>('priority')
+  // Server-resolved id order for the active quota sort axis, re-fetched via
+  // GET /api/providers/client?sort=... (internal/handlers/dashboard/connections.go
+  // HandleGetProvidersClient / parseQuotaSortMode) whenever the mode or the
+  // provider changes. null means "not fetched yet" or "priority mode", in
+  // which case the list falls back to the plain priority sort below.
+  let quotaSortedIds = $state<string[] | null>(null)
+  let quotaSortLoading = $state(false)
+
+  $effect(() => {
+    const mode = displaySortMode
+    const pid = providerId
+    if (mode === 'priority') {
+      quotaSortedIds = null
+      return
+    }
+    quotaSortLoading = true
+    const params = new URLSearchParams({ provider: pid, sort: mode, pageSize: '500' })
+    api
+      .getProvidersClientPage(params.toString())
+      .then((res) => {
+        if (pid !== providerId || mode !== displaySortMode) return // superseded
+        quotaSortedIds = (res.connections || []).map((c) => c.id)
+      })
+      .catch(() => {
+        if (pid !== providerId || mode !== displaySortMode) return
+        quotaSortedIds = null
+      })
+      .finally(() => {
+        if (pid === providerId && mode === displaySortMode) quotaSortLoading = false
+      })
+  })
+
+  // Filtered connections for this provider. Default order is priority ASC;
+  // when a quota sort is active and has resolved, connections are reordered
+  // to match the server's id order (connections the server didn't return —
+  // e.g. one created after the fetch started — are appended at the end in
+  // their priority order, so nothing silently disappears from the list).
+  let providerConnections = $derived.by(() => {
+    const forProvider = connections.filter((c) => c.provider === providerId)
+    const byPriority = [...forProvider].sort((a, b) => (a.priority ?? 999999) - (b.priority ?? 999999))
+    if (displaySortMode === 'priority' || !quotaSortedIds) return byPriority
+    const order = new Map(quotaSortedIds.map((id, i) => [id, i]))
+    return [...byPriority].sort((a, b) => {
+      const oa = order.has(a.id) ? order.get(a.id)! : Number.MAX_SAFE_INTEGER
+      const ob = order.has(b.id) ? order.get(b.id)! : Number.MAX_SAFE_INTEGER
+      return oa - ob
+    })
+  })
   let isProviderAllDisabled = $derived(
     providerConnections.length > 0 && providerConnections.every((c) => c.isActive === 0)
   )
@@ -1550,10 +1599,8 @@
     }
   }
 
-  async function handleThinkingChange(event: Event) {
-    const select = event.target as HTMLSelectElement
+  async function handleThinkingChange(val: string) {
     const prevLevel = thinkingLevel
-    const val = select.value
     thinkingLevel = val
     const prevSettings = (settings as any)?.providerThinking
     try {
@@ -1773,11 +1820,6 @@
     }
   }
 
-  // Per-row proxy badge (upstream ConnectionRow) — see proxyBadge.ts.
-  function proxyBadgeFor(conn: ProviderConnection) {
-    return proxyBadgeInfo(conn, proxyPools)
-  }
-
   // Proxy assignment
   // The payload carries the binding in both places: upstream stores it under
   // providerSpecificData.proxyPoolId, while this backend's proxy resolver reads
@@ -1787,6 +1829,18 @@
       proxyPoolId: poolId,
       providerSpecificData: { proxyPoolId: poolId }
     }
+  }
+
+  function toggleProxyDropdown(connId: string, rect: DOMRect) {
+    activeProxyDropdownId = connId
+    dropdownPos = {
+      top: rect.bottom + 4,
+      right: Math.max(8, window.innerWidth - rect.right)
+    }
+  }
+
+  function closeProxyDropdown() {
+    activeProxyDropdownId = null
   }
 
   async function assignProxyPool(conn: ProviderConnection, poolId: string | null) {
@@ -2101,6 +2155,18 @@
     if (providerId === 'codex') {
       void api.codexStopProxy().catch(() => {})
     }
+  }
+
+  // The modal's own Cancel button: same device-poll teardown as closing it,
+  // plus releasing the Freebuff poll timer the authorize flow started.
+  function stopOAuthFlow() {
+    showOAuthModal = false
+    stopDevicePoll()
+    if (freebuffPollTimer) {
+      clearInterval(freebuffPollTimer)
+      freebuffPollTimer = null
+    }
+    isAuthorizingFreebuff = false
   }
 
   async function openAuthCodeOAuth() {
@@ -3233,13 +3299,6 @@
 
   let compatibleTestSummary = $derived(formatCheckAllSummary(compatibleTestResults))
 
-  function copyCompatibleModel(modelId: string) {
-    const level = resolveThinkingSuffix(modelId)
-    copyToClipboard(`${displayAlias()}/${modelId}${level ? `(${level})` : ''}`)
-    copiedModelId = modelId
-    setTimeout(() => (copiedModelId = null), 2000)
-  }
-
   // Mirrors providers.IsFreeTierModel (internal/providers/registry_models.go).
   function isFreeTierModelId(id: string): boolean {
     return id.endsWith(':free') || id.endsWith('/free') || id.endsWith('-free')
@@ -3764,1806 +3823,239 @@
 </script>
 
 <div class="flex min-w-0 flex-col gap-6 px-1 sm:gap-8 sm:px-0">
-  <!-- 0. Header: Back button + Provider Icon & Name -->
-  <div class="min-w-0">
-    <button
-      type="button"
-      onclick={onBack}
-      class="inline-flex items-center gap-1 text-sm text-text-muted hover:text-primary transition-colors mb-4 cursor-pointer"
-    >
-      <span class="material-symbols-outlined text-lg">arrow_back</span>
-      Back to Providers
-    </button>
-
-    <div class="flex min-w-0 items-center justify-between gap-3 sm:gap-4">
-      <div class="flex min-w-0 items-center gap-3 sm:gap-4">
-        <div
-          class="flex size-12 shrink-0 items-center justify-center rounded-lg"
-          style="background-color: {providerColor}15;"
-        >
-          <ProviderIcon
-            id={providerId}
-            apiType={selectedNode?.apiType}
-            size="lg"
-            class="border-transparent bg-transparent"
-          />
-        </div>
-
-        <div class="min-w-0">
-          <div class="flex items-center gap-3 flex-wrap">
-            <h1 class="truncate text-2xl font-semibold tracking-tight sm:text-3xl">
-              {providerName}
-            </h1>
-            {#if providerWebsite}
-              <a
-                href={providerWebsite}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="text-xs text-primary hover:underline inline-flex items-center gap-1"
-              >
-                <span class="material-symbols-outlined text-sm">open_in_new</span>
-                {providerWebsiteLabel}
-              </a>
-            {/if}
-          </div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <p class="text-text-muted">
-              {providerConnections.length} connection{providerConnections.length === 1 ? '' : 's'}
-            </p>
-            {#if isProviderAllDisabled}
-              <Badge variant="default" size="sm">
-                <span class="flex items-center gap-1">
-                  <PauseCircle class="w-3 h-3" />
-                  Disabled
-                </span>
-              </Badge>
-            {/if}
-          </div>
-        </div>
-      </div>
-
-      {#if providerConnections.length > 0}
-        <div class="flex shrink-0 items-center gap-2 self-center ml-auto">
-          <Toggle
-            size="sm"
-            checked={isProviderActive}
-            onChange={handleToggleProvider}
-            title={isProviderActive ? 'Disable all connections for this provider' : 'Enable all connections for this provider'}
-          />
-        </div>
-      {/if}
-    </div>
-  </div>
+  <ProviderHeader
+    {providerId}
+    {providerColor}
+    {providerName}
+    {providerWebsite}
+    {providerWebsiteLabel}
+    nodeApiType={selectedNode?.apiType}
+    connectionCount={providerConnections.length}
+    {isProviderAllDisabled}
+    {isProviderActive}
+    {onBack}
+    onToggleProvider={handleToggleProvider}
+  />
 
   <!-- Claude prompt-cache window: a billing knob that belongs on the provider page. -->
   {#if providerId === 'claude'}
     <ClaudeCacheTtl />
   {/if}
 
-  <!-- 1. Risk Notice (for OAuth / subscription providers) -->
-  {#if hasRiskNotice}
-    <div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-yellow-500/10 border border-yellow-500/30">
-      <span class="material-symbols-outlined text-[16px] text-yellow-500 mt-0.5 shrink-0">warning</span>
-      <p class="text-xs text-red-600 dark:text-yellow-400 leading-relaxed">
-        ⚠️ Risk Notice: This provider uses a subscription/OAuth session not officially licensed for proxy/router use. Account may be restricted or banned. Use at your own risk.
-      </p>
-    </div>
-  {/if}
-
-  <!-- 1b. Provider notice from upstream registry (apiKeyUrl → Get API Key button) -->
-  {#if providerNoticeText}
-    <div class="flex flex-col gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 sm:flex-row sm:items-center">
-      <span class="material-symbols-outlined text-[16px] text-blue-500 shrink-0">info</span>
-      <p class="min-w-0 flex-1 text-xs leading-relaxed text-blue-600 dark:text-blue-400">{providerNoticeText}</p>
-      {#if providerNoticeApiKeyUrl}
-        <a
-          href={providerNoticeApiKeyUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex justify-center rounded bg-blue-500 px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-blue-600 sm:py-0.5"
-        >
-          Get API Key →
-        </a>
-      {/if}
-    </div>
-  {/if}
+  <ProviderNotices {hasRiskNotice} {providerNoticeText} {providerNoticeApiKeyUrl} />
 
   <!-- 2. Compatible Node details (if custom node) — upstream parity: endpoint line + Add API Key / Edit / Delete -->
   {#if selectedNode}
-    <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-6">
-      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div class="min-w-0">
-          <h2 class="text-lg font-semibold">
-            {isAnthropicCompatibleNode ? 'Anthropic Compatible Details' : 'OpenAI Compatible Details'}
-          </h2>
-          <p class="break-all text-sm text-text-muted">
-            {isAnthropicCompatibleNode
-              ? `Messages API · ${(selectedNode.baseUrl || '').replace(/\/$/, '')}/messages`
-              : `${isResponsesNode ? 'Responses API' : 'Chat Completions'} · ${(selectedNode.baseUrl || '').replace(/\/$/, '')}/${isResponsesNode ? 'responses' : 'chat/completions'}`}
-          </p>
-        </div>
-        <div class="grid grid-cols-1 gap-2 sm:flex sm:items-center">
-          <button
-            type="button"
-            onclick={openAddKeyModal}
-            class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-brand-500 hover:bg-brand-600 text-white shadow-sm h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
-          >
-            <span class="material-symbols-outlined text-[18px]">add</span>
-            Add API Key
-          </button>
-          <button
-            type="button"
-            onclick={() => (showExportKeysModal = true)}
-            class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
-          >
-            <span class="material-symbols-outlined text-[18px]">download</span>
-            Export Keys
-          </button>
-          <button
-            type="button"
-            onclick={() => (showShareProviderModal = true)}
-            class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
-          >
-            <span class="material-symbols-outlined text-[18px]">link</span>
-            Share
-          </button>
-          <button
-            type="button"
-            onclick={() => (showEditNodeModal = true)}
-            class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
-          >
-            <span class="material-symbols-outlined text-[18px]">edit</span>
-            Edit
-          </button>
-          <button
-            type="button"
-            onclick={() => handleDeleteProviderNode(selectedNode!.id)}
-            class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
-          >
-            <span class="material-symbols-outlined text-[18px]">delete</span>
-            Delete
-          </button>
-        </div>
-      </div>
-      <!-- Status only: the policy is edited in the node's dialog (the same fields as
-           Name and Base URL there), so this line answers "what is this node allowed"
-           without turning the page into a form. -->
-      <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
-        <span class="font-medium text-text-main">Capacity</span>
-        <span class="font-mono">{nodeLimitsSummary(nodeLimitsDraftOf(selectedNode.limits ?? null))}</span>
-        {#if selectedNode.limits}
-          <span class="text-text-subtle">·</span>
-          <span class="font-mono">{nodeLimitsUsageSummary(selectedNode.limits)}</span>
-          {#if selectedNode.limits.expired}
-            <Badge tone="error">Contract ended</Badge>
-          {:else if selectedNode.limits.tokenQuota > 0 && selectedNode.limits.usedTokens >= selectedNode.limits.tokenQuota}
-            <Badge tone="error">Quota spent</Badge>
-          {/if}
-        {/if}
-      </div>
-    </div>
+    <CompatibleNodeDetailsCard
+      {selectedNode}
+      {isAnthropicCompatibleNode}
+      {isResponsesNode}
+      onAddApiKey={openAddKeyModal}
+      onExportKeys={() => (showExportKeysModal = true)}
+      onShare={() => (showShareProviderModal = true)}
+      onEdit={() => (showEditNodeModal = true)}
+      onDelete={handleDeleteProviderNode}
+    />
   {/if}
 
   {#if isNoAuth}
-    <!-- Free Provider: NoAuthProxyCard -->
-    <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-6 flex flex-col gap-4">
-      <div class="flex items-start gap-3">
-        <span class="material-symbols-outlined text-[20px] text-primary mt-0.5">lock_open</span>
-        <div class="flex-1 min-w-0">
-          <p class="text-sm font-medium text-text-main">No authentication required</p>
-          <p class="text-xs text-text-muted mt-0.5">
-            This provider is ready to use. Optionally route requests through a proxy pool to bypass IP-based limits.
-          </p>
-        </div>
-        {#if savedFreeProxy}
-          <span class="px-2 py-0.5 rounded text-xs bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-            Saved
-          </span>
-        {/if}
-      </div>
-
-      <!-- Proxy Pool Selector -->
-      <div class="flex flex-col gap-1.5">
-        <label for="free-proxy-pool" class="text-sm font-medium text-text-main">Proxy Pool</label>
-        <select
-          id="free-proxy-pool"
-          value={freeProxyPoolId}
-          onchange={(e) => handleFreeProxyChange(e.currentTarget.value, freeRotateStrategy)}
-          disabled={isSavingFreeProxy || freeRotateStrategy !== 'none'}
-          class="w-full bg-surface-2 border border-border rounded-lg px-3 py-2 text-sm text-text-main focus:outline-none focus:border-primary disabled:opacity-50 cursor-pointer"
-        >
-          <option value="none">None (direct)</option>
-          {#each activeProxyPools as pool}
-            <option value={pool.id}>{pool.name}</option>
-          {/each}
-        </select>
-        {#if freeRotateStrategy !== 'none'}
-          <p class="text-xs text-text-muted">
-            Pool selector is ignored when rotation is active — all active pools are used.
-          </p>
-        {/if}
-      </div>
-
-      <!-- Rotation Strategy -->
-      <div class="flex flex-col gap-1.5">
-        <span class="text-sm font-medium text-text-main">Rotation Strategy</span>
-        <div class="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onclick={() => handleFreeProxyChange(freeProxyPoolId, 'none')}
-            class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer {freeRotateStrategy === 'none'
-              ? 'bg-primary text-white border-primary'
-              : 'bg-surface-2 text-text-main border-border hover:bg-surface-3'}"
-          >
-            None (single pool)
-          </button>
-          <button
-            type="button"
-            onclick={() => handleFreeProxyChange(freeProxyPoolId, 'round-robin')}
-            disabled={activeProxyPools.length < 2}
-            class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed {freeRotateStrategy === 'round-robin'
-              ? 'bg-primary text-white border-primary'
-              : 'bg-surface-2 text-text-main border-border hover:bg-surface-3'}"
-          >
-            Round-robin
-          </button>
-          <button
-            type="button"
-            onclick={() => handleFreeProxyChange(freeProxyPoolId, 'random')}
-            disabled={activeProxyPools.length < 2}
-            class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed {freeRotateStrategy === 'random'
-              ? 'bg-primary text-white border-primary'
-              : 'bg-surface-2 text-text-main border-border hover:bg-surface-3'}"
-          >
-            Random
-          </button>
-        </div>
-        {#if activeProxyPools.length < 2}
-          <p class="text-xs text-text-muted">
-            Need at least 2 active proxy pools for rotation.
-          </p>
-        {/if}
-      </div>
-
-      <!-- A no-auth provider sends requests too, so its outbound headers are
-           just as fixable as an authenticated provider's. This is a deliberate
-           fork-side addition, not upstream parity: at decolua/9router
-           5ae63d22, CustomConfigCard.js returns null when the provider has no
-           registry builtins and no saved override, so a no-auth provider with
-           neither shows no card there. The free lanes are exactly where a
-           vendor's UA gate bites hardest, so the button is offered here. -->
-      <div class="flex items-center gap-2 border-t border-border-subtle pt-4">
-        <button
-          type="button"
-          onclick={() => (showHeaderOverrides = true)}
-          class="inline-flex h-7 items-center gap-1.5 rounded-[8px] px-3 text-xs font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text-main"
-        >
-          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
-          Custom headers
-        </button>
-        <p class="text-xs text-text-muted">
-          Override headers this provider sends upstream.
-        </p>
-      </div>
-    </div>
+    <NoAuthProxyCard
+      {savedFreeProxy}
+      {freeProxyPoolId}
+      {isSavingFreeProxy}
+      {freeRotateStrategy}
+      {activeProxyPools}
+      onFreeProxyChange={handleFreeProxyChange}
+      onOpenHeaderOverrides={() => (showHeaderOverrides = true)}
+    />
   {:else}
   <!-- 3. Connections Card -->
-  <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-6">
-    <!-- Header -->
-    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <h2 class="text-lg font-semibold">Connections</h2>
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-        {#if selectedConnIds.length > 0}
-          <button
-            type="button"
-            onclick={handleDeleteSelected}
-            class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30 h-7 px-3 text-xs rounded-[8px]"
-          >
-            <span class="material-symbols-outlined text-[18px]">delete</span>
-            Delete Selected ({selectedConnIds.length})
-          </button>
-        {/if}
-
-        {#if providerConnections.length > 0 && proxyPools.length > 0}
-          <button
-            type="button"
-            onclick={() => (showApplyProxyModal = true)}
-            class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px]"
-          >
-            <span class="material-symbols-outlined text-[18px]">lan</span>
-            Apply Proxy
-          </button>
-        {/if}
-
-        <button
-          type="button"
-          onclick={runOneByOneTest}
-          disabled={isTestingOneByOne || providerConnections.length === 0}
-          class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px]"
-        >
-          <span class="material-symbols-outlined text-[18px] {isTestingOneByOne ? 'animate-spin text-primary' : ''}">sync</span>
-          {isTestingOneByOne ? 'Testing Connection One-by-One...' : 'Test Connection One-by-One'}
-        </button>
-
-        {#if isTestingOneByOne}
-          <button
-            type="button"
-            onclick={stopOneByOneTest}
-            disabled={isStoppingOneByOne}
-            class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed bg-transparent hover:bg-surface-2 text-text-muted hover:text-text-main h-7 px-3 text-xs rounded-[8px]"
-          >
-            <span class="material-symbols-outlined text-[18px]">stop</span>
-            {isStoppingOneByOne ? 'Stopping...' : 'Stop'}
-          </button>
-        {/if}
-
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs text-text-muted font-medium">Round Robin</span>
-          <button
-            type="button"
-            role="switch"
-            aria-label="Toggle Round Robin"
-            aria-checked={isRoundRobin}
-            onclick={toggleRoundRobin}
-            class="relative inline-flex shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-brand-500/30 {isRoundRobin ? 'bg-brand-500' : 'bg-surface-3'} w-11 h-6"
-          >
-            <span
-              class="pointer-events-none inline-block rounded-full bg-white shadow-sm transform transition duration-200 ease-in-out {isRoundRobin ? 'translate-x-5' : 'translate-x-0.5'} size-5 mt-0.5"
-            ></span>
-          </button>
-          {#if isRoundRobin}
-            <div class="flex items-center gap-1.5">
-              <span class="text-xs text-text-muted">Sticky:</span>
-              <input
-                type="number"
-                min="1"
-                bind:value={stickyLimit}
-                onchange={handleStickyLimitChange}
-                placeholder="1"
-                class="w-14 px-2 py-1 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary"
-              />
-            </div>
-          {/if}
-
-          <button
-            type="button"
-            onclick={() => (showHeaderOverrides = true)}
-            class="inline-flex h-7 items-center gap-1.5 rounded-[8px] px-3 text-xs font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text-main"
-          >
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
-            Custom headers
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- One-by-One summary (upstream parity) -->
-    {#if oneByOneSummary}
-      <div class="mb-4 rounded-lg border border-black/10 bg-black/[0.02] px-3 py-2 text-xs text-text-muted dark:border-white/10 dark:bg-white/[0.03]">
-        <div class="flex flex-wrap items-center gap-3">
-          <span>Total: {oneByOneSummary.total}</span>
-          <span>Completed: {oneByOneSummary.completed}</span>
-          <span>Passed: {oneByOneSummary.passed}</span>
-          <span>Failed: {oneByOneSummary.failed}</span>
-          {#if oneByOneSummary.stopped}
-            <span class="text-amber-600 dark:text-amber-400">Stopped</span>
-          {/if}
-          {#if isTestingOneByOne && oneByOneCurrentId}
-            <span>
-              Running: {formatEmailLabel(providerConnections.find((conn) => conn.id === oneByOneCurrentId)?.name || oneByOneCurrentId, $emailPrivacy)}
-            </span>
-          {/if}
-        </div>
-      </div>
-    {/if}
-
-    <!-- Select All Checkbox & Sensor Email Toggle -->
-    {#if providerConnections.length > 0}
-      <div class="mb-3 flex items-center justify-between gap-2 border-b border-black/[0.03] pb-2 dark:border-white/[0.03]">
-        <label class="flex cursor-pointer items-center gap-1.5 text-xs text-text-muted hover:text-primary">
-          <input
-            type="checkbox"
-            checked={isAllSelected}
-            onchange={toggleSelectAll}
-            class="h-3.5 w-3.5 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
-          />
-          Select All
-        </label>
-
-        <!-- Sensor Email Toggle Button -->
-        <button
-          type="button"
-          onclick={() => emailPrivacy.toggle()}
-          class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors cursor-pointer {$emailPrivacy ? 'border-brand-500/40 bg-brand-500/10 text-brand-500 font-medium' : 'border-border-subtle bg-surface text-text-muted hover:text-text-main hover:bg-surface-2'}"
-          title={$emailPrivacy ? 'Tampilkan email lengkap' : 'Sensor / sembunyikan email'}
-        >
-          <span class="material-symbols-outlined text-[15px]">
-            {$emailPrivacy ? 'visibility_off' : 'visibility'}
-          </span>
-          <span>{$emailPrivacy ? 'Email Disensor' : 'Sensor Email'}</span>
-        </button>
-      </div>
-    {/if}
-
-    <!-- Connection tabs: Active / Error / Banned. Every connection belongs to
-         exactly one tab; banned connections are excluded from Error. -->
-    <div class="flex gap-1 border border-border rounded-lg bg-surface px-1 py-1 sm:px-2">
-      <button
-        type="button"
-        onclick={() => (connTab = 'active')}
-        class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors {connTab === 'active'
-          ? 'bg-primary text-white shadow-[var(--shadow-warm)]'
-          : tabCounts.active === 0
-            ? 'text-text-muted/40 pointer-events-none'
-            : 'text-text-main hover:text-text-main hover:bg-surface-2'}"
-        disabled={tabCounts.active === 0}
-      >
-        Active <span class="ml-1">{tabCounts.active}</span>
-      </button>
-      <button
-        type="button"
-        onclick={() => (connTab = 'error')}
-        class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors {connTab === 'error'
-          ? 'bg-red-500/10 text-red-600 dark:text-red-400 shadow-[var(--shadow-warm)]'
-          : tabCounts.error === 0
-            ? 'text-text-muted/40 pointer-events-none'
-            : 'text-text-main hover:text-text-main hover:bg-surface-2'}"
-        disabled={tabCounts.error === 0}
-      >
-        Error <span class="ml-1">{tabCounts.error}</span>
-      </button>
-      <button
-        type="button"
-        onclick={() => (connTab = 'banned')}
-        class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors {connTab === 'banned'
-          ? 'bg-orange-500/10 text-orange-600 dark:text-orange-400 shadow-[var(--shadow-warm)]'
-          : tabCounts.banned === 0
-            ? 'text-text-muted/40 pointer-events-none'
-            : 'text-text-main hover:text-text-main hover:bg-surface-2'}"
-        disabled={tabCounts.banned === 0}
-      >
-        <span class="material-symbols-outlined text-[14px] mr-1">block</span>
-        Banned <span class="ml-1">{tabCounts.banned}</span>
-      </button>
-    </div>
-
-    <!-- Connections List -->
-      {#if tabConnections.length === 0}
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex items-center gap-3">
-          <div class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-primary/10 text-primary shrink-0">
-            <span class="material-symbols-outlined text-[18px]">{isOAuth ? 'lock' : 'key'}</span>
-          </div>
-          <div class="min-w-0">
-            <p class="text-sm text-text-muted">No connections yet</p>
-            {#if hasDualAuthModes}
-              <p class="text-xs text-text-muted">
-                Choose {oauthButtonLabel} or {apiKeyButtonLabel}.
-              </p>
-            {/if}
-          </div>
-        </div>
-        <div class="flex gap-2">
-        {#if providerId === 'freebuff'}
-          <button
-            type="button"
-            onclick={startFreebuffFlow}
-            disabled={isAuthorizingFreebuff}
-            class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-brand-500 hover:bg-brand-600 text-white shadow-sm h-8 px-4 text-xs rounded-[8px]"
-          >
-            <span class="material-symbols-outlined text-[18px]">vpn_key</span>
-            {isAuthorizingFreebuff ? 'Polling Authorization...' : 'Authorize Freebuff CLI'}
-          </button>
-        {:else if providerId === 'antigravity' || providerId === 'agy-acp'}
-          <button
-            type="button"
-            onclick={handleAddConnectionClick}
-            class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-brand-500 hover:bg-brand-600 text-white shadow-sm h-8 px-4 text-xs rounded-[8px]"
-          >
-            <span class="material-symbols-outlined text-[18px]">login</span>
-            Connect Google Account
-          </button>
-        {:else if providerId === 'kiro'}
-          <button
-            type="button"
-            onclick={handleAddConnectionClick}
-            class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-brand-500 hover:bg-brand-600 text-white shadow-sm h-8 px-4 text-xs rounded-[8px]"
-          >
-            <span class="material-symbols-outlined text-[18px]">login</span>
-            Connect Kiro
-          </button>
-        {:else if hasDualAuthModes}
-          <button
-            type="button"
-            onclick={handleAddConnectionClick}
-            class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-8 px-4 text-xs rounded-[8px]"
-          >
-            <span class="material-symbols-outlined text-[18px]">lock</span>
-            {oauthButtonLabel}
-          </button>
-          <button
-            type="button"
-            onclick={openAddKeyModal}
-            class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-brand-500 hover:bg-brand-600 text-white shadow-sm h-8 px-4 text-xs rounded-[8px]"
-          >
-            <span class="material-symbols-outlined text-[18px]">key</span>
-            {apiKeyButtonLabel}
-          </button>
-        {:else}
-          <button
-            type="button"
-            onclick={handleAddConnectionClick}
-            class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-brand-500 hover:bg-brand-600 text-white shadow-sm h-8 px-4 text-xs rounded-[8px]"
-          >
-            <span class="material-symbols-outlined text-[18px]">add</span>
-            Add Connection
-          </button>
-        {/if}
-        </div>
-      </div>
-    {:else}
-      <!-- relative z-50: the open row proxy dropdown paints a fixed inset-0
-           click-away backdrop over the whole viewport, which otherwise swallows
-           the first click on any priority chevron. -->
-      <div class="relative z-50 flex min-w-0 flex-col divide-y divide-black/[0.03] dark:divide-white/[0.03] max-h-[500px] overflow-y-auto pr-1">
-        {#each tabConnections as conn, idx (conn.id)}
-          {@const isFirst = idx === 0}
-          {@const isLast = idx === providerConnections.length - 1}
-          {@const isSelected = selectedConnIds.includes(conn.id)}
-          {@const status = oneByOneStatuses[conn.id]}
-          {@const specificData = conn.providerSpecificData as Record<string, unknown> | undefined}
-          {@const assignedPoolId = (typeof specificData?.proxyPoolId === 'string' ? specificData.proxyPoolId : null)}
-          {@const proxyBadge = proxyBadgeFor(conn)}
-          {@const lastErr = normalizeLastError(conn.lastError || status?.error) || ''}
-          {@const priorityNum = conn.priority ?? idx + 1}
-          {@const isConnActive = conn.isActive === 1}
-          {@const cooldownInfo = getCooldownInfo(conn)}
-          <!-- badgeFor owns the precedence between the live probe and the
-               connection's persisted testStatus; the markup below only renders
-               the verdict it returns. -->
-          {@const connBadge = badgeFor(status, conn.testStatus, lastErr)}
-          {#if tabMatches(conn)}
-          <div class="flex min-w-0 items-stretch">
-            <!-- Multi-select checkbox -->
-            <div class="flex shrink-0 items-center pl-1 sm:pl-2">
-              <input
-                type="checkbox"
-                checked={isSelected}
-                onchange={() => toggleSelect(conn.id)}
-                class="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
-              />
-            </div>
-
-            <!-- Connection Row Content -->
-            <div class="flex-1 min-w-0">
-              <div class="group flex min-w-0 flex-col gap-3 rounded-lg p-2 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.02] sm:flex-row sm:items-center sm:justify-between">
-                <!-- Left info -->
-                <div class="flex min-w-0 flex-1 items-start gap-2 sm:items-center sm:gap-3">
-                  <!-- Reorder buttons. z-[60] sits above the row proxy
-                       dropdown's fixed inset-0 click-away backdrop (z-40): a
-                       positioned backdrop paints above unpositioned content, so
-                       without this the first chevron click after opening a
-                       dropdown is always swallowed. -->
-                  <div class="relative z-[60] flex shrink-0 flex-col">
-                    <button
-                      type="button"
-                      disabled={isFirst || !!reorderingConnId}
-                      title={isFirst ? 'Already first' : 'Move up'}
-                      onclick={() => swapPriority(idx, -1)}
-                      class="p-1 rounded disabled:opacity-40 {isFirst || reorderingConnId ? 'text-text-muted/30 cursor-not-allowed' : 'hover:bg-sidebar text-text-muted hover:text-primary cursor-pointer'}"
-                    >
-                      <span class="material-symbols-outlined text-sm">keyboard_arrow_up</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isLast || !!reorderingConnId}
-                      title={isLast ? 'Already last' : 'Move down'}
-                      onclick={() => swapPriority(idx, 1)}
-                      class="p-1 rounded disabled:opacity-40 {isLast || reorderingConnId ? 'text-text-muted/30 cursor-not-allowed' : 'hover:bg-sidebar text-text-muted hover:text-primary cursor-pointer'}"
-                    >
-                      <span class="material-symbols-outlined text-sm">keyboard_arrow_down</span>
-                    </button>
-                  </div>
-
-                  <!-- Lock icon -->
-                  <span class="material-symbols-outlined shrink-0 text-base text-text-muted">lock</span>
-
-                  <!-- Title & badges -->
-                  <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <p class="text-sm font-medium truncate">
-                        {formatEmailLabel(conn.name || conn.email || (conn.authType === 'oauth' ? 'OAuth Account' : 'API Key Slot'), $emailPrivacy)}
-                      </p>
-                      {#if providerId === 'mistral'}
-                        {#if specificData?.usageLane === 'vibe' || (conn.name && conn.name.toLowerCase().includes('vibe'))}
-                          <span class="inline-flex items-center gap-1 rounded font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 px-1.5 py-0.5 text-[10px]">
-                            VIBE CODE
-                          </span>
-                        {:else if specificData?.usageLane === 'api' || (conn.name && conn.name.toLowerCase().includes('api'))}
-                          <span class="inline-flex items-center gap-1 rounded font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 px-1.5 py-0.5 text-[10px]">
-                            API PAYG
-                          </span>
-                        {/if}
-                      {/if}
-                    </div>
-                    <!-- Secondary label: upstream ConnectionRow shows the email
-                         under a name, or the displayName when the stored name is
-                         the email (which is what the Qoder device flow writes). -->
-                    {#if secondaryConnLabel(conn)}
-                      <p class="truncate text-xs text-text-muted">{formatEmailLabel(secondaryConnLabel(conn), $emailPrivacy)}</p>
-                    {/if}
-                    <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-                      {#if connBadge === 'queued'}
-                        <span
-                          class="inline-flex items-center gap-1.5 rounded-full font-semibold bg-surface-2 text-text-muted px-2 py-0.5 text-[10px]"
-                          title="Waiting for its turn"
-                        >
-                          <span class="size-1.5 rounded-full bg-text-muted/50"></span>
-                          queued
-                        </span>
-                      {:else if connBadge === 'testing'}
-                        <span class="inline-flex items-center gap-1.5 rounded-full font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2 py-0.5 text-[10px]">
-                          <span class="material-symbols-outlined text-[10px] animate-spin">progress_activity</span>
-                          testing
-                        </span>
-                      {:else if connBadge === 'error'}
-                        <span
-                          class="inline-flex items-center gap-1.5 rounded-full font-semibold bg-red-500/10 text-red-600 dark:text-red-400 px-2 py-0.5 text-[10px]"
-                          title={status?.state === 'failed' && status.error ? `failed: ${status.error}` : undefined}
-                        >
-                          <span class="size-1.5 rounded-full bg-red-500"></span>
-                          error
-                        </span>
-                      {:else}
-                        <span
-                          class="inline-flex items-center gap-1.5 rounded-full font-semibold bg-green-500/10 text-green-600 dark:text-green-400 px-2 py-0.5 text-[10px]"
-                          title={status?.state === 'success' ? 'last probe passed' : undefined}
-                        >
-                          <span class="size-1.5 rounded-full bg-green-500"></span>
-                          active
-                        </span>
-                      {/if}
-                      <!-- Cooldown & Exhausted Quota badge with live timer -->
-                      {#if cooldownInfo}
-                        {#if cooldownInfo.isLock}
-                          <span class="text-xs text-orange-500 font-mono" title={cooldownInfo.title}>
-                            {cooldownInfo.label}
-                          </span>
-                        {:else}
-                          <span
-                            class="inline-flex items-center gap-1 rounded-full font-semibold px-2 py-0.5 text-[10px] border {cooldownInfo.isExhausted
-                              ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
-                              : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'}"
-                            title={cooldownInfo.title}
-                          >
-                            <span class="material-symbols-outlined text-[12px] animate-pulse">hourglass_top</span>
-                            {cooldownInfo.label}
-                          </span>
-                        {/if}
-                      {/if}
-
-                      <!-- Auth type badge -->
-                      <span class="inline-flex items-center gap-1.5 rounded-full font-semibold bg-surface-2 text-text-muted px-2 py-0.5 text-[10px]">
-                        {conn.authType === 'oauth' ? 'OAuth' : 'API Key'}
-                      </span>
-                      <!-- Codex plan badge: display-only, the resolved tier the
-                           router ranks on (token claim first, stored value
-                           second). Absent when the tier is unknown — the badge
-                           never guesses. -->
-                      {#if providerId === 'codex'}
-                        {@const codexPlan = planLabel(typeof specificData?.chatgptPlanType === 'string' ? specificData.chatgptPlanType : null)}
-                        {#if codexPlan}
-                          <span
-                            data-codex-plan-badge
-                            class="inline-flex items-center gap-1 rounded-full font-semibold px-2 py-0.5 text-[10px] bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/25"
-                            title="ChatGPT plan this connection is seated on"
-                          >
-                            {codexPlan}
-                          </span>
-                        {/if}
-                      {/if}
-                      <!-- Freebuff Session status badge -->
-                      {#if isFreebuff}
-                        {@const fbSess = freebuffSessions[conn.id]}
-                        {@const boundModel = fbSess?.currentModel || (specificData?.freebuffModel as string) || (specificData?.assignedModel as string)}
-                        {#if fbSess?.status === 'active' || boundModel}
-                          <span
-                            class="inline-flex items-center gap-1 rounded-full font-semibold px-2 py-0.5 text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                            title="Active session bound to {boundModel}"
-                          >
-                            <span>🔒</span>
-                            <span class="font-mono">{boundModel}</span>
-                          </span>
-                        {:else if fbSess?.status === 'queued'}
-                          <span
-                            class="inline-flex items-center gap-1 rounded-full font-semibold px-2 py-0.5 text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
-                            title="Waiting in queue"
-                          >
-                            <span>⏳</span> queued
-                          </span>
-                        {:else if fbSess?.status === 'banned'}
-                          <span
-                            class="inline-flex items-center gap-1 rounded-full font-semibold px-2 py-0.5 text-[10px] bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20"
-                            title="Account banned"
-                          >
-                            <span>🚫</span> banned
-                          </span>
-                        {:else if fbSess}
-                          <span
-                            class="inline-flex items-center gap-1 rounded-full font-normal px-2 py-0.5 text-[10px] bg-surface-2 text-text-muted border border-border/50"
-                            title="No active session held"
-                          >
-                            no session
-                          </span>
-                        {/if}
-                      {/if}
-                      <!-- Proxy badge (upstream: green when the bound pool is active,
-                           red when bound to a missing/inactive pool or a legacy proxy) -->
-                      {#if proxyBadge.hasAnyProxy}
-                        <span
-                          class="inline-flex items-center gap-1.5 rounded-full font-semibold px-2 py-0.5 text-[10px] {proxyBadge.variant === 'success'
-                            ? 'bg-green-500/10 text-green-600 dark:text-green-400'
-                            : 'bg-red-500/10 text-red-600 dark:text-red-400'}"
-                          title={proxyBadge.displayText}
-                        >
-                          <span class="size-1.5 rounded-full {proxyBadge.variant === 'success' ? 'bg-green-500' : 'bg-red-500'}"></span>
-                          Proxy
-                        </span>
-                      {/if}
-                      <!-- Last error tooltip -->
-                      {#if lastErr && lastErr !== 'Provider test not supported'}
-                        {@const isModelScoped = Boolean(conn.lastErrorModel)}
-                        {@const isHealthy = connBadge !== 'error'}
-                        <div
-                          class="flex items-center gap-1 min-w-0 max-w-full sm:max-w-[360px]"
-                          title={isModelScoped ? `[${conn.lastErrorModel}] ${lastErr}` : lastErr}
-                        >
-                          {#if isModelScoped}
-                            <span class="font-mono text-[11px] text-text-muted shrink-0">[{conn.lastErrorModel}]</span>
-                          {/if}
-                          <span class="truncate text-xs {isHealthy ? 'text-text-muted' : 'text-red-500'}">
-                            {lastErr.length > 50 ? lastErr.slice(0, 50) + '...' : lastErr}
-                          </span>
-                        </div>
-                      {/if}
-
-                      <!-- Priority tag -->
-                      <span class="text-xs text-text-muted">#{priorityNum}</span>
-                    </div>
-                    <!-- Error message block -->
-                    {#if lastErr && lastErr !== 'Provider test not supported' && (status?.state === 'failed' || conn.testStatus === 'failed' || conn.testStatus === 'error')}
-                      <div class="mt-1.5 flex items-start gap-1.5 text-xs text-red-500 bg-red-500/10 px-2.5 py-1.5 rounded-md border border-red-500/20 max-w-full">
-                        <span class="material-symbols-outlined text-sm shrink-0 mt-0.5">error</span>
-                        <span class="break-words font-medium leading-relaxed">
-                          {#if conn.lastErrorModel}
-                            <span class="font-mono text-[11px] mr-1">[{conn.lastErrorModel}]</span>
-                          {/if}
-                          {lastErr}
-                        </span>
-                      </div>
-                    {/if}
-                    <!-- Proxy detail line: pool/legacy label, masked endpoint, no_proxy -->
-                    {#if proxyBadge.hasAnyProxy}
-                      <div class="mt-1 flex min-w-0 flex-wrap items-center gap-2">
-                        <span
-                          class="max-w-full truncate text-[11px] text-text-muted sm:max-w-[420px]"
-                          title={proxyBadge.displayText}
-                        >
-                          {proxyBadge.displayText}
-                        </span>
-                        {#if proxyBadge.maskedProxyUrl}
-                          <code
-                            class="max-w-full truncate rounded bg-black/5 px-1 py-0.5 font-mono text-[10px] text-text-muted dark:bg-white/5 sm:max-w-[260px]"
-                          >
-                            {proxyBadge.maskedProxyUrl}
-                          </code>
-                        {/if}
-                        {#if proxyBadge.noProxyText}
-                          <span
-                            class="max-w-full truncate text-[11px] text-text-muted sm:max-w-[320px]"
-                            title={proxyBadge.noProxyText}
-                          >
-                            no_proxy: {proxyBadge.noProxyText}
-                          </span>
-                        {/if}
-                      </div>
-                    {/if}
-                  </div>
-                </div>
-
-                <!-- Right actions -->
-                <div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
-                  <!-- The proxy picker stays a control of its own: it is a
-                       two-tap choice between pools, not a verb. Everything that
-                       runs and is done moved into one menu, because four to five
-                       labelled buttons in a row left the connection name almost
-                       no width (issue #224). -->
-                  <div class="grid flex-1 grid-flow-col auto-cols-fr gap-1 sm:flex sm:flex-none">
-                    <!-- Proxy dropdown -->
-                    <div class="relative">
-                      <button
-                        type="button"
-                        onclick={(e) => {
-                          e.stopPropagation()
-                          if (activeProxyDropdownId === conn.id) {
-                            activeProxyDropdownId = null
-                          } else {
-                            activeProxyDropdownId = conn.id
-                            const rect = e.currentTarget.getBoundingClientRect()
-                            dropdownPos = {
-                              top: rect.bottom + 4,
-                              right: Math.max(8, window.innerWidth - rect.right)
-                            }
-                          }
-                        }}
-                        disabled={updatingProxyConnId === conn.id}
-                        class="flex w-full flex-col items-center rounded px-2 py-1 transition-colors hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-60 {proxyBadge.hasAnyProxy ? 'text-primary' : 'text-text-muted hover:text-primary'} cursor-pointer"
-                      >
-                        <span class="material-symbols-outlined text-[18px] {updatingProxyConnId === conn.id ? 'animate-spin' : ''}">
-                          {updatingProxyConnId === conn.id ? 'progress_activity' : 'lan'}
-                        </span>
-                        <span class="text-[10px] leading-tight">Proxy</span>
-                      </button>
-
-                      {#if activeProxyDropdownId === conn.id}
-                        <!-- Backdrop -->
-                        <div
-                          class="fixed inset-0 z-[80]"
-                          onclick={() => (activeProxyDropdownId = null)}
-                          role="presentation"
-                        ></div>
-                        <div
-                          class="fixed z-[85] max-w-[78vw] min-w-[180px] rounded-lg border border-border bg-bg py-1 shadow-lg"
-                          style="top: {dropdownPos.top}px; right: {dropdownPos.right}px;"
-                        >
-                          {#if proxyPools.length === 0}
-                            <div class="px-3 py-2 text-xs text-text-muted">
-                              <p>No proxy pools available.</p>
-                              <a
-                                href="/dashboard/proxypools"
-                                class="mt-1.5 inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                              >
-                                <span class="material-symbols-outlined text-sm">add</span>
-                                Create proxy pool
-                              </a>
-                            </div>
-                          {:else}
-                            <button
-                              type="button"
-                              onclick={() => assignProxyPool(conn, null)}
-                              class="flex w-full items-center px-3 py-1.5 text-xs hover:bg-surface-2 transition-colors cursor-pointer {!assignedPoolId ? 'text-primary font-medium' : 'text-text-main'}"
-                            >
-                              None
-                            </button>
-                            {#each proxyPools as pool}
-                              <button
-                                type="button"
-                                onclick={() => assignProxyPool(conn, pool.id)}
-                                class="flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-surface-2 transition-colors cursor-pointer {assignedPoolId === pool.id ? 'text-primary font-medium' : 'text-text-main'}"
-                              >
-                                <span class="truncate">{pool.name}</span>
-                                {#if !pool.isActive}
-                                  <span class="text-[10px] text-text-muted shrink-0">(inactive)</span>
-                                {/if}
-                              </button>
-                            {/each}
-                          {/if}
-                        </div>
-                      {/if}
-                    </div>
-                    <Menu
-                      label="Actions for this connection"
-                      triggerIcon="more_horiz"
-                      hideLabel
-                      minWidth="13rem"
-                    >
-                      {#if isFreebuff}
-                        <MenuItem
-                          label="Manage session"
-                          icon="lock_clock"
-                          onSelect={() => selectFreebuffAccount(conn.id)}
-                        />
-                        <div class="my-1 border-t border-border-subtle" role="separator"></div>
-                      {/if}
-
-                      <MenuItem
-                        label="Refresh"
-                        icon="sync"
-                        disabled={isTestingOneByOne || status?.state === 'testing'}
-                        onSelect={() => refreshOneConnection(conn)}
-                      />
-                      {#if isDeepSeekWeb}
-                        <MenuItem
-                          label="Renew credential"
-                          icon="lock_reset"
-                          disabled={renewingConnId === conn.id}
-                          onSelect={() => renewDeepSeekCredential(conn)}
-                        />
-                      {/if}
-                      <MenuItem label="Edit" icon="edit" onSelect={() => openEditConnection(conn)} />
-
-                      {#if appealUrl(conn)}
-                        <MenuItem
-                          label="Submit Appeal"
-                          icon="open_in_new"
-                          onSelect={() => openAppeal(appealUrl(conn)!)}
-                        />
-                      {/if}
-
-                      <div class="my-1 border-t border-border-subtle" role="separator"></div>
-
-                      <MenuItem label="Delete" icon="delete" danger onSelect={() => handleDeleteConnection(conn)} />
-                    </Menu>
-                  </div>
-
-                  <!-- Active toggle switch -->
-                  <div class="flex items-center gap-3">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-label="Toggle connection active"
-                      aria-checked={isConnActive}
-                      onclick={() => toggleConnectionActive(conn)}
-                      class="relative inline-flex shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-brand-500/30 {isConnActive ? 'bg-brand-500' : 'bg-surface-3'} w-8 h-4"
-                    >
-                      <span
-                        class="pointer-events-none inline-block rounded-full bg-white shadow-sm transform transition duration-200 ease-in-out {isConnActive ? 'translate-x-4' : 'translate-x-0.5'} size-3 mt-0.5"
-                      ></span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        {/if}
-        {/each}
-      </div>
-    {/if}
-
-    <!-- Bottom Add Button (upstream: compatible nodes add keys only via the details card) -->
-    {#if !isCompatibleNode}
-    <div class="mt-4 grid grid-cols-1 gap-2 sm:flex">
-      {#if providerId === 'freebuff'}
-        <button
-          type="button"
-          onclick={startFreebuffFlow}
-          disabled={isAuthorizingFreebuff}
-          class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-brand-500 hover:bg-brand-600 text-white shadow-sm h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
-        >
-          <span class="material-symbols-outlined text-[18px]">vpn_key</span>
-          {isAuthorizingFreebuff ? 'Polling Authorization...' : 'Authorize Freebuff CLI'}
-        </button>
-      {:else if providerId === 'kiro'}
-        <button
-          type="button"
-          onclick={handleAddConnectionClick}
-          class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-brand-500 hover:bg-brand-600 text-white shadow-sm h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
-        >
-          <span class="material-symbols-outlined text-[18px]">login</span>
-          Connect Kiro
-        </button>
-      {:else if isLeaseProvider}
-        <button
-          type="button"
-          onclick={handleAddConnectionClick}
-          class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
-        >
-          <span class="material-symbols-outlined text-[18px]">login</span>
-          Sign In
-        </button>
-        <button
-          type="button"
-          onclick={handleLeaseConnect}
-          disabled={isLeaseConnecting}
-          title="Borrow the signed-in MiniMax Code desktop app's login — no second sign-in, refresh stays with the desktop app"
-          class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-brand-500 hover:bg-brand-600 text-white shadow-sm h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          <span class="material-symbols-outlined text-[18px]">desktop_windows</span>
-          {isLeaseConnecting ? 'Connecting...' : 'Use Desktop App'}
-        </button>
-        {#if leaseError}
-          <p class="w-full text-xs text-error break-words">{leaseError}</p>
-        {/if}
-      {:else if hasDualAuthModes}
-        <button
-          type="button"
-          onclick={handleAddConnectionClick}
-          class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
-        >
-          <span class="material-symbols-outlined text-[18px]">lock</span>
-          {oauthButtonLabel}
-        </button>
-        <button
-          type="button"
-          onclick={openAddKeyModal}
-          class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-brand-500 hover:bg-brand-600 text-white shadow-sm h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
-        >
-          <span class="material-symbols-outlined text-[18px]">key</span>
-          {apiKeyButtonLabel}
-        </button>
-      {:else}
-        <button
-          type="button"
-          onclick={handleAddConnectionClick}
-          class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-brand-500 hover:bg-brand-600 text-white shadow-sm h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
-        >
-          <span class="material-symbols-outlined text-[18px]">add</span>
-          Add
-        </button>
-      {/if}
-      {#if providerConnections.length > 0}
-        <button
-          type="button"
-          onclick={() => (showExportKeysModal = true)}
-          class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
-        >
-          <span class="material-symbols-outlined text-[18px]">download</span>
-          Export Keys
-        </button>
-        <button
-          type="button"
-          onclick={() => (showShareProviderModal = true)}
-          class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
-        >
-          <span class="material-symbols-outlined text-[18px]">link</span>
-          Share
-        </button>
-      {/if}
-    </div>
-    {/if}
-  </div>
+  <ConnectionsCard
+    {selectedConnIds}
+    onDeleteSelected={handleDeleteSelected}
+    {providerConnections}
+    {proxyPools}
+    onOpenApplyProxy={() => (showApplyProxyModal = true)}
+    {isTestingOneByOne}
+    onRunOneByOneTest={runOneByOneTest}
+    onStopOneByOneTest={stopOneByOneTest}
+    {isStoppingOneByOne}
+    {isRoundRobin}
+    onToggleRoundRobin={toggleRoundRobin}
+    {stickyLimit}
+    onStickyLimitInput={(v) => (stickyLimit = v)}
+    onStickyLimitChange={handleStickyLimitChange}
+    onOpenHeaderOverrides={() => (showHeaderOverrides = true)}
+    {oneByOneSummary}
+    {oneByOneCurrentId}
+    {emailPrivacy}
+    displaySortModeOptions={DISPLAY_SORT_OPTIONS}
+    {displaySortMode}
+    onDisplaySortModeChange={(v) => (displaySortMode = v)}
+    {quotaSortLoading}
+    {isAllSelected}
+    onToggleSelectAll={toggleSelectAll}
+    {connTab}
+    onSelectTab={(tab) => (connTab = tab)}
+    {tabCounts}
+    {tabConnections}
+    {isOAuth}
+    {hasDualAuthModes}
+    {oauthButtonLabel}
+    {apiKeyButtonLabel}
+    {providerId}
+    {startFreebuffFlow}
+    {isAuthorizingFreebuff}
+    onAddConnectionClick={handleAddConnectionClick}
+    onOpenAddKeyModal={openAddKeyModal}
+    {isCompatibleNode}
+    {isLeaseProvider}
+    onLeaseConnect={handleLeaseConnect}
+    {isLeaseConnecting}
+    {leaseError}
+    onOpenExportKeys={() => (showExportKeysModal = true)}
+    onOpenShareProvider={() => (showShareProviderModal = true)}
+    {tabMatches}
+    {getCooldownInfo}
+    {isFreebuff}
+    {freebuffSessions}
+    {isDeepSeekWeb}
+    {renewingConnId}
+    {reorderingConnId}
+    {activeProxyDropdownId}
+    {dropdownPos}
+    {updatingProxyConnId}
+    {secondaryConnLabel}
+    onToggleSelect={toggleSelect}
+    onSwapPriority={swapPriority}
+    onToggleProxyDropdown={toggleProxyDropdown}
+    onCloseProxyDropdown={closeProxyDropdown}
+    onAssignProxyPool={assignProxyPool}
+    onSelectFreebuffAccount={selectFreebuffAccount}
+    onRefreshOneConnection={refreshOneConnection}
+    onRenewDeepSeekCredential={renewDeepSeekCredential}
+    onOpenEditConnection={openEditConnection}
+    onOpenAppeal={openAppeal}
+    onDeleteConnection={handleDeleteConnection}
+    onToggleConnectionActive={toggleConnectionActive}
+    {oneByOneStatuses}
+  />
   {/if}
 
-  <!-- 4. Models Card: compatible nodes use upstream CompatibleModelsSection layout -->
-  {#if isCompatibleNode}
-  <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-6">
-    <div class="flex flex-col gap-4">
-      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex flex-wrap items-center gap-3">
-          <h2 class="text-lg font-semibold">Available Models</h2>
-          {#if providerThinkingLevels}
-            <select
-              aria-label="Provider thinking mode"
-              title="Sets per-provider thinking override for requests routed to this provider"
-              value={thinkingLevel}
-              onchange={handleThinkingChange}
-              class="rounded-md border border-border bg-background px-2 py-1 text-xs focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 cursor-pointer"
-            >
-              {#each providerThinkingLevels as opt (opt)}
-                <option value={opt}>Thinking: {formatThinkingOptionLabel(opt)}</option>
-              {/each}
-            </select>
-          {/if}
-        </div>
-      </div>
-      <p class="text-sm text-text-muted">
-        Add {isAnthropicCompatibleNode ? 'Anthropic' : 'OpenAI'}-compatible models manually or import them from the /models endpoint.
-      </p>
-      <!-- Row 1: the field and its own button. Row 2: the bulk actions, which
-           are a different kind of thing — they act on the whole list, not on
-           what was typed — so they get their own line instead of competing
-           with the input for width. The two cost notes stay visible under
-           row 2: they are warnings about quota and about deleting imported
-           work, and hiding them behind a hover means an operator meets the
-           consequence only after clicking. -->
-      <div class="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface-2/40 p-2.5">
-        <div class="flex flex-wrap items-end gap-2">
-          <div class="min-w-[200px] flex-1">
-            <label for="new-compatible-model-input" class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-text-muted/70">Model ID</label>
-            <input
-              id="new-compatible-model-input"
-              type="text"
-              bind:value={newCompatibleModel}
-              onkeydown={(e) => { if (e.key === 'Enter') handleAddCompatibleModel() }}
-              placeholder={isAnthropicCompatibleNode ? 'claude-3-opus-20240229' : 'gpt-4o — paste a list for several'}
-              class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary"
-            />
-            {#if newCompatibleModelsPlan.ids.length > 1 || newCompatibleModelsPlan.invalid.length > 0}
-              <p class="mt-1 text-xs text-text-muted">
-                {newCompatibleModelsPlan.ids.length} id{newCompatibleModelsPlan.ids.length === 1 ? '' : 's'} to add
-                {#if newCompatibleModelsPlan.duplicates.length > 0}
-                  · {newCompatibleModelsPlan.duplicates.length} repeated
-                {/if}
-                {#if newCompatibleModelsPlan.invalid.length > 0}
-                  · {newCompatibleModelsPlan.invalid.length} rejected (no slash, pipe or quotes in an id)
-                {/if}
-              </p>
-            {/if}
-          </div>
-          <button
-            type="button"
-            onclick={handleAddCompatibleModel}
-            disabled={!newCompatibleModel.trim() || isAddingCompatibleModel}
-            class="inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-brand-500 px-3 text-xs font-semibold text-white shadow-sm transition-all duration-150 ease-out hover:bg-brand-600 active:scale-[0.97] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-          >
-            <span class="material-symbols-outlined text-[16px]">add</span>
-            {isAddingCompatibleModel ? 'Adding...' : 'Add'}
-          </button>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onclick={() => handleImportCompatibleModels(false)}
-            disabled={!canImportCompatible || isImportingCompatibleModels}
-            title="Fetch this endpoint's /models into a preview panel; add models one by one from there"
-            class="inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-border bg-surface-2 px-3 text-xs font-medium text-text-main transition-colors hover:bg-surface-3 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-          >
-            <span class="material-symbols-outlined text-[16px]">download</span>
-            {isImportingCompatibleModels ? 'Fetching...' : 'Import from /models'}
-          </button>
-          <button
-            type="button"
-            onclick={() => handleImportCompatibleModels(true)}
-            disabled={!canImportCompatible || isImportingCompatibleModels}
-            title="Same fetch as Import, but the preview panel only lists the provider's free-tier ids"
-            class="inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-border bg-surface-2 px-3 text-xs font-medium text-text-main transition-colors hover:bg-surface-3 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-          >
-            <span class="material-symbols-outlined text-[16px]">savings</span>
-            Import free only
-          </button>
-          <button
-            type="button"
-            onclick={handleTestAllCompatibleModels}
-            disabled={compatibleRows.length === 0 || compatibleTestAllRunning}
-            title="Test all sends a real completion per model and consumes account quota"
-            class="inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-border bg-surface-2 px-3 text-xs font-medium text-text-main transition-colors hover:bg-surface-3 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-          >
-            <span class="material-symbols-outlined text-[16px]">{compatibleTestAllRunning ? 'progress_activity' : 'science'}</span>
-            {compatibleTestAllRunning ? `Testing ${compatibleTestSummary.total}/${compatibleRows.length}...` : 'Test all models'}
-          </button>
-          <button
-            type="button"
-            onclick={handleRemoveAllCompatibleModels}
-            disabled={compatibleRows.length === 0 || isRemovingCompatibleModels || compatibleTestAllRunning}
-            title="Remove all deletes this node's imported models and the aliases pointing at them; models that ship with the build stay"
-            class="inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-border bg-surface-2 px-3 text-xs font-medium text-text-main transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-500 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-          >
-            <span class="material-symbols-outlined text-[16px]">{isRemovingCompatibleModels ? 'progress_activity' : 'delete_sweep'}</span>
-            {isRemovingCompatibleModels ? 'Removing...' : 'Remove all models'}
-          </button>
-          <button
-            type="button"
-            onclick={handleAutoDisableDeadModels}
-            disabled={compatibleRows.length === 0}
-            title="Disable every model whose last probe failed or whose account is in cooldown. They stop appearing in /v1/models and every model picker, and leave the combos they were in."
-            class="inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-medium text-amber-600 transition-colors hover:bg-amber-500/20 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed dark:text-amber-400"
-          >
-            <span class="material-symbols-outlined text-[16px]">heart_broken</span>
-            Disable dead models
-          </button>
-        </div>
-        <p class="text-xs text-text-muted">Test all sends a real completion per model and consumes account quota.</p>
-        <p class="text-xs text-text-muted">Remove all deletes this node's imported models and the aliases pointing at them; models that ship with the build stay.</p>
-        {#if !canImportCompatible}
-          <p class="text-xs text-text-muted">Add a connection to enable importing models.</p>
-        {/if}
-      </div>
-      <!-- Toolbar: search / filter / batch selection over the rows below.
-           Same bordered panel as the registered branch, so the two lists
-           read as the same control surface rather than two inventions. -->
-      <div class="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface-2/40 p-2.5">
-        <ModelSearchBar bind:value={modelListFilter.query} onSearch={(q) => (modelListFilter = { ...modelListFilter, query: q })} />
-        <ModelFilterChips
-          filter={modelListFilter}
-          onChange={(f) => (modelListFilter = f)}
-          {availableCaps}
-        />
-        <ModelBatchBar
-          selection={currentSelection}
-          busy={compatibleTestAllRunning}
-          canDisable
-          canDelete={selectedRowsHaveCustom}
-          onToggleAll={handleToolbarToggleAll}
-          onTest={handleTestSelectedCompatibleModels}
-          onDisable={handleDisableSelectedModels}
-          onEnable={handleEnableSelectedModels}
-          onDelete={handleDeleteSelectedModels}
-          onClear={handleToolbarClearSelection}
-        />
-      </div>
-      {#if filteredRows.length === 0 && compatibleRows.length > 0}
-        <p class="text-xs text-text-muted">No models match the current search and filters.</p>
-      {/if}
-      {#if compatibleRows.length > 0}
-        <div class="flex flex-col gap-3">
-          {#each filteredRows as row (row.id)}
-            {@const level = resolveThinkingSuffix(row.id)}
-            {@const fullModelId = `${displayAlias()}/${row.id}${level ? `(${level})` : ''}`}
-            {@const tStatus = compatibleTestResults[row.id]}
-            {@const tError = compatibleTestErrors[row.id]}
-            {@const isTestingRow = compatibleTesting[row.id]}
-            <div class="flex items-start gap-3 p-3 rounded-lg border {tStatus === 'ok' ? 'border-green-500/40' : tStatus === 'blocked' ? 'border-amber-500/40' : tStatus === 'error' ? 'border-red-500/40' : 'border-border'} hover:bg-sidebar/50">
-              <input
-                type="checkbox"
-                checked={selectedModelIds.has(row.id)}
-                onchange={() => toggleModelSelected(row.id)}
-                class="mt-1.5 size-3.5 shrink-0 accent-brand-500 cursor-pointer"
-                aria-label="Select {row.id}"
-              />
-              <span
-                class="material-symbols-outlined text-base text-text-muted mt-0.5"
-                style={tStatus === 'ok' ? 'color:#22c55e' : tStatus === 'blocked' ? 'color:#f59e0b' : tStatus === 'error' ? 'color:#ef4444' : undefined}
-              >
-                {tStatus === 'ok' ? 'check_circle' : tStatus === 'blocked' ? 'schedule' : tStatus === 'error' ? 'cancel' : 'smart_toy'}
-              </span>
-              <div class="flex-1 min-w-0">
-                <p class="text-sm font-medium truncate">{row.id}</p>
-                <div class="flex items-center gap-1 mt-1 flex-wrap">
-                  <code class="max-w-[72vw] truncate text-xs text-text-muted font-mono bg-sidebar px-1.5 py-0.5 rounded sm:max-w-[360px]">{fullModelId}</code>
-                  <!-- Capability icons, mirroring the registered grid's row:
-                       the same model id can be imported into a compatible
-                       node, and a row that shows nothing there reads as a
-                       model with no capabilities at all. -->
-                  {#if row.caps.vision}
-                    <div class="relative inline-flex group/tt">
-                      <span class="material-symbols-outlined leading-none cursor-help text-text-muted/70" style="font-size: 12px;">visibility</span>
-                      <div class="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 w-max max-w-56 rounded px-2 py-1 text-[11px] leading-snug bg-gray-900 text-white opacity-0 group-hover/tt:opacity-100 transition-opacity duration-150 whitespace-normal shadow-lg">
-                        Vision — Supports image input
-                      </div>
-                    </div>
-                  {/if}
-                  {#if row.caps.reasoning}
-                    <div class="relative inline-flex group/tt">
-                      <span class="material-symbols-outlined leading-none cursor-help text-text-muted/70" style="font-size: 12px;">neurology</span>
-                      <div class="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 w-max max-w-56 rounded px-2 py-1 text-[11px] leading-snug bg-gray-900 text-white opacity-0 group-hover/tt:opacity-100 transition-opacity duration-150 whitespace-normal shadow-lg">
-                        Reasoning — Supports reasoning / thinking
-                      </div>
-                    </div>
-                  {/if}
-                  {#if row.caps.jailbreak}
-                    <div class="relative inline-flex group/tt">
-                      <span class="material-symbols-outlined leading-none cursor-help text-red-500/80" style="font-size: 12px;">local_fire_department</span>
-                      <div class="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 w-max max-w-56 rounded px-2 py-1 text-[11px] leading-snug bg-gray-900 text-white opacity-0 group-hover/tt:opacity-100 transition-opacity duration-150 whitespace-normal shadow-lg">
-                        Jailbreak — Uncensored / unrestricted
-                      </div>
-                    </div>
-                  {/if}
-                  <div class="relative group/btn">
-                    <button
-                      type="button"
-                      onclick={() => copyCompatibleModel(row.id)}
-                      class="p-0.5 hover:bg-sidebar rounded text-text-muted hover:text-primary cursor-pointer"
-                    >
-                      <span class="material-symbols-outlined text-sm">{copiedModelId === row.id ? 'check' : 'content_copy'}</span>
-                    </button>
-                    <span class="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 text-[10px] text-text-muted whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity">
-                      {copiedModelId === row.id ? 'Copied!' : 'Copy'}
-                    </span>
-                  </div>
-                  {#if providerConnections.length > 0}
-                    <div class="relative group/btn">
-                      <button
-                        type="button"
-                        onclick={() => handleTestCompatibleModel(row.id)}
-                        disabled={isTestingRow}
-                        class="p-0.5 hover:bg-sidebar rounded text-text-muted hover:text-primary transition-colors cursor-pointer"
-                      >
-                        <span class="material-symbols-outlined text-sm" style={isTestingRow ? 'animation: spin 1s linear infinite' : undefined}>
-                          {isTestingRow ? 'progress_activity' : 'science'}
-                        </span>
-                      </button>
-                      <span class="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 text-[10px] text-text-muted whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity">
-                        {isTestingRow ? 'Testing...' : 'Test'}
-                      </span>
-                    </div>
-                  {/if}
-                  {#if tStatus && compatibleTestLatency[row.id] !== undefined}
-                    <span class="text-xs text-text-muted font-mono">{compatibleTestLatency[row.id]} ms</span>
-                  {/if}
-                  <!-- Enable/disable this one row. A disabled row stops being
-                       published by /v1/models and disappears from the pickers,
-                       which is the difference between this and Delete: the row
-                       stays here, reversible, and the import that wrote it is
-                       left alone. -->
-                  <div class="relative group/btn">
-                    <button
-                      type="button"
-                      onclick={() => (row.disabled ? handleEnableModel(row.id) : handleDisableModel(row.id))}
-                      class="p-0.5 rounded text-text-muted transition-colors hover:text-primary cursor-pointer {row.disabled ? 'text-amber-500' : ''}"
-                      title={row.disabled ? 'Enable this model — it returns to /v1/models and the pickers' : 'Disable this model — it stops appearing in /v1/models and the pickers'}
-                    >
-                      <span class="material-symbols-outlined text-sm">{row.disabled ? 'visibility_off' : 'visibility'}</span>
-                    </button>
-                    <span class="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 text-[10px] text-text-muted whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity">
-                      {row.disabled ? 'Disabled — enable' : 'Disable'}
-                    </span>
-                  </div>
-                </div>
-                {#if row.disabled}
-                  <div class="mt-2 flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2.5 py-1.5 rounded-md border border-amber-500/20">
-                    <span class="material-symbols-outlined text-sm shrink-0 mt-0.5">visibility_off</span>
-                    <span class="font-medium leading-relaxed">Disabled — hidden from <code class="font-mono">/v1/models</code> and every model picker. The row stays here so you can enable it again.</span>
-                  </div>
-                {/if}
-                {#if tError}
-                  <div class="mt-2 flex items-start gap-1.5 text-xs text-red-500 bg-red-500/10 px-2.5 py-1.5 rounded-md border border-red-500/20">
-                    <span class="material-symbols-outlined text-sm shrink-0 mt-0.5">error</span>
-                    <span class="break-words font-medium leading-relaxed">{tError}</span>
-                  </div>
-                {/if}
-              </div>
-              <button
-                type="button"
-                onclick={() => handleDeleteCompatibleModel(row)}
-                class="p-1 hover:bg-red-50 rounded text-red-500 cursor-pointer"
-                title="Remove model"
-              >
-                <span class="material-symbols-outlined text-sm">delete</span>
-              </button>
-            </div>
-          {/each}
-        </div>
-      {/if}
-    </div>
-  </div>
-  {:else}
-  <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-6">
-    <!-- Header -->
-    <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex items-center gap-3">
-        <h2 class="text-lg font-semibold">Available Models</h2>
-        {#if modelDeprecationCount > 0}
-          <span
-            class="inline-flex items-center gap-1 rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning border border-warning/25"
-            title="These models were retired by the provider and cannot serve a request"
-          >
-            <span class="material-symbols-outlined text-[13px] leading-none" aria-hidden="true">error</span>
-            {modelDeprecationCount} deprecated
-          </span>
-        {/if}
-        {#if providerThinkingLevels}
-        <select
-          aria-label="Provider thinking mode"
-          title="Sets per-provider thinking override (and appends (level) suffix to copied model names when supported)"
-          value={thinkingLevel}
-          onchange={handleThinkingChange}
-          class="rounded-md border border-border bg-background px-2 py-1 text-xs focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 cursor-pointer"
-        >
-          {#each providerThinkingLevels as opt (opt)}
-            <option value={opt}>Thinking: {formatThinkingOptionLabel(opt)}</option>
-          {/each}
-        </select>
-        {/if}
-      </div>
-
-      <div class="flex gap-2">
-        <button
-          type="button"
-          onclick={handleToggleAllModels}
-          class="inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 ease-out cursor-pointer active:scale-[0.97] bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px]"
-        >
-          <span class="material-symbols-outlined text-[18px]">block</span>
-          {allDisabled ? 'Enable All' : 'Disable All'}
-        </button>
-      </div>
-    </div>
-
-    {#if activeModelTestError}
-      {@const isBlockedSeverity = checkAllSummary?.severity === 'blocked'}
-      {@const blockedCount = getBlockedModelIds(modelTestStatuses).length}
-      <div class="mb-3 flex items-start gap-2.5 rounded-lg border {isBlockedSeverity ? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400'} p-3 text-xs">
-        <span class="material-symbols-outlined shrink-0 text-base">{isBlockedSeverity ? 'schedule' : 'error'}</span>
-        <div class="flex-1 font-medium leading-relaxed flex items-center justify-between gap-2 flex-wrap">
-          <span>{activeModelTestError}</span>
-          {#if blockedCount > 0}
-            <button
-              type="button"
-              onclick={handleRetryBlockedModels}
-              disabled={isCheckingAll}
-              class="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-700 dark:text-amber-300 font-semibold text-xs cursor-pointer disabled:opacity-50"
-            >
-              Retry blocked ({blockedCount})
-            </button>
-          {/if}
-        </div>
-        <button
-          type="button"
-          onclick={() => { activeModelTestError = null; checkAllSummary = null; }}
-          class="hover:opacity-75 cursor-pointer shrink-0"
-          title="Dismiss"
-        >
-          <span class="material-symbols-outlined text-sm">close</span>
-        </button>
-      </div>
-    {/if}
-    {#if isFreePi && freePiConn}
-      <div class="mb-4">
-        <FreePiAdBanner connectionId={freePiConn.id} />
-        <div class="flex flex-wrap items-center gap-2 rounded-[10px] border border-border-subtle bg-surface-2 px-3 py-2">
-          <span class="material-symbols-outlined text-[16px] text-text-muted" aria-hidden="true">layers_clear</span>
-          <span class="text-[11px] text-text-muted">Clear this account's other sessions if a stale one blocks a request.</span>
-          <button type="button" onclick={clearFreePiSession} disabled={freePiResetBusy}
-            class="ml-auto shrink-0 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-text-main hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-50">
-            {freePiResetBusy ? 'Clearing…' : 'Clear session'}
-          </button>
-        </div>
-        {#if freePiResetResult}
-          <p class="mt-1 text-[11px] text-text-muted">{freePiResetResult}</p>
-        {/if}
-      </div>
-    {/if}
-    {#if isFreebuff}
-      <div class="mb-4">
-        {#if targetFreebuffConn}
-          <FreebuffAdBanner connectionId={targetFreebuffConn.id} />
-        {/if}
-        <FreebuffSessionBanner
-          session={freebuffSession}
-          isLoading={isLoadingSession}
-          expiresInMin={sessionExpiresInMin}
-          onRefresh={loadFreebuffSession}
-          models={visibleModels.map((m) => ({ id: m.id, name: m.name ?? m.id }))}
-          onSwitch={switchFreebuffModel}
-          connections={providerConnections.map((c) => {
-            const specific = c.providerSpecificData as Record<string, any> | undefined
-            return {
-              id: c.id,
-              name: formatEmailLabel(c.name || c.email || 'Freebuff Account', $emailPrivacy),
-              isActive: c.isActive === 1,
-              currentModel: freebuffSessions[c.id]?.currentModel || (specific?.freebuffModel as string) || (specific?.assignedModel as string),
-              status: freebuffSessions[c.id]?.status,
-            }
-          })}
-          selectedConnectionId={targetFreebuffConn?.id}
-          onSelectConnection={selectFreebuffAccount}
-        />
-      </div>
-    {/if}
-    <!-- Toolbar: search / filter / batch selection over the grid below.
-         One bordered panel instead of three loose blocks: the search field,
-         the two chip rows and the batch bar are one control surface, and
-         separating them made the grid look like it started twice. -->
-    <div class="mb-3 flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface-2/40 p-2.5">
-      <ModelSearchBar bind:value={modelListFilter.query} onSearch={(q) => (modelListFilter = { ...modelListFilter, query: q })} />
-      <ModelFilterChips filter={modelListFilter} onChange={(f) => (modelListFilter = f)} {availableCaps} />
-      <ModelBatchBar
-        selection={currentSelection}
-        busy={isCheckingAll}
-        canDisable
-        canDelete={selectedRowsHaveCustom}
-        onToggleAll={handleToolbarToggleAll}
-        onTest={handleTestSelectedModels}
-        onDisable={handleDisableSelectedModels}
-        onEnable={handleEnableSelectedModels}
-        onDelete={handleDeleteSelectedModels}
-        onClear={handleToolbarClearSelection}
-      />
-    </div>
-    {#if gridModels.length === 0 && allAvailableModels.length > 0}
-      <p class="mb-3 text-xs text-text-muted">No models match the current search and filters.</p>
-    {/if}
-    <!-- Models flex-wrap list matching upstream -->
-    <div class="flex flex-wrap gap-3">
-      {#each gridModels as model (model.id)}
-        {@const level = resolveThinkingSuffix(model.id)}
-        {@const fullModelId = `${displayAlias()}/${model.id}${level ? `(${level})` : ''}`}
-        {@const rowCaps = modelCaps[model.id] ?? model.caps}
-        {@const testStatus = modelTestStatuses[model.id]}
-        {@const isTestingThis = testStatus === 'testing'}
-        {@const isSessionActive = checkIsActiveSession(model.id)}
-        <div
-          class="group min-w-0 max-w-full rounded-lg border px-3 py-2 {testStatus === 'ok' ? 'border-green-500/40' : testStatus === 'blocked' ? 'border-amber-500/40' : testStatus === 'error' ? 'border-red-500/40' : 'border-border'} hover:bg-sidebar/50 transition-colors"
-        >
-          <div class="flex min-w-0 items-start gap-2 sm:items-center">
-            <input
-              type="checkbox"
-              checked={selectedModelIds.has(model.id)}
-              onchange={() => toggleModelSelected(model.id)}
-              class="mt-1 sm:mt-0 size-3.5 shrink-0 accent-brand-500 cursor-pointer"
-              aria-label="Select {model.id}"
-            />
-            <span class="material-symbols-outlined shrink-0 text-base text-text-muted">smart_toy</span>
-            <div class="flex min-w-0 flex-1 flex-col gap-1">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <code class="max-w-[72vw] truncate rounded bg-sidebar px-1.5 py-0.5 font-mono text-xs text-text-muted sm:max-w-[360px]">
-                  {fullModelId}
-                </code>
-                {#if rowCaps?.free}
-                  <span class="inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                    FREE
-                  </span>
-                {/if}
-                {#if isSessionActive}
-                  <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Active Session
-                  </span>
-                {/if}
-                <DeprecatedBadge provider={providerId} model={model.id} />
-              </div>
-              <span class="flex min-w-0 items-center text-[9px] gap-1 pl-1">
-                <span class="truncate text-[9px] italic text-text-muted/70">{model.name}</span>
-                <span class="inline-flex items-center gap-0.5">
-                  {#if rowCaps?.vision}
-                    <div class="relative inline-flex group/tt">
-                      <span class="material-symbols-outlined leading-none cursor-help text-text-muted/70" style="font-size: 12px;">visibility</span>
-                      <div class="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 w-max max-w-56 rounded px-2 py-1 text-[11px] leading-snug bg-gray-900 text-white opacity-0 group-hover/tt:opacity-100 transition-opacity duration-150 whitespace-normal shadow-lg">
-                        Vision — Supports image input
-                      </div>
-                    </div>
-                  {/if}
-                  {#if rowCaps?.reasoning}
-                    <div class="relative inline-flex group/tt">
-                      <span class="material-symbols-outlined leading-none cursor-help text-text-muted/70" style="font-size: 12px;">neurology</span>
-                      <div class="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 w-max max-w-56 rounded px-2 py-1 text-[11px] leading-snug bg-gray-900 text-white opacity-0 group-hover/tt:opacity-100 transition-opacity duration-150 whitespace-normal shadow-lg">
-                        Reasoning — Supports reasoning / thinking
-                      </div>
-                    </div>
-                  {/if}
-                  {#if rowCaps?.jailbreak}
-                    <div class="relative inline-flex group/tt">
-                      <span class="material-symbols-outlined leading-none cursor-help text-red-500/80" style="font-size: 12px;">local_fire_department</span>
-                      <div class="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 w-max max-w-56 rounded px-2 py-1 text-[11px] leading-snug bg-gray-900 text-white opacity-0 group-hover/tt:opacity-100 transition-opacity duration-150 whitespace-normal shadow-lg">
-                        Jailbreak — Uncensored / unrestricted
-                      </div>
-                    </div>
-                  {/if}
-                </span>
-              </span>
-            </div>
-              {#if modelTestErrors[model.id]}
-                <span class="text-[9px] {testStatus === 'blocked' ? 'text-amber-500 dark:text-amber-400' : 'text-red-500 dark:text-red-400'} font-medium pl-1 truncate max-w-[280px]" title={modelTestErrors[model.id]}>
-                  {modelTestErrors[model.id]}
-                </span>
-              {/if}
-
-            <!-- Test button -->
-            <div class="relative shrink-0 group/btn">
-              <button
-                type="button"
-                onclick={() => testModel(model.id)}
-                disabled={isTestingThis}
-                class="rounded p-0.5 text-text-muted transition-opacity hover:bg-sidebar hover:text-primary opacity-100 sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer"
-                title={modelTestErrors[model.id] || (testStatus === 'ok' ? 'Test Passed' : 'Test')}
-              >
-                {#if isTestingThis}
-                  <span class="material-symbols-outlined text-sm animate-spin text-primary">progress_activity</span>
-                {:else if testStatus === 'ok'}
-                  <span class="material-symbols-outlined text-sm text-green-500">check</span>
-                {:else if testStatus === 'blocked'}
-                  <span class="material-symbols-outlined text-sm text-amber-500">schedule</span>
-                {:else if testStatus === 'error'}
-                  <span class="material-symbols-outlined text-sm text-red-500">error</span>
-                {:else}
-                  <span class="material-symbols-outlined text-sm">science</span>
-                {/if}
-              </button>
-              <span class="pointer-events-none absolute mt-1 top-5 left-1/2 -translate-x-1/2 text-[10px] text-text-muted whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity z-20 bg-surface-2 px-1 rounded shadow border border-border">
-                {#if isTestingThis}
-                  Testing...
-                {:else if testStatus === 'ok'}
-                  Passed
-                {:else if testStatus === 'blocked'}
-                  {modelTestErrors[model.id] || 'Blocked — account in cooldown'}
-                {:else if testStatus === 'error'}
-                  {modelTestErrors[model.id] || 'Failed'}
-                {:else}
-                  Test
-                {/if}
-              </span>
-            </div>
-            <!-- Copy button -->
-            <div class="relative shrink-0 group/btn">
-              <button
-                type="button"
-                onclick={() => copyModelId(model.id)}
-                class="rounded p-0.5 text-text-muted hover:bg-sidebar hover:text-primary cursor-pointer"
-              >
-                {#if copiedModelId === model.id}
-                  <span class="material-symbols-outlined text-sm text-green-500">check</span>
-                {:else}
-                  <span class="material-symbols-outlined text-sm">content_copy</span>
-                {/if}
-              </button>
-              <span class="pointer-events-none absolute mt-1 top-5 left-1/2 -translate-x-1/2 text-[10px] text-text-muted whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity">
-                Copy
-              </span>
-            </div>
-
-            {#if model.isCustom}
-              <button
-                type="button"
-                onclick={() => {
-                  editingModel = providerCustomModels.find((c) => c.id === model.id) ?? null
-                  showAddCustomModelModal = !!editingModel
-                }}
-                class="shrink-0 rounded p-0.5 text-text-muted hover:bg-sidebar hover:text-primary cursor-pointer"
-                title="Edit model"
-              >
-                <span class="material-symbols-outlined text-sm">edit</span>
-              </button>
-            {/if}
-            <!-- Capability editor: works on registry models too, which have no
-                 custom row. Pinning a field here outranks every detection
-                 level, so it is the way to correct a model the tables get
-                 wrong without editing the catalog. -->
-            <button
-              type="button"
-              onclick={() => {
-                capsEditorProvider = providerId
-                capsEditorModel = model.id
-                showCapsEditor = true
-              }}
-              class="shrink-0 rounded p-0.5 text-text-muted hover:bg-sidebar hover:text-primary cursor-pointer"
-              title="Edit capabilities"
-            >
-              <span class="material-symbols-outlined text-sm">tune</span>
-            </button>
-            <!-- Disable button -->
-            <button
-              type="button"
-              onclick={() => (model.isCustom ? handleDeleteModel(model.id) : handleDisableModel(model.id))}
-              class="ml-auto rounded p-0.5 text-text-muted opacity-100 transition-opacity hover:bg-red-500/10 hover:text-red-500 sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer"
-              title={model.isCustom ? 'Delete this custom model' : 'Disable this model'}
-            >
-              <span class="material-symbols-outlined text-sm">close</span>
-            </button>
-            {#if testStatus === 'error'}
-              <!-- Unusable model: delete it. Custom models are removed from the
-                   store; built-in registry models are static, so those are
-                   disabled instead (the closest equivalent). -->
-              <button
-                type="button"
-                onclick={() => handleDeleteModel(model.id)}
-                class="rounded p-0.5 text-red-500 opacity-100 transition-opacity hover:bg-red-500/10 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer"
-                title={model.isCustom ? 'Delete unusable model' : 'Unusable — disable this registry model'}
-              >
-                <span class="material-symbols-outlined text-sm">delete</span>
-              </button>
-            {/if}
-          </div>
-        </div>
-      {/each}
-
-      <!-- Add Model button inside the same flex-wrap -->
-      <button
-        type="button"
-        onclick={() => {
-          editingModel = null
-          showAddCustomModelModal = true
-        }}
-        class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-primary/40 px-3 py-2 text-xs text-primary transition-colors hover:border-primary hover:bg-primary/5 sm:w-auto cursor-pointer"
-      >
-        <span class="material-symbols-outlined text-sm">add</span>
-        Add Model
-      </button>
-
-      {#if (providerId === 'cline' || providerId === 'clinepass' || providerId === 'qoder' || providerId === 'qoder-cn' || providerId === 'qoder-team' || providerId === 'commandcode' || providerId === 'commandcode-goat' || providerId === 'vercel-ai-gateway' || providerId === 'chutes' || providerId === 'nvidia' || providerId === 'ollama' || providerId === 'openrouter') && providerConnections.some((c) => c.isActive !== 0)}
-        <button
-          type="button"
-          onclick={handleImportLiveCatalogModels}
-          disabled={isImportingLiveCatalogModels}
-          class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-2 hover:bg-surface-3 px-3 py-2 text-xs text-text-main transition-colors sm:w-auto cursor-pointer disabled:opacity-50"
-        >
-          <span class="material-symbols-outlined text-sm {isImportingLiveCatalogModels ? 'animate-spin' : ''}">
-            {isImportingLiveCatalogModels ? 'progress_activity' : 'download'}
-          </span>
-          {isImportingLiveCatalogModels
-            ? 'Fetching...'
-            : providerId === 'qoder' || providerId === 'qoder-cn' || providerId === 'qoder-team'
-              ? 'Fetch Qoder Models'
-              : 'Import from /models'}
-        </button>
-      {/if}
-
-      {#if visibleModels.length > 0}
-        <button
-          type="button"
-          onclick={handleCheckAllModels}
-          disabled={isCheckingAll}
-          class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-2 hover:bg-surface-3 px-3 py-2 text-xs text-text-main transition-colors sm:w-auto cursor-pointer disabled:opacity-50"
-          title="Send a minimal request to every model and mark the ones that fail"
-        >
-          <span class="material-symbols-outlined text-sm">{isCheckingAll ? 'progress_activity' : 'troubleshoot'}</span>
-          {isCheckingAll
-            ? `Checking ${checkAllProgress.done}/${checkAllProgress.total}...`
-            : `Check All Models (${visibleModels.length})`}
-        </button>
-        <button
-          type="button"
-          onclick={handleAutoDisableDeadModels}
-          disabled={isCheckingAll}
-          class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 px-3 py-2 text-xs text-amber-600 transition-colors sm:w-auto cursor-pointer disabled:opacity-50 dark:text-amber-400"
-          title="Disable every model whose last probe failed or whose account is in cooldown. They stop appearing in /v1/models and every model picker, and leave the combos they were in."
-        >
-          <span class="material-symbols-outlined text-sm">heart_broken</span>
-          Disable dead models
-        </button>
-      {/if}
-
-      {#if canListLiveModels && providerConnections.some((c) => c.isActive !== 0)}
-        <button
-          type="button"
-          onclick={handleCheckLatestModels}
-          disabled={isCheckingLatest}
-          class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-2 hover:bg-surface-3 px-3 py-2 text-xs text-text-main transition-colors sm:w-auto cursor-pointer disabled:opacity-50"
-          title="Fetch the provider's live catalog and list models you have not added yet"
-        >
-          <span class="material-symbols-outlined text-sm">{isCheckingLatest ? 'progress_activity' : 'cached'}</span>
-          {isCheckingLatest ? 'Checking...' : 'Check Latest Models'}
-        </button>
-      {/if}
-
-      {#if providerConnections.some((c) => c.isActive !== 0)}
-        <button
-          type="button"
-          onclick={handleSyncModelDeprecations}
-          disabled={isSyncingModels}
-          class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-2 hover:bg-surface-3 px-3 py-2 text-xs text-text-main transition-colors sm:w-auto cursor-pointer disabled:opacity-50"
-          title="Re-read the provider's live catalog and clear the Deprecated badge from any model it still serves"
-        >
-          <span class="material-symbols-outlined text-sm {isSyncingModels ? 'animate-spin' : ''}">
-            {isSyncingModels ? 'progress_activity' : 'sync'}
-          </span>
-          {isSyncingModels ? 'Syncing...' : 'Sync Models'}
-        </button>
-      {/if}
-    </div>
-
-    {#if latestModels.length > 0 || latestError}
-      <div class="w-full mt-2 rounded-lg border border-border bg-surface-2 p-3">
-        {#if latestModels.length > 0}
-          <p class="text-xs text-text-muted mb-2">{latestModels.length} new model(s) not yet added:</p>
-          <div class="flex flex-col gap-1.5">
-            {#each latestModels as m (m.id)}
-              <div class="flex items-center gap-2">
-                <code class="flex-1 min-w-0 break-all sm:truncate text-xs font-mono bg-sidebar px-1.5 py-1 rounded">{m.id}</code>
-                <button
-                  type="button"
-                  onclick={() => handleAddLatestModel(m.id, m.name)}
-                  class="shrink-0 inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-primary hover:bg-primary/10 border border-primary/40 cursor-pointer"
-                >
-                  <span class="material-symbols-outlined text-[13px]">add</span>
-                  Add
-                </button>
-              </div>
-            {/each}
-          </div>
-        {:else}
-          <p class="text-xs text-text-muted">{latestError}</p>
-        {/if}
-      </div>
-    {/if}
-    <!-- Suggested models from provider API — show only models not yet added -->
-    {#if suggestedNotAdded.length > 0}
-      <div class="w-full mt-2">
-        <p class="text-xs text-text-muted mb-2">Suggested free models (≥200k context):</p>
-        <div class="flex flex-wrap gap-2">
-          {#each suggestedNotAdded as m (m.id)}
-            <button
-              type="button"
-              onclick={() => submitAddCustomModel(m.id)}
-              class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-black/10 dark:border-white/10 text-xs text-text-muted hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-colors cursor-pointer"
-              title={m.contextLength ? `${m.name || m.id} · ${Math.round(m.contextLength / 1000)}k ctx` : (m.name || m.id)}
-            >
-              <span class="material-symbols-outlined text-[13px]">add</span>
-              {m.id.split('/').pop()}
-            </button>
-          {/each}
-        </div>
-      </div>
-    {/if}
-
-    <!-- Disabled Models pills -->
-    {#if disabledModelIds.length > 0}
-      <div class="w-full mt-4">
-        <p class="text-xs text-text-muted mb-2">Disabled models ({disabledModelIds.length}):</p>
-        <div class="flex flex-wrap gap-2">
-          {#each disabledModelIds as dId}
-            <button
-              type="button"
-              onclick={() => handleEnableModel(dId)}
-              class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-black/10 dark:border-white/10 text-xs text-text-muted hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-colors cursor-pointer"
-            >
-              <span class="material-symbols-outlined text-[13px]">add</span>
-              {dId.split('/').pop()}
-            </button>
-          {/each}
-        </div>
-      </div>
-    {/if}
-  </div>
-  {/if}
+  <!-- 4. Models Card -->
+  <AvailableModelsSection
+    {isCompatibleNode}
+    {isAnthropicCompatibleNode}
+    {providerId}
+    {providerThinkingLevels}
+    {thinkingLevel}
+    onThinkingChange={handleThinkingChange}
+    {emailPrivacy}
+    {newCompatibleModel}
+    onNewCompatibleModelInput={(v) => (newCompatibleModel = v)}
+    {newCompatibleModelsPlan}
+    {isAddingCompatibleModel}
+    onAddCompatibleModel={handleAddCompatibleModel}
+    {canImportCompatible}
+    {isImportingCompatibleModels}
+    onImportCompatibleModels={handleImportCompatibleModels}
+    {compatibleRows}
+    {compatibleTestAllRunning}
+    {compatibleTestSummary}
+    onTestAllCompatibleModels={handleTestAllCompatibleModels}
+    {isRemovingCompatibleModels}
+    onRemoveAllCompatibleModels={handleRemoveAllCompatibleModels}
+    onAutoDisableDeadModels={handleAutoDisableDeadModels}
+    {filteredRows}
+    {modelListFilter}
+    onModelListFilterChange={(f) => (modelListFilter = f)}
+    {availableCaps}
+    {currentSelection}
+    {selectedRowsHaveCustom}
+    onToolbarToggleAll={handleToolbarToggleAll}
+    onTestSelectedCompatibleModels={handleTestSelectedCompatibleModels}
+    onTestSelectedModels={handleTestSelectedModels}
+    onDisableSelectedModels={handleDisableSelectedModels}
+    onEnableSelectedModels={handleEnableSelectedModels}
+    onDeleteSelectedModels={handleDeleteSelectedModels}
+    onToolbarClearSelection={handleToolbarClearSelection}
+    {resolveThinkingSuffix}
+    {displayAlias}
+    {compatibleTestResults}
+    {compatibleTestErrors}
+    {compatibleTesting}
+    {selectedModelIds}
+    onToggleModelSelected={toggleModelSelected}
+    onTestCompatibleModel={handleTestCompatibleModel}
+    {compatibleTestLatency}
+    onEnableModel={handleEnableModel}
+    onDisableModel={handleDisableModel}
+    onDeleteCompatibleModel={handleDeleteCompatibleModel}
+    {modelDeprecationCount}
+    onToggleAllModels={handleToggleAllModels}
+    {allDisabled}
+    {activeModelTestError}
+    onDismissModelTestError={() => { activeModelTestError = null; checkAllSummary = null }}
+    {checkAllSummary}
+    {modelTestStatuses}
+    {isCheckingAll}
+    onRetryBlockedModels={handleRetryBlockedModels}
+    {isFreePi}
+    {freePiConn}
+    {freePiResetBusy}
+    onClearFreePiSession={clearFreePiSession}
+    {freePiResetResult}
+    {isFreebuff}
+    {targetFreebuffConn}
+    {freebuffSession}
+    {isLoadingSession}
+    {sessionExpiresInMin}
+    onLoadFreebuffSession={loadFreebuffSession}
+    {visibleModels}
+    onSwitchFreebuffModel={switchFreebuffModel}
+    {providerConnections}
+    {freebuffSessions}
+    onSelectFreebuffAccount={selectFreebuffAccount}
+    {gridModels}
+    {allAvailableModels}
+    {modelCaps}
+    {modelTestErrors}
+    {checkIsActiveSession}
+    {copiedModelId}
+    onTestModel={testModel}
+    onCopyModelId={copyModelId}
+    onEditCustomModel={(model) => {
+      editingModel = providerCustomModels.find((c) => c.id === model.id) ?? null
+      showAddCustomModelModal = !!editingModel
+    }}
+    onOpenCapsEditor={(pid, modelId) => {
+      capsEditorProvider = pid
+      capsEditorModel = modelId
+      showCapsEditor = true
+    }}
+    onDeleteModel={handleDeleteModel}
+    onAddModelClick={() => {
+      editingModel = null
+      showAddCustomModelModal = true
+    }}
+    showLiveCatalogImport={(providerId === 'cline' || providerId === 'clinepass' || providerId === 'qoder' || providerId === 'qoder-cn' || providerId === 'qoder-team' || providerId === 'commandcode' || providerId === 'commandcode-goat' || providerId === 'vercel-ai-gateway' || providerId === 'chutes' || providerId === 'nvidia' || providerId === 'ollama' || providerId === 'openrouter') && providerConnections.some((c) => c.isActive !== 0)}
+    {isImportingLiveCatalogModels}
+    onImportLiveCatalogModels={handleImportLiveCatalogModels}
+    isQoderLike={providerId === 'qoder' || providerId === 'qoder-cn' || providerId === 'qoder-team'}
+    {isCheckingLatest}
+    {checkAllProgress}
+    onCheckAllModels={handleCheckAllModels}
+    {canListLiveModels}
+    onCheckLatestModels={handleCheckLatestModels}
+    {isSyncingModels}
+    onSyncModelDeprecations={handleSyncModelDeprecations}
+    {latestModels}
+    {latestError}
+    onAddLatestModel={handleAddLatestModel}
+    {suggestedNotAdded}
+    onSubmitAddCustomModel={submitAddCustomModel}
+    {disabledModelIds}
+  />
 </div>
 
 <!-- Modals -->
@@ -5592,493 +4084,90 @@
 {/if}
 
 <!-- 1. Risk Notice Modal -->
-{#if showRiskNoticeModal}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div
-      class="absolute inset-0 bg-black/50 backdrop-blur-[2px] fade-in"
+<Modal isOpen={showRiskNoticeModal} onClose={() => (showRiskNoticeModal = false)} title="Risk Notice" size="sm">
+  <p class="text-xs text-red-600 dark:text-yellow-400 leading-relaxed">
+    ⚠️ Risk Notice: This provider uses a subscription/OAuth session not officially licensed for proxy/router use. Account may be restricted or banned. Use at your own risk.
+  </p>
+  {#snippet footer()}
+    <Button
+      variant="secondary"
+      size="sm"
       onclick={() => (showRiskNoticeModal = false)}
-      role="presentation"
-    ></div>
-    <div class="relative w-full bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-elev)] fade-in max-w-md p-6">
-      <div class="flex items-center justify-between pb-3 border-b border-border-subtle mb-4">
-        <h2 class="text-lg font-semibold text-text-main">Risk Notice</h2>
-        <button
-          type="button"
-          onclick={() => (showRiskNoticeModal = false)}
-          class="p-1 rounded text-text-muted hover:text-text-main cursor-pointer"
-        >
-          <span class="material-symbols-outlined text-lg">close</span>
-        </button>
-      </div>
-      <p class="text-xs text-red-600 dark:text-yellow-400 leading-relaxed mb-6">
-        ⚠️ Risk Notice: This provider uses a subscription/OAuth session not officially licensed for proxy/router use. Account may be restricted or banned. Use at your own risk.
-      </p>
-      <div class="flex gap-2 justify-end">
-        <button
-          type="button"
-          onclick={() => (showRiskNoticeModal = false)}
-          class="px-3 py-1.5 text-xs font-semibold rounded-[8px] bg-surface-2 hover:bg-surface-3 text-text-main border border-border cursor-pointer"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onclick={confirmRiskAndProceed}
-          class="px-3 py-1.5 text-xs font-semibold rounded-[8px] bg-red-600 hover:bg-red-700 text-white shadow-sm cursor-pointer"
-        >
-          I Understand, Continue
-        </button>
-      </div>
-    </div>
-  </div>
-{/if}
+    >
+      Cancel
+    </Button>
+    <Button
+      variant="danger"
+      size="sm"
+      onclick={confirmRiskAndProceed}
+    >
+      I Understand, Continue
+    </Button>
+  {/snippet}
+</Modal>
 
 <!-- 2. OAuth / Antigravity Connect Modal -->
-{#if showOAuthModal}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div
-        class="absolute inset-0 bg-black/50 backdrop-blur-[2px] fade-in"
-        onclick={closeOAuthModal}
-        role="presentation"
-      ></div>
-    <div class="relative w-full bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-elev)] fade-in max-w-lg p-6">
-      <div class="flex items-center justify-between pb-3 border-b border-border-subtle mb-4">
-        <h2 class="text-lg font-semibold text-text-main">Connect {providerName}</h2>
-        <button
-          type="button"
-          onclick={closeOAuthModal}
-          class="p-1 rounded text-text-muted hover:text-text-main cursor-pointer"
-        >
-          <span class="material-symbols-outlined text-lg">close</span>
-        </button>
-      </div>
-      {#if providerId === 'kiro' && !kiroMethod && !deviceUserCode}
-        <p class="text-sm text-text-muted mb-3">Choose your authentication method:</p>
-        <div class="space-y-2 mb-4">
-          <button type="button" onclick={() => { kiroMethod = 'builder-id'; startKiroDeviceFlow('builder-id') }} disabled={isConnecting} class="w-full p-3 text-left border border-border rounded-lg hover:bg-sidebar transition-colors disabled:opacity-50 cursor-pointer">
-            <div class="flex items-start gap-3">
-              <span class="material-symbols-outlined text-primary mt-0.5">shield</span>
-              <div class="flex-1"><h3 class="font-semibold text-sm mb-0.5">AWS Builder ID</h3><p class="text-xs text-text-muted">Recommended. Free AWS account, device-code flow.</p></div>
-            </div>
-          </button>
-          <button type="button" onclick={() => { kiroMethod = 'idc' }} class="w-full p-3 text-left border border-border rounded-lg hover:bg-sidebar transition-colors cursor-pointer">
-            <div class="flex items-start gap-3">
-              <span class="material-symbols-outlined text-primary mt-0.5">business</span>
-              <div class="flex-1"><h3 class="font-semibold text-sm mb-0.5">AWS IAM Identity Center</h3><p class="text-xs text-text-muted">Enterprise with your organization start URL.</p></div>
-            </div>
-          </button>
-          <button type="button" onclick={() => { kiroMethod = 'api-key' }} class="w-full p-3 text-left border border-border rounded-lg hover:bg-sidebar transition-colors cursor-pointer">
-            <div class="flex items-start gap-3">
-              <span class="material-symbols-outlined text-primary mt-0.5">key</span>
-              <div class="flex-1"><h3 class="font-semibold text-sm mb-0.5">API Key</h3><p class="text-xs text-text-muted">Long-lived headless Kiro/CodeWhisperer key.</p></div>
-            </div>
-          </button>
-          <button type="button" onclick={() => { kiroMethod = 'social-google'; startKiroSocial('google') }} disabled={isConnecting} class="w-full p-3 text-left border border-border rounded-lg hover:bg-sidebar transition-colors disabled:opacity-50 cursor-pointer">
-            <div class="flex items-start gap-3">
-              <span class="material-symbols-outlined text-primary mt-0.5">account_circle</span>
-              <div class="flex-1"><h3 class="font-semibold text-sm mb-0.5">Google Account</h3><p class="text-xs text-text-muted">Log in with Google, paste callback manually.</p></div>
-            </div>
-          </button>
-          <button type="button" onclick={() => { kiroMethod = 'social-github'; startKiroSocial('github') }} disabled={isConnecting} class="w-full p-3 text-left border border-border rounded-lg hover:bg-sidebar transition-colors disabled:opacity-50 cursor-pointer">
-            <div class="flex items-start gap-3">
-              <span class="material-symbols-outlined text-primary mt-0.5">code</span>
-              <div class="flex-1"><h3 class="font-semibold text-sm mb-0.5">GitHub Account</h3><p class="text-xs text-text-muted">Log in with GitHub, paste callback manually.</p></div>
-            </div>
-          </button>
-          <button type="button" onclick={() => { kiroMethod = 'import' }} class="w-full p-3 text-left border border-border rounded-lg hover:bg-sidebar transition-colors cursor-pointer">
-            <div class="flex items-start gap-3">
-              <span class="material-symbols-outlined text-primary mt-0.5">file_upload</span>
-              <div class="flex-1"><h3 class="font-semibold text-sm mb-0.5">Import Token</h3><p class="text-xs text-text-muted">Paste refresh token from Kiro IDE.</p></div>
-            </div>
-          </button>
-          <button type="button" onclick={() => { kiroMethod = 'import-cli-proxy' }} class="w-full p-3 text-left border border-border rounded-lg hover:bg-sidebar transition-colors cursor-pointer">
-            <div class="flex items-start gap-3">
-              <span class="material-symbols-outlined text-primary mt-0.5">data_object</span>
-              <div class="flex-1"><h3 class="font-semibold text-sm mb-0.5">Import CLIProxyAPI JSON</h3><p class="text-xs text-text-muted">external_idp auth JSON (Microsoft login).</p></div>
-            </div>
-          </button>
-        </div>
-      {/if}
-      {#if providerId === 'kiro' && kiroMethod === 'idc' && !deviceUserCode}
-        <div class="space-y-3 p-3 border border-border rounded-md bg-sidebar/50 mb-4">
-          <div>
-            <p class="text-xs font-medium mb-1">IDC Start URL <span class="text-red-500">*</span></p>
-            <input bind:value={kiroIdcStartUrl} placeholder="https://your-org.awsapps.com/start" class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono" />
-          </div>
-          <div>
-            <p class="text-xs font-medium mb-1">AWS Region</p>
-            <input bind:value={kiroIdcRegion} placeholder="us-east-1" class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono" />
-          </div>
-          <div class="flex gap-2">
-            <button type="button" onclick={() => { kiroMethod = null }} class="px-3 py-1.5 text-xs rounded-md border border-border bg-surface-2 hover:bg-surface-3 cursor-pointer">Back</button>
-            <button type="button" onclick={() => startKiroDeviceFlow('idc')} disabled={isConnecting || !kiroIdcStartUrl.trim()} class="px-3 py-1.5 text-xs font-semibold rounded-md bg-primary text-white disabled:opacity-50 cursor-pointer">{isConnecting ? 'Connecting…' : 'Continue'}</button>
-          </div>
-        </div>
-      {/if}
-      {#if providerId === 'kiro' && kiroMethod === 'api-key'}
-        <div class="space-y-3 p-3 border border-border rounded-md bg-sidebar/50 mb-4">
-          <input bind:value={kiroApiKey} type="password" placeholder="Kiro / CodeWhisperer API key" class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono" />
-          <input bind:value={kiroApiKeyRegion} placeholder="Region (default us-east-1)" class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono" />
-          <div class="flex gap-2">
-            <button type="button" onclick={() => { kiroMethod = null }} class="px-3 py-1.5 text-xs rounded-md border border-border bg-surface-2 hover:bg-surface-3 cursor-pointer">Back</button>
-            <button type="button" onclick={submitKiroApiKey} disabled={isConnecting} class="px-3 py-1.5 text-xs font-semibold rounded-md bg-primary text-white disabled:opacity-50 cursor-pointer">{isConnecting ? 'Saving…' : 'Save'}</button>
-          </div>
-        </div>
-      {/if}
-      {#if providerId === 'kiro' && kiroMethod === 'import'}
-        <div class="space-y-3 p-3 border border-border rounded-md bg-sidebar/50 mb-4">
-          <button type="button" onclick={startKiroAutoImport} disabled={isConnecting} class="w-full py-1.5 text-xs font-semibold rounded-[8px] bg-surface-2 hover:bg-surface-3 border border-border disabled:opacity-50 cursor-pointer">{isConnecting ? 'Reading…' : 'Auto-detect from this host'}</button>
-          <input bind:value={kiroRefreshToken} placeholder="Refresh token (aorAAAAAG…)" class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono" />
-          <div class="flex gap-2">
-            <button type="button" onclick={() => { kiroMethod = null }} class="px-3 py-1.5 text-xs rounded-md border border-border bg-surface-2 hover:bg-surface-3 cursor-pointer">Back</button>
-            <button type="button" onclick={submitKiroImport} disabled={isConnecting} class="px-3 py-1.5 text-xs font-semibold rounded-md bg-primary text-white disabled:opacity-50 cursor-pointer">{isConnecting ? 'Importing…' : 'Import'}</button>
-          </div>
-        </div>
-      {/if}
-      {#if providerId === 'kiro' && kiroMethod === 'import-cli-proxy'}
-        <div class="space-y-3 p-3 border border-border rounded-md bg-sidebar/50 mb-4">
-          <textarea bind:value={kiroCliProxyJson} rows={4} placeholder="Paste CLIProxyAPI auth JSON (external_idp)" class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono"></textarea>
-          <div class="flex gap-2">
-            <button type="button" onclick={() => { kiroMethod = null }} class="px-3 py-1.5 text-xs rounded-md border border-border bg-surface-2 hover:bg-surface-3 cursor-pointer">Back</button>
-            <button type="button" onclick={submitKiroCliProxyImport} disabled={isConnecting} class="px-3 py-1.5 text-xs font-semibold rounded-md bg-primary text-white disabled:opacity-50 cursor-pointer">{isConnecting ? 'Importing…' : 'Import'}</button>
-          </div>
-        </div>
-      {/if}
-      {#if providerId === 'kiro' && (kiroMethod === 'social-google' || kiroMethod === 'social-github')}
-        <div class="space-y-3 p-3 border border-border rounded-md bg-sidebar/50 mb-4">
-          {#if kiroSocialAuthUrl}
-            <p class="text-xs text-text-muted">Open this URL, log in, then paste the callback URL (kiro://…) below:</p>
-            <div class="flex gap-2">
-              <input readonly value={kiroSocialAuthUrl} class="flex-1 px-2.5 py-1.5 text-xs border border-border rounded-md bg-background text-text-muted select-all font-mono" />
-              <button type="button" onclick={() => window.open(kiroSocialAuthUrl, '_blank')} class="px-3 py-1.5 text-xs font-semibold rounded-md border border-border bg-surface-2 hover:bg-surface-3 cursor-pointer">Open</button>
-            </div>
-          {/if}
-          <input bind:value={kiroSocialCallback} placeholder="kiro://kiro.kiroAgent/authenticate-success?code=…" class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono" />
-          <div class="flex gap-2">
-            <button type="button" onclick={() => { kiroMethod = null; kiroSocialAuthUrl = ''; kiroSocialCodeVerifier = '' }} class="px-3 py-1.5 text-xs rounded-md border border-border bg-surface-2 hover:bg-surface-3 cursor-pointer">Back</button>
-            <button type="button" onclick={submitKiroSocialCallback} disabled={isConnecting} class="px-3 py-1.5 text-xs font-semibold rounded-md bg-primary text-white disabled:opacity-50 cursor-pointer">{isConnecting ? 'Exchanging…' : 'Exchange code'}</button>
-          </div>
-        </div>
-      {/if}
-      {#if providerId !== 'kiro' || kiroMethod || deviceUserCode}
-      <div class="flex items-center gap-2 px-3 py-2 border border-border rounded-lg bg-sidebar/50 mb-4">
-        <span class="material-symbols-outlined text-base text-primary animate-spin">progress_activity</span>
-        <span class="text-sm">
-          {providerId === 'freebuff'
-            ? 'Waiting for Freebuff authorization… (auto-polling active)'
-            : deviceUserCode
-              ? `Waiting for device authorization… (auto-check every ${deviceInterval}s)`
-              : 'Waiting for popup authorization…'}
-        </span>
-      </div>
+<OAuthConnectModal
+  isOpen={showOAuthModal}
+  onClose={closeOAuthModal}
+  {providerName}
+  {providerId}
+  {isClineOAuth}
+  {isConnecting}
+  {isPollingDevice}
+  {oauthError}
+  bind:oauthAuthUrl
+  {copiedAuthUrl}
+  bind:callbackInput
+  {deviceUserCode}
+  {deviceInterval}
+  bind:autoclawCaptchaHost
+  {autoclawCaptchaBusy}
+  bind:specialToken
+  bind:specialExtra
+  bind:specialBaseUrl
+  bind:gitlabBaseUrl
+  bind:gitlabClientId
+  bind:gitlabClientSecret
+  {kiroMethod}
+  bind:kiroIdcStartUrl
+  bind:kiroIdcRegion
+  bind:kiroApiKey
+  bind:kiroApiKeyRegion
+  bind:kiroRefreshToken
+  bind:kiroCliProxyJson
+  {kiroSocialAuthUrl}
+  bind:kiroSocialCallback
+  {dashboardCallback}
+  onSetKiroMethod={(m) => (kiroMethod = m)}
+  onStartKiroDeviceFlow={startKiroDeviceFlow}
+  onStartKiroSocial={startKiroSocial}
+  onSubmitKiroApiKey={submitKiroApiKey}
+  onStartKiroAutoImport={startKiroAutoImport}
+  onSubmitKiroImport={submitKiroImport}
+  onSubmitKiroCliProxyImport={submitKiroCliProxyImport}
+  onSubmitKiroSocialCallback={submitKiroSocialCallback}
+  onCursorAutoImportNow={cursorAutoImportNow}
+  onCopyAuthUrl={copyAuthUrl}
+  onPollDeviceOnce={pollDeviceOnce}
+  onSubmitManualCallback={submitManualCallback}
+  onStopOAuthFlow={stopOAuthFlow}
+/>
 
-      <div class="flex items-center gap-3 my-3">
-        <div class="flex-1 h-px bg-border"></div>
-        <span class="text-xs text-text-muted uppercase tracking-wider">
-          {providerId === 'freebuff'
-            ? 'Authorization link & manual check'
-            : isClineOAuth
-              ? 'Log in via Cline, then paste the callback'
-              : oauthAuthUrl
-                ? 'Or paste callback URL manually'
-                : 'Manual token import'}
-        </span>
-        <div class="flex-1 h-px bg-border"></div>
-      </div>
-
-      <div class="space-y-4">
-        {#if providerId === 'autoclaw'}
-          <div
-            bind:this={autoclawCaptchaHost}
-            class="min-h-[40px]"
-            aria-label="AutoClaw security verification"
-          ></div>
-          {#if autoclawCaptchaBusy}
-            <p class="text-xs text-text-muted">Completing security verification…</p>
-          {/if}
-        {/if}
-        {#if providerId === 'cursor'}
-          <div class="space-y-2 p-3 border border-border rounded-md bg-sidebar/50">
-            <p class="text-[11px] text-text-muted">Get it from Cursor IDE's <span class="font-mono">state.vscdb</span> (<span class="font-mono">cursorAuth/accessToken</span> + <span class="font-mono">storage.serviceMachineId</span>):</p>
-            <input
-              bind:value={specialToken}
-              placeholder="Access token (cursorAuth/accessToken)"
-              class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono"
-            />
-            <input
-              bind:value={specialExtra}
-              placeholder="Machine ID (storage.serviceMachineId)"
-              class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono"
-            />
-            <button
-              type="button"
-              onclick={cursorAutoImportNow}
-              disabled={isConnecting}
-              class="w-full py-1.5 text-xs font-semibold rounded-[8px] bg-surface-2 hover:bg-surface-3 text-text-main border border-border disabled:opacity-50 cursor-pointer"
-            >
-              {isConnecting ? 'Reading…' : 'Auto-import from Cursor on this host'}
-            </button>
-          </div>
-        {/if}
-        {#if providerId === 'gitlab'}
-          <div class="space-y-2 p-3 border border-border rounded-md bg-sidebar/50">
-            <p class="text-[11px] text-text-muted">Or use a Personal Access Token (in addition to the OAuth login above):</p>
-            <input
-              bind:value={specialToken}
-              type="password"
-              placeholder="GitLab PAT (scope api, read_user)"
-              class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono"
-            />
-            <input
-              bind:value={specialBaseUrl}
-              placeholder="Base URL (default https://gitlab.com)"
-              class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono"
-            />
-          </div>
-        {/if}
-        {#if providerId === 'iflow'}
-          <div class="space-y-2 p-3 border border-border rounded-md bg-sidebar/50">
-            <p class="text-[11px] text-text-muted">Or use a platform.iflow.cn cookie (in addition to the OAuth login above):</p>
-            <input
-              bind:value={specialToken}
-              placeholder="Cookie (must contain BXAuth=...)"
-              class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono"
-            />
-          </div>
-        {/if}
-        {#if deviceUserCode}
-          <div class="p-3 border border-border rounded-md bg-sidebar/50 text-center">
-            <p class="text-[11px] text-text-muted mb-1">Enter this code on the login page that opened:</p>
-            <p class="text-2xl font-mono font-bold tracking-[0.3em] text-text-main select-all">{deviceUserCode}</p>
-          </div>
-        {/if}
-        {#if oauthAuthUrl}
-          <div>
-            <p class="text-sm font-medium mb-1">Step 1: Open this URL in your browser</p>
-          <div class="flex gap-2">
-            <input
-              readonly
-              value={oauthAuthUrl}
-              class="flex-1 px-2.5 py-1.5 text-xs border border-border rounded-md bg-background text-text-muted select-all font-mono"
-            />
-            <button
-              type="button"
-              onclick={() => window.open(oauthAuthUrl, '_blank')}
-              class="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-md border border-border bg-surface-2 hover:bg-surface-3 text-text-main cursor-pointer"
-            >
-              <span class="material-symbols-outlined text-sm">open_in_new</span>
-              Open
-            </button>
-            <button
-              type="button"
-              onclick={copyAuthUrl}
-              class="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-md border border-border bg-surface-2 hover:bg-surface-3 text-text-main cursor-pointer"
-            >
-              <span class="material-symbols-outlined text-sm">{copiedAuthUrl ? 'check' : 'content_copy'}</span>
-              {copiedAuthUrl ? 'Copied' : 'Copy'}
-            </button>
-          </div>
-        </div>
-        {/if}
-
-        {#if providerId === 'gitlab'}
-          <div class="grid grid-cols-1 gap-2 p-3 border border-border rounded-md bg-sidebar/50 mb-1">
-            <p class="text-[11px] text-text-muted">Self-hosted GitLab / own OAuth app (optional — defaults to gitlab.com without a client):</p>
-            <input
-              bind:value={gitlabBaseUrl}
-              placeholder="Base URL (default https://gitlab.com)"
-              class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono"
-            />
-            <div class="grid grid-cols-2 gap-2">
-              <input
-                bind:value={gitlabClientId}
-                placeholder="OAuth Client ID"
-                class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono"
-              />
-              <input
-                bind:value={gitlabClientSecret}
-                type="password"
-                placeholder="OAuth Client Secret"
-                class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono"
-              />
-            </div>
-          </div>
-        {/if}
-        {#if !deviceUserCode}
-        <div>
-          <p class="text-sm font-medium mb-1">
-            {providerId === 'freebuff'
-              ? 'Step 2: Finish in the browser / paste URL / Code / Token'
-              : isClineOAuth
-                ? 'Step 2: Paste the callback URL here'
-                : oauthAuthUrl
-                  ? 'Step 2: Paste the callback URL here'
-                  : 'Manual token import (no browser login for this provider)'}
-          </p>
-          <input
-            bind:value={callbackInput}
-            placeholder={providerId === 'freebuff'
-              ? 'https://freebuff.com/onboard?auth_code=... or paste authToken'
-              : `${dashboardCallback()}?code=...&state=...`}
-            class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono"
-          />
-          <p class="text-[11px] text-text-muted mt-1">
-            {providerId === 'freebuff'
-              ? 'If the browser lands on /onboard, finish onboarding in the Freebuff tab, then paste the URL above or click Check & Connect.'
-              : isClineOAuth
-                ? 'Log in via the Cline tab that opened — the connection completes automatically. If it fails, copy the redirect URL (containing code=...) here and click Connect.'
-                : oauthAuthUrl
-                  ? 'Complete the login in the browser tab — the connection completes automatically. If it fails, copy the full URL from the browser here.'
-                  : 'Paste the access token here, then click Connect.'}
-          </p>
-        </div>
-        {/if}
-
-        {#if oauthError}
-          <p class="text-xs text-red-500">{oauthError}</p>
-        {/if}
-
-        <div class="flex gap-2 pt-2">
-          <button
-            type="button"
-            onclick={() => {
-              if (deviceUserCode) {
-                pollDeviceOnce()
-              } else {
-                submitManualCallback()
-              }
-            }}
-            disabled={isConnecting || isPollingDevice}
-            class="flex-1 py-1.5 text-xs font-semibold rounded-[8px] bg-brand-500 hover:bg-brand-600 text-white shadow-sm disabled:opacity-50 cursor-pointer"
-          >
-            {isConnecting || isPollingDevice ? 'Checking…' : deviceUserCode ? 'Check now' : providerId === 'freebuff' ? 'Check & Connect' : 'Connect'}
-          </button>
-          <button
-            type="button"
-            onclick={() => {
-              showOAuthModal = false
-              stopDevicePoll()
-              if (freebuffPollTimer) {
-                clearInterval(freebuffPollTimer)
-                freebuffPollTimer = null
-              }
-              isAuthorizingFreebuff = false
-            }}
-            class="flex-1 py-1.5 text-xs font-semibold rounded-[8px] bg-surface-2 hover:bg-surface-3 text-text-main border border-border cursor-pointer"
-          >
-            Cancel
-          </button>
-        </div>
-      </div>
-      {/if}
-    </div>
-  </div>
-{/if}
-
-<!-- 3. Apply Proxy Modal -->
-{#if showApplyProxyModal}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div
-      class="absolute inset-0 bg-black/50 backdrop-blur-[2px] fade-in"
-      onclick={cancelApplyProxy}
-      role="presentation"
-    ></div>
-    <div class="relative flex max-h-[85vh] w-full flex-col bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-elev)] fade-in max-w-lg">
-      <div class="flex shrink-0 items-center justify-between px-6 pt-5 pb-3 border-b border-border-subtle">
-        <h2 class="text-lg font-semibold text-text-main">
-          Apply Proxy ({providerConnections.length} connections)
-        </h2>
-        <button
-          type="button"
-          onclick={cancelApplyProxy}
-          disabled={isApplyingProxy}
-          aria-label="Close"
-          class="p-1 rounded text-text-muted hover:text-text-main disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-        >
-          <span class="material-symbols-outlined text-lg">close</span>
-        </button>
-      </div>
-
-      <!-- The pool list scrolls on its own. With 100+ imported pools an
-           unbounded list grew this centred panel past the viewport, which
-           clipped the title and every action above the fold. -->
-      <div class="min-h-0 flex-1 space-y-2 overflow-y-auto custom-scrollbar px-6 py-4">
-        <button
-          type="button"
-          onclick={handleApplyProxyRotate}
-          disabled={isApplyingProxy || activeProxyPools.length === 0}
-          class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left border border-border hover:bg-surface-2 transition-colors disabled:opacity-50 cursor-pointer"
-        >
-          <span class="material-symbols-outlined text-primary text-lg">sync_alt</span>
-          <div>
-            <div class="text-xs font-medium text-text-main">One-to-one (rotate)</div>
-            <div class="text-[11px] text-text-muted">Distribute active proxy pools round-robin</div>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onclick={() => handleApplyProxyPool(null)}
-          disabled={isApplyingProxy}
-          class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left border border-border hover:bg-surface-2 transition-colors cursor-pointer"
-        >
-          <span class="material-symbols-outlined text-red-500 text-lg">link_off</span>
-          <div>
-            <div class="text-xs font-medium text-text-main">None (unbind all)</div>
-            <div class="text-[11px] text-text-muted">Remove proxy pool from connections</div>
-          </div>
-        </button>
-
-        <input
-          type="search"
-          bind:value={proxyPoolSearch}
-          placeholder="Filter {proxyPools.length} pools by name or URL"
-          disabled={isApplyingProxy}
-          class="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs text-text-main placeholder:text-text-muted focus:border-primary focus:outline-none disabled:opacity-50"
-        />
-
-        {#each filteredProxyPools as pool}
-          <button
-            type="button"
-            onclick={() => handleApplyProxyPool(pool.id)}
-            disabled={isApplyingProxy || !pool.isActive}
-            class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left border border-border hover:bg-surface-2 transition-colors disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-          >
-            <span class="material-symbols-outlined text-text-muted text-lg">lan</span>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2">
-                <div class="text-xs font-medium text-text-main truncate">{pool.name}</div>
-                {#if !pool.isActive}
-                  <span class="text-[10px] text-text-muted">(inactive)</span>
-                {/if}
-              </div>
-              <div class="text-[11px] text-text-muted break-all sm:truncate">{pool.proxyUrl}</div>
-            </div>
-          </button>
-        {:else}
-          <p class="py-6 text-center text-xs text-text-muted">No proxy pool matches “{proxyPoolSearch}”.</p>
-        {/each}
-      </div>
-
-      <div class="flex shrink-0 items-center justify-between gap-3 px-6 py-4 border-t border-border-subtle">
-        <p class="text-xs text-text-muted" aria-live="polite">
-          {#if isApplyingProxy}
-            Applying {applyProxyDone} / {providerConnections.length}…
-          {:else}
-            {filteredProxyPools.length} of {proxyPools.length} pools
-          {/if}
-        </p>
-        <button
-          type="button"
-          onclick={cancelApplyProxy}
-          class="px-3 py-1.5 text-xs font-semibold rounded-[8px] bg-surface-2 hover:bg-surface-3 text-text-main border border-border cursor-pointer"
-        >
-          {isApplyingProxy ? 'Stop' : 'Cancel'}
-        </button>
-      </div>
-    </div>
-  </div>
-{/if}
+<ApplyProxyModal
+  isOpen={showApplyProxyModal}
+  onClose={cancelApplyProxy}
+  connectionCount={providerConnections.length}
+  {isApplyingProxy}
+  activeProxyPoolsCount={activeProxyPools.length}
+  onApplyProxyRotate={handleApplyProxyRotate}
+  onApplyProxyPool={handleApplyProxyPool}
+  {proxyPoolSearch}
+  onProxyPoolSearchInput={(v) => (proxyPoolSearch = v)}
+  {filteredProxyPools}
+  proxyPoolsCount={proxyPools.length}
+  {applyProxyDone}
+/>
 
 <!-- 4. Edit Connection Modal -->
 {#if editingConnection}

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { api, type APIKey, type JailbreakDoc, type JailbreakMatch } from '../../api/client'
   import Button from '../../lib/ui/Button.svelte'
+  import Combobox from '../../lib/ui/Combobox.svelte'
+  import Input from '../../lib/ui/Input.svelte'
 
   // Which scope a column resolved under, and the answer the resolver returned
   // for it. `error` is per column so one failing scope does not blank the
@@ -141,27 +143,30 @@
   <div class="flex flex-wrap items-end gap-3">
     <label class="block space-y-1.5">
       <span class="text-xs text-text-muted">API key</span>
-      <select
-        bind:value={keyId}
-        aria-label="API key to resolve as"
-        class="min-w-[220px] px-3 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs outline-none focus:border-brand-500"
-      >
-        <option value="">Global scope only — no key</option>
-        {#each keys as k (k.id)}
-          <option value={k.id}>{k.name || k.keyDisplay || k.id}</option>
-        {/each}
-      </select>
+      <Combobox
+        value={keyId}
+        ariaLabel="API key to resolve as"
+        size="sm"
+        class="min-w-[220px]"
+        options={[
+          { value: '', label: 'Global scope only — no key' },
+          ...keys.map((k) => ({ value: k.id, label: k.name || k.keyDisplay || k.id })),
+        ]}
+        onChange={(v) => (keyId = v)}
+      />
     </label>
     <label class="block space-y-1.5">
       <span class="text-xs text-text-muted">Model id</span>
-      <input
+      <Input
         type="text"
+        size="sm"
         bind:value={modelId}
         list="jailbreak-model-catalog"
         placeholder="providerx/deepseek-4-pro"
-        aria-label="Model id to resolve"
+        ariaLabel="Model id to resolve"
         onkeydown={(e) => e.key === 'Enter' && void resolve()}
-        class="min-w-[240px] px-3 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs font-code placeholder:text-text-subtle outline-none focus:border-brand-500"
+        class="min-w-[240px]"
+        inputClass="font-code"
       />
     </label>
     <Button variant="primary" size="sm" onclick={() => void resolve()} disabled={resolving} icon="troubleshoot">

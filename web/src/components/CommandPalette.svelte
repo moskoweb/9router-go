@@ -7,6 +7,9 @@
   // between two keypresses, which reads as lag on the small hardware this
   // gateway serves; one deliberate pass does not.
   import Modal from '../lib/ui/Modal.svelte'
+  import Button from '../lib/ui/Button.svelte'
+  import IconButton from '../lib/ui/IconButton.svelte'
+  import Input from '../lib/ui/Input.svelte'
   import { searchPalette, type PaletteGroup, type PaletteRow } from '../lib/commandPalette'
   import { NAV_ORDER } from '../lib/nav'
   import { isNavEntryPinned, togglePinnedNavEntry } from '../lib/navFavorites.svelte'
@@ -28,7 +31,6 @@
   let rows = $state<PaletteRow[]>([])
   let total = $state(0)
   let activeIndex = $state(0)
-  let inputEl = $state<HTMLInputElement | null>(null)
 
   // Editing the query retires the results on screen: they answer the previous
   // question, and leaving them up reads as a search that ran on its own. The
@@ -60,7 +62,10 @@
     // The input is already in the DOM — the modal renders it the moment it
     // opens — so the focus is taken on the next frame rather than through
     // onMount, which belongs to component init and not to a state change.
-    requestAnimationFrame(() => inputEl?.focus())
+    // `Input.svelte` exposes no bindable element ref, so the native focus
+    // lookup by id (same pattern as LoginView.svelte's password field) is
+    // used instead of a hand-rolled <input>.
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('#command-palette-search')?.focus())
   })
 
   function runSearch() {
@@ -108,30 +113,19 @@
 <Modal {isOpen} {onClose} title="Search" icon="search" size="lg">
   <div class="space-y-3">
     <div class="flex items-center gap-2">
-      <div class="relative flex-1">
-        <span
-          class="material-symbols-outlined pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-text-subtle"
-          >search</span
-        >
-        <input
-          bind:this={inputEl}
-          bind:value={draft}
-          onkeydown={handleKeydown}
-          type="text"
-          placeholder="Search models, providers, pages and settings…"
-          aria-label="Search query"
-          class="w-full rounded-lg border border-border bg-bg pl-8 pr-3 py-2 text-sm text-text-main placeholder:text-text-subtle focus:border-brand-500 focus:outline-none"
-        />
-      </div>
-      <button
-        type="button"
-        onclick={runSearch}
-        disabled={!draft.trim()}
-        class="flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-2 text-xs font-bold text-white transition hover:bg-brand-600 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-      >
-        <span class="material-symbols-outlined text-[16px]">search</span>
+      <Input
+        id="command-palette-search"
+        type="text"
+        icon="search"
+        bind:value={draft}
+        onkeydown={handleKeydown}
+        placeholder="Search models, providers, pages and settings…"
+        ariaLabel="Search query"
+        class="flex-1"
+      />
+      <Button variant="primary" size="md" icon="search" onclick={runSearch} disabled={!draft.trim()}>
         Search
-      </button>
+      </Button>
     </div>
 
     <p class="text-[11px] text-text-subtle">
@@ -178,18 +172,15 @@
                 >
               </button>
               {#if row.group === 'nav'}
-                <button
-                  type="button"
-                  onclick={() => pinRow(row)}
-                  title={isNavEntryPinned(row.id.slice('nav:'.length))
+                <IconButton
+                  icon={isNavEntryPinned(row.id.slice('nav:'.length)) ? 'star' : 'star_outline'}
+                  label={isNavEntryPinned(row.id.slice('nav:'.length))
                     ? 'Unpin from the sidebar'
                     : 'Pin to the sidebar'}
-                  class="shrink-0 rounded p-1 text-text-subtle transition-colors hover:text-brand-500 cursor-pointer"
-                >
-                  <span class="material-symbols-outlined text-[16px]"
-                    >{isNavEntryPinned(row.id.slice('nav:'.length)) ? 'star' : 'star_outline'}</span
-                  >
-                </button>
+                  size="sm"
+                  onclick={() => pinRow(row)}
+                  class="shrink-0"
+                />
               {/if}
             </div>
           </li>

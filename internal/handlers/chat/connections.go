@@ -339,6 +339,16 @@ func (h *ChatHandler) getBestConnectionWithContext(ctx context.Context, provider
 		if conn.Provider != provider {
 			return nil, nil, fmt.Errorf("connection %s belongs to provider %s, not %s", connectionID, conn.Provider, provider)
 		}
+		// A client-supplied x-connection-id pin must not be a way around this
+		// key's connection allowlist: without this check, a key scoped to
+		// connA could still reach connB by naming it directly.
+		allowedConns, allowErr := h.filterConnectionsByAccess(requestKeyFromContext(ctx), []*models.ProviderConnection{conn})
+		if allowErr != nil {
+			return nil, nil, fmt.Errorf("connection access policy unavailable: %w", allowErr)
+		}
+		if len(allowedConns) == 0 {
+			return nil, nil, fmt.Errorf("connection %s is not permitted for this API key", connectionID)
+		}
 		// Upstream resolves the pin inside availableConnections
 		// (src/sse/services/auth.js:143-148), so a disabled or model-locked
 		// row never matches and the request falls through to the configured
@@ -382,13 +392,13 @@ func (h *ChatHandler) getBestConnectionWithContext(ctx context.Context, provider
 	}
 
 	if conn == nil {
-		connections, queryErr := h.Repo.ProviderConnectionsForRequest(ctx, provider, true)
+		connections, queryErr := h.eligibleConnectionsForRequest(ctx, provider, true)
 		if queryErr != nil {
 			return nil, nil, fmt.Errorf("failed to query connections for %s: %w", provider, queryErr)
 		}
 		if len(connections) == 0 {
 			if fallbackProvider, ok := CredentialFallbacks[provider]; ok {
-				fallbackConns, fallbackErr := h.Repo.ProviderConnectionsForRequest(ctx, fallbackProvider, true)
+				fallbackConns, fallbackErr := h.eligibleConnectionsForRequest(ctx, fallbackProvider, true)
 				if fallbackErr == nil && len(fallbackConns) > 0 {
 					connections = fallbackConns
 				}
@@ -1555,6 +1565,20 @@ func (h *ChatHandler) applyConnectionStrategy(conns []*models.ProviderConnection
 		// still running, so a long streaming reply keeps its key out of the
 		// next pick (see leastbusy.go).
 		return leastBusy.order(conns)
+
+	case "expiry-urgency":
+		// Burn the account closest to losing its 7-day quota at reset first,
+		// for ordinary (non-combo) account rotation. This is the real-dispatch
+		// equivalent of the expiry-first COMBO strategy (expiry_first.go),
+		// which only reorders a combo's model fallback chain and never runs
+		// for a plain rotation between accounts of one provider. See
+		// connection_urgency.go for the shared scoring this reuses.
+		return orderConnectionsByQuotaUrgency(conns, time.Now(), IsWeeklyQuotaWindow)
+
+	case "session-urgency":
+		// Same idea as expiry-urgency, scoped to the 5-hour session window
+		// instead of the weekly one.
+		return orderConnectionsByQuotaUrgency(conns, time.Now(), IsSessionQuotaWindow)
 
 	default:
 		// "none", "fallback", or empty: keep DB priority order

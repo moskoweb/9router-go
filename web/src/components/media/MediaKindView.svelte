@@ -5,6 +5,7 @@
   import { hasAnyNodeLimitPatch } from '../../lib/node-limits'
   import type { ProviderNodeLimitsPatch } from '../../api/client'
   import Badge from '../../lib/ui/Badge.svelte'
+  import Button from '../../lib/ui/Button.svelte'
   import Card from '../../lib/ui/Card.svelte'
   import AddCompatibleNodeModal from '../connections/AddCompatibleNodeModal.svelte'
   import MediaProviderCard from './MediaProviderCard.svelte'
@@ -148,24 +149,14 @@
     {#if isEmbedding || supportsCombo}
       <div class="flex items-center justify-end gap-2">
         {#if supportsCombo}
-          <button
-            type="button"
-            onclick={handleCreateCombo}
-            class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-surface border border-border hover:bg-surface-2 text-text-main text-xs font-medium transition-colors cursor-pointer shadow-sm"
-          >
-            <span class="material-symbols-outlined text-sm">add</span>
+          <Button variant="secondary" size="sm" icon="add" onclick={handleCreateCombo}>
             Create Combo
-          </button>
+          </Button>
         {/if}
         {#if isEmbedding}
-          <button
-            type="button"
-            onclick={() => (showCustomModal = true)}
-            class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer shadow-sm"
-          >
-            <span class="material-symbols-outlined text-sm">add</span>
+          <Button variant="primary" size="sm" icon="add" onclick={() => (showCustomModal = true)}>
             Add Custom Embedding
-          </button>
+          </Button>
         {/if}
       </div>
     {/if}

@@ -193,12 +193,14 @@ describe('proxy pool add dialog', () => {
     async () => {
       // Before #224 these were two modals behind two buttons. Opening Batch
       // Import has to land on the Bulk Add tab of the one dialog, not a second
-      // window with its own title.
+      // window with its own title. ui-reform-I migrated this pill strip to
+      // SegmentedControl (bits-ui RadioGroup), so the option is a `role="radio"`
+      // with `aria-checked`, not a `role="tab"` with `aria-selected`.
       await pickProxyAction(page, 'Batch Import')
 
-      const bulkTab = page.getByRole('tab', { name: 'Bulk Add' })
+      const bulkTab = page.getByRole('radio', { name: 'Bulk Add' })
       await bulkTab.waitFor()
-      expect(await bulkTab.getAttribute('aria-selected')).toBe('true')
+      expect(await bulkTab.getAttribute('aria-checked')).toBe('true')
       await page.getByRole('button', { name: 'Cancel' }).click()
     },
     SLOW,
@@ -209,8 +211,8 @@ describe('proxy pool add dialog', () => {
     async () => {
       await pickProxyAction(page, 'Add Proxy Pool')
 
-      const singleTab = page.getByRole('tab', { name: 'Single' })
-      expect(await singleTab.getAttribute('aria-selected')).toBe('true')
+      const singleTab = page.getByRole('radio', { name: 'Single' })
+      expect(await singleTab.getAttribute('aria-checked')).toBe('true')
       await page.getByPlaceholder('Office Proxy').waitFor()
       await page.getByRole('button', { name: 'Cancel' }).click()
     },
@@ -221,13 +223,13 @@ describe('proxy pool add dialog', () => {
     'switching tabs swaps the form without reopening the dialog',
     async () => {
       await pickProxyAction(page, 'Add Proxy Pool')
-      await page.getByRole('tab', { name: 'Bulk Add' }).click()
+      await page.getByRole('radio', { name: 'Bulk Add' }).click()
       // The bulk half is a pasted list, not a form: the proxy URL field must be
       // gone, and the Import button present.
       await page.getByRole('button', { name: 'Import', exact: true }).waitFor()
       expect(await page.getByPlaceholder('http://127.0.0.1:7897').count()).toBe(0)
 
-      await page.getByRole('tab', { name: 'Single' }).click()
+      await page.getByRole('radio', { name: 'Single' }).click()
       await page.getByPlaceholder('http://127.0.0.1:7897').waitFor()
       await page.getByRole('button', { name: 'Cancel' }).click()
     },

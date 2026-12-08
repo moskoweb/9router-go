@@ -32,6 +32,33 @@ func SettingsKey(provider string) string { return provider + "AutoPing" }
 type Config struct {
 	Connections map[string]bool
 	Schedules   map[string]*Schedule
+	// ResetWeekdays is the operator-declared weekly quota reset day per
+	// connection (connID -> weekday, 0=Sunday..6=Saturday; nil = undeclared).
+	// It is NOT part of the settings blob ParseConfig reads: the weekday lives
+	// on the providerConnections row, not in settings. A plain
+	// ConfigSourceFromSettings leaves this nil; ConfigSourceWithResetWeekdays
+	// is the decorator that fills it in from the connections table so the
+	// scheduler's Tick can order same-tick pings by reset urgency.
+	ResetWeekdays map[string]*int
+}
+
+// ResetWeekdayLookup resolves one provider's connection->weekday map in a
+// single batch call, so a tick with N connections costs one query per
+// provider rather than one per connection.
+type ResetWeekdayLookup func(provider string) map[string]*int
+
+// ConfigSourceWithResetWeekdays decorates a base ConfigSource so its Config
+// also carries ResetWeekdays, read from lookup. The base source stays
+// unmodified: this only adds the one field it never reads from settings.
+func ConfigSourceWithResetWeekdays(base ConfigSource, lookup ResetWeekdayLookup) ConfigSource {
+	if base == nil || lookup == nil {
+		return base
+	}
+	return func(provider string) Config {
+		cfg := base(provider)
+		cfg.ResetWeekdays = lookup(provider)
+		return cfg
+	}
 }
 
 // ErrBadShape reports a payload whose fields are not the ones this key holds.

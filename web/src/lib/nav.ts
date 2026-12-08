@@ -90,6 +90,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { kind: 'link', id: 'security', label: 'Security', icon: 'shield_lock' },
       { kind: 'link', id: 'jailbreak', label: 'Persona', icon: 'masks' },
       PLANS_LINK,
+      { kind: 'link', id: 'pricing', label: 'Pricing', icon: 'payments' },
     ],
   },
   {
@@ -119,6 +120,7 @@ export const NAV_GROUPS: NavGroup[] = [
       // entry that must never disappear — so it is the final row, out of the
       // way of the delete/arrange gestures above it.
       { kind: 'link', id: 'console-log', label: 'Console Log', icon: 'terminal' },
+      { kind: 'link', id: 'translator-workbench', label: 'Translator Workbench', icon: 'sync_alt' },
       { kind: 'link', id: 'settings', label: 'Settings', icon: 'settings' },
     ],
   },
@@ -193,7 +195,14 @@ export const NAV_PRESETS: NavPresetDef[] = [
     hint: 'No media surfaces, no CLI, Skills or console tooling',
     visible: NAV_ORDER.filter(
       (id) =>
-        !['media-providers', 'cli-tools', 'skills', 'console-log', 'plans'].includes(id)
+        ![
+          'media-providers',
+          'cli-tools',
+          'skills',
+          'console-log',
+          'translator-workbench',
+          'plans',
+        ].includes(id)
     ),
   },
   {

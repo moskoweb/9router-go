@@ -123,7 +123,7 @@ func (h *ChatHandler) comboEntrySendable(ctx context.Context, modelInfo *ModelIn
 	conns, ok := cache[modelInfo.Provider]
 	if !ok {
 		var err error
-		conns, err = h.Repo.ProviderConnectionsForRequest(ctx, modelInfo.Provider, true)
+		conns, err = h.eligibleConnectionsForRequest(ctx, modelInfo.Provider, true)
 		if err != nil {
 			// An unreadable table is not evidence that the entry cannot run:
 			// let the loop find out, which keeps this predicate from turning a
@@ -132,7 +132,7 @@ func (h *ChatHandler) comboEntrySendable(ctx context.Context, modelInfo *ModelIn
 		}
 		if len(conns) == 0 {
 			if fallbackProvider, has := CredentialFallbacks[modelInfo.Provider]; has {
-				conns, _ = h.Repo.ProviderConnectionsForRequest(ctx, fallbackProvider, true)
+				conns, _ = h.eligibleConnectionsForRequest(ctx, fallbackProvider, true)
 			}
 		}
 		cache[modelInfo.Provider] = conns

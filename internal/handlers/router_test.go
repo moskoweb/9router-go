@@ -355,6 +355,49 @@ func TestConsoleLogsRoutesUseDashboardSessionGate(t *testing.T) {
 	}
 }
 
+// TestTranslatorWorkbenchRoutesUseDashboardSessionGate proves the four
+// workbench routes mounted by SetupTranslatorWorkbenchRoutes (reached through
+// the real SetupServerRouter wiring, not a handler built by hand) share the
+// console-log gate: an anonymous caller and a caller holding a valid engine
+// API key are both refused, and requireLogin=false admits the open local
+// dashboard the same way it does for the console log viewer.
+func TestTranslatorWorkbenchRoutesUseDashboardSessionGate(t *testing.T) {
+	database, cleanup := setupTestDB(t)
+	defer cleanup()
+	repo := db.NewRepo(database)
+	r := chi.NewRouter()
+	SetupServerRouter(r, repo, nil)
+
+	anonymous := httptest.NewRequest(http.MethodGet, "/api/translator/load?file=1_req_client.json", nil)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, anonymous)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous workbench request status = %d", rec.Code)
+	}
+
+	if _, err := database.Exec(`INSERT INTO apiKeys (id, key, name, isActive, createdAt) VALUES ('workbench-test', 'test-api-key', 'test', 1, '2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatalf("seed key: %v", err)
+	}
+	keyReq := httptest.NewRequest(http.MethodGet, "/api/translator/load?file=1_req_client.json", nil)
+	keyReq.Header.Set("Authorization", "Bearer test-api-key")
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, keyReq)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("engine key workbench request status = %d, want 401 (engine keys must never unlock the workbench)", rec.Code)
+	}
+
+	// requireLogin=false matches upstream's permissive dashboard guard.
+	if err := repo.UpdateSettingsRaw(map[string]any{"requireLogin": false}); err != nil {
+		t.Fatalf("update settings: %v", err)
+	}
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/translator/load?file=1_req_client.json", nil))
+	// Not yet saved: the gate passes and the handler itself answers 404.
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("open dashboard workbench request status = %d, want 404 (gate passed, file not yet saved): %s", rec.Code, rec.Body.String())
+	}
+}
+
 // TestSetupServerRouter_ModelTestDashboardSession — POST /api/models/test is a
 // dashboard endpoint (upstream src/app/api/models/test/route.js behind
 // dashboardGuard): a valid login session must pass the guard, an anonymous
@@ -557,6 +600,106 @@ func TestSetupServerRouter_CORSPreflightOptionsRoutes(t *testing.T) {
 				t.Errorf("GET %s Access-Control-Allow-Origin = %q, want *", path, got)
 			}
 		})
+	}
+}
+
+// TestSetupServerRouter_MITMEnableDisableRequireAdminAuth pins the security
+// scope for this phase: /api/mitm/enable and /api/mitm/disable bind :443,
+// write /etc/hosts, and install a root CA, so they must sit behind the exact
+// same gate as /api/version/shutdown and /api/version/update — a valid
+// dashboard session or the local CLI token, never an anonymous caller and
+// never a plain client API key.
+//
+// Deliberately does NOT authenticate against this router: SetupServerRouter
+// wires /api/mitm/enable|disable to the process-wide media.NewMITMHandler()
+// singleton, which wraps the REAL mitm.Manager (binds :443, writes
+// /etc/hosts, touches the system CA trust store). Letting a request with
+// valid credentials reach that handler in a unit test would perform those
+// real side effects on whatever host runs `go test` — this already happened
+// once while developing this test and had to be cleaned up by hand. Every
+// assertion below is rejected by RequireAdminAuth before the handler ever
+// runs, so the real manager is never invoked. The "valid session reaches the
+// handler" half of this contract is covered instead by
+// TestMITMHandler_RequireAdminAuth_SessionReachesFakeManager in
+// internal/handlers/media, which mounts the same middleware over a
+// fake-backed handler that never touches the network, the filesystem, or a
+// trust store.
+func TestSetupServerRouter_MITMEnableDisableRequireAdminAuth(t *testing.T) {
+	t.Setenv("JWT_SECRET", "router-test-secret")
+
+	database, cleanup := setupTestDB(t)
+	defer cleanup()
+
+	repo := db.NewRepo(database)
+	r := chi.NewRouter()
+	SetupServerRouter(r, repo, nil)
+
+	for _, path := range []string{"/api/mitm/enable", "/api/mitm/disable"} {
+		t.Run(path, func(t *testing.T) {
+			// 1. Anonymous caller: rejected 401.
+			anonRec := httptest.NewRecorder()
+			r.ServeHTTP(anonRec, httptest.NewRequest(http.MethodPost, path, nil))
+			if anonRec.Code != http.StatusUnauthorized {
+				t.Fatalf("anonymous POST %s status = %d, want 401: %s", path, anonRec.Code, anonRec.Body.String())
+			}
+
+			// 2. A plain client API key is not enough — RequireAdminAuth
+			// rejects it exactly like it rejects one on shutdown/update.
+			apiKeyReq := httptest.NewRequest(http.MethodPost, path, nil)
+			apiKeyReq.Header.Set("Authorization", "Bearer sk-test-client-key")
+			apiKeyRec := httptest.NewRecorder()
+			r.ServeHTTP(apiKeyRec, apiKeyReq)
+			if apiKeyRec.Code != http.StatusUnauthorized {
+				t.Fatalf("client API key POST %s status = %d, want 401: %s", path, apiKeyRec.Code, apiKeyRec.Body.String())
+			}
+
+			// 3. A tampered/garbage CLI token header is not enough either —
+			// presence alone must never authenticate.
+			bogusReq := httptest.NewRequest(http.MethodPost, path, nil)
+			bogusReq.Header.Set(auth.CLITokenHeader, "not-the-real-token")
+			bogusRec := httptest.NewRecorder()
+			r.ServeHTTP(bogusRec, bogusReq)
+			if bogusRec.Code != http.StatusUnauthorized {
+				t.Fatalf("bogus CLI token POST %s status = %d, want 401: %s", path, bogusRec.Code, bogusRec.Body.String())
+			}
+		})
+	}
+}
+
+// TestSetupServerRouter_MITMStatusIsADashboardRead pins that GET
+// /api/mitm/status sits on the standard dashboard-auth group (a session, the
+// CLI token, or an API key with requireLogin on) rather than the stricter
+// admin-only group enable/disable use — it only reads state, it mutates
+// nothing.
+func TestSetupServerRouter_MITMStatusIsADashboardRead(t *testing.T) {
+	t.Setenv("JWT_SECRET", "router-test-secret")
+
+	database, cleanup := setupTestDB(t)
+	defer cleanup()
+
+	repo := db.NewRepo(database)
+	r := chi.NewRouter()
+	SetupServerRouter(r, repo, nil)
+
+	anonRec := httptest.NewRecorder()
+	r.ServeHTTP(anonRec, httptest.NewRequest(http.MethodGet, "/api/mitm/status", nil))
+	if anonRec.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous GET /api/mitm/status status = %d, want 401: %s", anonRec.Code, anonRec.Body.String())
+	}
+
+	token, err := auth.Sign("router-test-secret", time.Now())
+	if err != nil {
+		t.Fatalf("sign session token: %v", err)
+	}
+	sess := httptest.NewRequest(http.MethodGet, "/api/mitm/status", nil)
+	sess.AddCookie(&http.Cookie{Name: auth.CookieName, Value: token})
+	sessRec := httptest.NewRecorder()
+	r.ServeHTTP(sessRec, sess)
+	if sessRec.Code != http.StatusOK {
+		t.Fatalf("session-authenticated GET /api/mitm/status status = %d, want 200: %s", sessRec.Code, sessRec.Body.String())
+	}
+	if !strings.Contains(sessRec.Body.String(), "mitmDir") {
+		t.Errorf("expected mitmDir in status response, got %s", sessRec.Body.String())
 	}
 }
 

@@ -71,9 +71,14 @@ describe('explicit custom model type', () => {
     expect(compiledModal()).toContain("if ($.get(modelType) === 'llm')")
   })
 
+  // ui-reform-B: the native <select> became lib/ui/Select.svelte (a bits-ui
+  // wrapper), so the disabled condition is now computed into a $derived and
+  // passed as the component's `disabled` prop rather than assigned to a DOM
+  // element directly. The condition itself — editing, saving, bulkSaving, or
+  // a test in flight — is unchanged; only how Svelte wires it to the control is.
   it('locks the selector while a save or a test is in flight', () => {
     expect(compiledModal()).toContain(
-      "select.disabled = !!editing() || $.get(saving) || $.get(bulkSaving) || $.get(testStatus) === 'testing';",
+      "$.derived(() => !!editing() || $.get(saving) || $.get(bulkSaving) || $.get(testStatus) === 'testing');",
     )
   })
 

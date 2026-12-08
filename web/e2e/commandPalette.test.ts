@@ -57,7 +57,7 @@ describe('Search palette', () => {
     await page.waitForTimeout(300)
     expect(await page.locator('ul[role="listbox"] li').count()).toBe(0)
 
-    await page.locator('.fixed.inset-0.z-50 button:has-text("Search")').click()
+    await page.getByRole('dialog', { name: 'Search' }).getByRole('button', { name: 'Search', exact: true }).click()
     await page.waitForTimeout(400)
     expect(await page.locator('ul[role="listbox"] li').count()).toBeGreaterThan(0)
   }, SLOW)

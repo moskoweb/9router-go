@@ -10,8 +10,13 @@
   import Pagination from './Pagination.svelte'
   import Button from '../lib/ui/Button.svelte'
   import Card from '../lib/ui/Card.svelte'
+  import Input from '../lib/ui/Input.svelte'
   import Modal from '../lib/ui/Modal.svelte'
   import Toggle from '../lib/ui/Toggle.svelte'
+  import Select from '../lib/ui/Select.svelte'
+  import Combobox from '../lib/ui/Combobox.svelte'
+  import IconButton from '../lib/ui/IconButton.svelte'
+  import SegmentedControl from '../lib/ui/SegmentedControl.svelte'
   import JailbreakPlayground from './jailbreak/JailbreakPlayground.svelte'
 import JailbreakKeyScope from './jailbreak/JailbreakKeyScope.svelte'
 import JailbreakTester from './jailbreak/JailbreakTester.svelte'
@@ -196,8 +201,6 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
   let bulkArmModelsLoading = $state(false)
   let bulkArmPicked = $state<Set<string>>(new Set())
   let bulkArmPresetId = $state('')
-  let bulkArmPresetSearch = $state('')
-  let bulkArmPresetDropdownOpen = $state(false)
   let bulkArmSaving = $state(false)
   let bulkArmStatus = $state('')
   // Import log rendered as one line per file, so a 34-file import reads like a
@@ -443,9 +446,6 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
     bindModalOpen = true
     bindError = ''
     bindingEditId = ''
-    // Reopening shows the current selection, not a stale search string.
-    bindPresetSearch = ''
-    bindPresetDropdownOpen = false
   }
   // The live model catalog, loaded once and shared by two consumers: the
   // bulk-arm picker's list and index, and the page-level datalist the
@@ -496,29 +496,6 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
   $effect(() => {
     if (bindModalOpen && bindModalTab === 'many') void openBulkArm()
   })
-  // Close the single-bind preset combobox on a click anywhere outside it —
-  // modal padding, the title bar, the tab strip, the page behind the overlay.
-  // A document listener rather than a wrapper onclick, because the wrapper
-  // only sees clicks that bubble through the panel, and a click on the modal's
-  // own padding or title never does. A blur handler is not an option: blur
-  // fires before the option's click and would cancel the pick.
-  $effect(() => {
-    if (!bindPresetDropdownOpen) return
-    const onDocClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null
-      if (target?.closest('[data-preset-combobox]')) return
-      bindPresetDropdownOpen = false
-    }
-    // capture: the overlay's own click-to-close handler runs on the same
-    // event, and in the bubble phase it may already have unmounted this
-    // component before the listener is removed.
-    document.addEventListener('click', onDocClick, true)
-    return () => document.removeEventListener('click', onDocClick, true)
-  })
-  // Single-bind preset combobox: a keyword search over name and id, so a
-  // 50-preset library stays navigable without scrolling a <select>.
-  let bindPresetSearch = $state('')
-  let bindPresetDropdownOpen = $state(false)
   // Editing one existing binding reuses the Add modal's Single tab: the id
   // field is disabled and the on/off checkbox appears, which is the whole
   // difference. A second modal for the same two controls was the alternative,
@@ -530,44 +507,16 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
     bindingEditEnabled = cfg.enabled
     bindModelId = id
     bindPresetId = cfg.presetId || ''
-    bindPresetSearch = ''
-    bindPresetDropdownOpen = false
     bindError = ''
     bindModalTab = 'single'
     bindModalOpen = true
   }
-  let bindPresetOptions = $derived.by(() => {
-    const q = bindPresetSearch.trim().toLowerCase()
-    if (!q) return presets.slice(0, 50)
-    return presets
-      .filter((p) => (p.name || '').toLowerCase().includes(q) || (p.id || '').toLowerCase().includes(q))
-      .slice(0, 50)
-  })
-  // The label of whatever is currently bound, so reopening the modal shows the
-  // selection instead of an empty field.
-  let bindPresetLabel = $derived.by(() => {
-    if (!bindPresetId) return 'Default document'
-    const p = presets.find((x) => x.id === bindPresetId)
-    return p ? p.name || p.id || bindPresetId : bindPresetId
-  })
   function toggleBulkArmPick(id: string) {
     const next = new Set(bulkArmPicked)
     if (next.has(id)) next.delete(id)
     else next.add(id)
     bulkArmPicked = next
   }
-  // Bulk-arm filter: plain substring by default, or an RE2 pattern when the
-  // query starts with "/" — the same convention the keyword rules use, so an
-  // operator who already writes `^deepseek` there does not relearn it here.
-  // A pattern that fails to compile falls back to substring with a note, so a
-  // half-typed regex never leaves the list empty and silent.
-  let bulkArmPresetOptions = $derived.by(() => {
-    const q = bulkArmPresetSearch.trim().toLowerCase()
-    if (!q) return presets.slice(0, 50)
-    return presets
-      .filter((p) => (p.name || '').toLowerCase().includes(q) || (p.id || '').toLowerCase().includes(q))
-      .slice(0, 50)
-  })
   // The message shown under the search box. Derived rather than assigned, so
   // nothing writes to state while a value is being computed.
   let bulkArmRegexError = $derived.by(() => {
@@ -1094,26 +1043,26 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
   <!-- Summary strip: label above, number below, description last — the same
        reading order SecurityPanel uses, so the two pages scan identically. -->
   <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-    <div class="rounded-[14px] border border-border-subtle bg-surface p-4 shadow-[var(--shadow-soft)]">
+    <Card padding="sm" class="bg-surface-2/60">
       <div class="font-code text-[10px] uppercase tracking-wider text-text-subtle">Presets</div>
       <div class="mt-1 text-2xl font-semibold text-text-main">{presets.length}</div>
       <p class="mt-1 text-xs text-text-muted">Prompt presets in the library</p>
-    </div>
-    <div class="rounded-[14px] border border-border-subtle bg-surface p-4 shadow-[var(--shadow-soft)]">
+    </Card>
+    <Card padding="sm" class="bg-surface-2/60">
       <div class="font-code text-[10px] uppercase tracking-wider text-text-subtle">Bindings armed</div>
       <div class="mt-1 text-2xl font-semibold text-text-main">
         {Object.values(models).filter((c) => c.enabled).length}
         <span class="text-sm font-normal text-text-subtle">/ {Object.keys(models).length}</span>
       </div>
       <p class="mt-1 text-xs text-text-muted">Exact bindings currently injecting</p>
-    </div>
-    <div class="rounded-[14px] border border-border-subtle bg-surface p-4 shadow-[var(--shadow-soft)]">
+    </Card>
+    <Card padding="sm" class="bg-surface-2/60">
       <div class="font-code text-[10px] uppercase tracking-wider text-text-subtle">Injections</div>
       <div class="mt-1 text-2xl font-semibold text-text-main">
         {Object.values(presetUsage).reduce((a, b) => a + b, 0)}
       </div>
       <p class="mt-1 text-xs text-text-muted">Total prompts prepended, all presets</p>
-    </div>
+    </Card>
   </div>
   <!-- How it works: read-once reference, so it carries the lightest
        visual weight of any card on the page. -->
@@ -1247,28 +1196,34 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
           aria-label="Filter presets"
           class="min-w-[240px] flex-1 px-3 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs placeholder:text-text-subtle"
         />
-        <select
-          bind:value={presetSort}
-          aria-label="Sort presets"
-          class="px-2 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs outline-none"
-        >
-          <option value="name-asc">Name A→Z</option>
-          <option value="name-desc">Name Z→A</option>
-          <option value="newest">Newest first</option>
-          <option value="updated">Recently updated</option>
-          <option value="usage">Most used</option>
-          <option value="kind">By kind</option>
-        </select>
-        <select
-          bind:value={presetPageSize}
-          aria-label="Rows per page"
-          class="px-2 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs outline-none"
-        >
-          <option value={10}>10 / page</option>
-          <option value={20}>20 / page</option>
-          <option value={50}>50 / page</option>
-          <option value={100}>100 / page</option>
-        </select>
+        <Select
+          value={presetSort}
+          size="sm"
+          ariaLabel="Sort presets"
+          class="w-auto min-w-[9rem]"
+          options={[
+            { value: 'name-asc', label: 'Name A→Z' },
+            { value: 'name-desc', label: 'Name Z→A' },
+            { value: 'newest', label: 'Newest first' },
+            { value: 'updated', label: 'Recently updated' },
+            { value: 'usage', label: 'Most used' },
+            { value: 'kind', label: 'By kind' },
+          ]}
+          onChange={(v) => (presetSort = v as typeof presetSort)}
+        />
+        <Select
+          value={String(presetPageSize)}
+          size="sm"
+          ariaLabel="Rows per page"
+          class="w-auto min-w-[6rem]"
+          options={[
+            { value: '10', label: '10 / page' },
+            { value: '20', label: '20 / page' },
+            { value: '50', label: '50 / page' },
+            { value: '100', label: '100 / page' },
+          ]}
+          onChange={(v) => (presetPageSize = Number(v))}
+        />
       </div>
       {#if filteredPresets.length === 0}
         <p class="text-xs text-text-subtle pt-3 border-t border-border-subtle">
@@ -1299,7 +1254,7 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
           Select all ({filteredPresets.length})
         </label>
         {#if selectedPresetIds.size > 0}
-          <span class="inline-flex items-center rounded-[6px] bg-brand-500/10 border border-brand-500/30 px-1.5 py-0.5 text-[11px] font-semibold text-brand-500">{selectedPresetIds.size} selected</span>
+          <span class="inline-flex items-center rounded-[8px] bg-brand-500/10 border border-brand-500/30 px-1.5 py-0.5 text-[11px] font-semibold text-brand-500">{selectedPresetIds.size} selected</span>
         {/if}
       </div>
       {#if selectedPresetIds.size > 0}
@@ -1310,9 +1265,9 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
           <Button variant="danger" size="sm" onclick={batchDeletePresets} disabled={batchBusy}>
             {batchBusy ? 'Deleting…' : 'Delete'}
           </Button>
-          <button type="button" onclick={clearPresetSelection} class="text-xs text-text-subtle hover:underline">
+          <Button variant="ghost" size="sm" onclick={clearPresetSelection} class="!h-auto !p-0 !text-xs text-text-subtle hover:underline">
             Clear
-          </button>
+          </Button>
         </div>
       {/if}
       <!-- The list is flush to the card edges: the toolbar keeps the card's
@@ -1336,7 +1291,7 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
                 <span class="text-sm text-text-main truncate">{preset.name || preset.id || 'Untitled'}</span>
                 {#if preset.kind}
                   <span
-                    class="px-1.5 py-0.5 rounded-[6px] bg-surface-3 border border-border-subtle text-[10px] font-semibold uppercase text-text-main shrink-0"
+                    class="px-1.5 py-0.5 rounded-[8px] bg-surface-3 border border-border-subtle text-[10px] font-semibold uppercase text-text-main shrink-0"
                     >{preset.kind}</span
                   >
                 {/if}
@@ -1351,37 +1306,33 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
+              <IconButton
+                icon="edit"
+                label={`Edit ${preset.name || presetKey}`}
+                size="sm"
                 onclick={() => openEdit(preset)}
-                aria-label={`Edit ${preset.name || presetKey}`}
-                title="Edit"
-                class="text-text-subtle hover:text-brand-500 leading-none"
-              >
-                <span class="material-symbols-outlined text-[16px]">edit</span>
-              </button>
-              <button
-                type="button"
+              />
+              <IconButton
+                icon="content_copy"
+                label={`Duplicate ${preset.name || presetKey}`}
+                size="sm"
                 onclick={() => duplicatePreset(preset.id ?? '')}
-                aria-label={`Duplicate ${preset.name || presetKey}`}
-                title="Duplicate"
-                class="text-text-subtle hover:text-brand-500 leading-none"
-              >
-                <span class="material-symbols-outlined text-[16px]">content_copy</span>
-              </button>
+              />
               {#if confirmDeleteId === presetKey}
-                <button type="button" onclick={() => removePreset(presetKey)} class="text-xs text-error font-medium hover:underline">Confirm</button>
-                <button type="button" onclick={() => (confirmDeleteId = null)} class="text-xs text-text-subtle hover:underline">Cancel</button>
+                <Button variant="ghost" size="sm" onclick={() => removePreset(presetKey)} class="!h-auto !p-0 !text-xs text-error font-medium hover:underline">
+                  Confirm
+                </Button>
+                <Button variant="ghost" size="sm" onclick={() => (confirmDeleteId = null)} class="!h-auto !p-0 !text-xs text-text-subtle hover:underline">
+                  Cancel
+                </Button>
               {:else}
-                <button
-                  type="button"
+                <IconButton
+                  icon="delete"
+                  label={`Delete ${preset.name || presetKey}`}
+                  size="sm"
+                  variant="danger"
                   onclick={() => removePreset(presetKey)}
-                  aria-label={`Delete ${preset.name || presetKey}`}
-                  title="Delete"
-                  class="text-text-subtle hover:text-error leading-none"
-                >
-                  <span class="material-symbols-outlined text-[16px]">delete</span>
-                </button>
+                />
               {/if}
             </div>
           </li>
@@ -1423,17 +1374,20 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
            matches nothing, the field has to stay on screen or the operator
            cannot clear what they typed. -->
       <div class="flex flex-wrap items-center gap-2 pt-4">
-        <select
-          bind:value={bindingPrefix}
-          aria-label="Filter by provider prefix"
-          title="Narrow the list to one provider's model ids"
-          class="px-2 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs outline-none"
-        >
-          <option value="">All providers</option>
-          {#each bindingPrefixOptions as prefix (prefix)}
-            <option value={prefix}>{prefix} ({boundEntries.filter(([id]) => id === prefix || id.startsWith(prefix + '/')).length})</option>
-          {/each}
-        </select>
+        <Combobox
+          value={bindingPrefix}
+          size="sm"
+          placeholder="All providers"
+          class="w-auto min-w-[10rem]"
+          options={[
+            { value: '', label: 'All providers' },
+            ...bindingPrefixOptions.map((prefix) => ({
+              value: prefix,
+              label: `${prefix} (${boundEntries.filter(([id]) => id === prefix || id.startsWith(prefix + '/')).length})`,
+            })),
+          ]}
+          onChange={(v) => (bindingPrefix = v)}
+        />
         <input
           type="text"
           bind:value={bindingSearch}
@@ -1441,16 +1395,19 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
           aria-label="Filter bindings"
           class="min-w-[240px] flex-1 px-3 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs placeholder:text-text-subtle"
         />
-        <select
-          bind:value={bindingPageSize}
-          aria-label="Rows per page"
-          class="px-2 py-1.5 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-xs outline-none"
-        >
-          <option value={10}>10 / page</option>
-          <option value={20}>20 / page</option>
-          <option value={50}>50 / page</option>
-          <option value={100}>100 / page</option>
-        </select>
+        <Select
+          value={String(bindingPageSize)}
+          size="sm"
+          ariaLabel="Rows per page"
+          class="w-auto min-w-[6rem]"
+          options={[
+            { value: '10', label: '10 / page' },
+            { value: '20', label: '20 / page' },
+            { value: '50', label: '50 / page' },
+            { value: '100', label: '100 / page' },
+          ]}
+          onChange={(v) => (bindingPageSize = Number(v))}
+        />
       </div>
       {#if filteredBindings.length === 0}
         <p class="text-xs text-text-subtle pt-3 border-t border-border-subtle">
@@ -1481,51 +1438,34 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
           Select all ({filteredBindings.length})
         </label>
         {#if selectedBindingIds.size > 0}
-          <span class="inline-flex items-center rounded-[6px] bg-brand-500/10 border border-brand-500/30 px-1.5 py-0.5 text-[11px] font-semibold text-brand-500">{selectedBindingIds.size} selected</span>
+          <span class="inline-flex items-center rounded-[8px] bg-brand-500/10 border border-brand-500/30 px-1.5 py-0.5 text-[11px] font-semibold text-brand-500">{selectedBindingIds.size} selected</span>
         {/if}
       </div>
       {#if selectedBindingIds.size > 0}
         <div class="flex flex-wrap items-center gap-2 pt-2">
-          <select
-            bind:value={bindingBatchPresetId}
-            aria-label="Preset for the selected bindings"
-            class="px-2 py-1 rounded-[8px] bg-surface-2 border border-border-subtle text-text-main text-xs outline-none"
-          >
-            <option value="">Choose preset…</option>
-            {#each presets as preset (preset.id ?? preset.name)}
-              <option value={preset.id ?? ''}>{preset.name || preset.id}</option>
-            {/each}
-          </select>
-          <button
-            type="button"
-            onclick={batchRebindPreset}
-            disabled={bindingBatchBusy || !bindingBatchPresetId}
-            class="px-2.5 py-1 rounded-[8px] bg-brand-500 text-white text-xs font-medium disabled:opacity-50 hover:bg-primary-hover"
-          >
+          <Combobox
+            value={bindingBatchPresetId}
+            size="sm"
+            placeholder="Choose preset…"
+            class="w-auto min-w-[12rem]"
+            options={presets.map((preset) => ({ value: preset.id ?? '', label: preset.name || preset.id || '' }))}
+            onChange={(v) => (bindingBatchPresetId = v)}
+          />
+          <Button variant="primary" size="sm" onclick={batchRebindPreset} disabled={bindingBatchBusy || !bindingBatchPresetId}>
             Rebind
-          </button>
-          <button
-            type="button"
-            onclick={() => batchSetBindingsEnabled(true)}
-            disabled={bindingBatchBusy}
-            class="px-2.5 py-1 rounded-[8px] border border-border-subtle text-text-main text-xs hover:bg-surface-2"
-          >
+          </Button>
+          <Button variant="outline" size="sm" onclick={() => batchSetBindingsEnabled(true)} disabled={bindingBatchBusy}>
             Turn on
-          </button>
-          <button
-            type="button"
-            onclick={() => batchSetBindingsEnabled(false)}
-            disabled={bindingBatchBusy}
-            class="px-2.5 py-1 rounded-[8px] border border-border-subtle text-text-main text-xs hover:bg-surface-2"
-          >
+          </Button>
+          <Button variant="outline" size="sm" onclick={() => batchSetBindingsEnabled(false)} disabled={bindingBatchBusy}>
             Turn off
-          </button>
+          </Button>
           <Button variant="danger" size="sm" onclick={batchUnbindModels} disabled={bindingBatchBusy}>
             {bindingBatchBusy ? 'Working…' : 'Unbind'}
           </Button>
-          <button type="button" onclick={clearBindingSelection} class="text-xs text-text-subtle hover:underline">
+          <Button variant="ghost" size="sm" onclick={clearBindingSelection} class="!h-auto !p-0 !text-xs text-text-subtle hover:underline">
             Clear
-          </button>
+          </Button>
           </div>
       {/if}
 
@@ -1547,7 +1487,7 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
               <div class="flex items-center gap-2 min-w-0">
                 {#if provider}
                   <span
-                    class="shrink-0 rounded-[6px] border border-border-subtle bg-surface-3 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-text-muted"
+                    class="shrink-0 rounded-[8px] border border-border-subtle bg-surface-3 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-text-muted"
                     title={`Provider prefix: ${provider}`}>{provider}</span
                   >
                 {/if}
@@ -1558,15 +1498,12 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
+              <IconButton
+                icon="edit"
+                label={`Edit ${id}`}
+                size="sm"
                 onclick={() => openBindingEdit(id, cfg)}
-                aria-label={`Edit ${id}`}
-                title="Edit"
-                class="text-text-subtle hover:text-brand-500 leading-none"
-              >
-                <span class="material-symbols-outlined text-[16px]">edit</span>
-              </button>
+              />
               <!-- Toggle: the binding stays listed either way, only injection
                    is switched on or off. -->
               <Toggle
@@ -1575,15 +1512,13 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
                 title={cfg.enabled ? 'On — click to disable' : 'Off — click to enable'}
                 onChange={() => toggleModel(id, cfg)}
               />
-              <button
-                type="button"
+              <IconButton
+                icon="delete"
+                label={`Unbind ${id}`}
+                size="sm"
+                variant="danger"
                 onclick={() => unbindModel(id)}
-                aria-label={`Unbind ${id}`}
-                title="Unbind"
-                class="text-text-subtle hover:text-error leading-none"
-              >
-                <span class="material-symbols-outlined text-[16px]">delete</span>
-              </button>
+              />
             </div>
           </li>
         {/each}
@@ -1697,24 +1632,12 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
         addSyncSource()
       }}
     >
-      <label class="flex-1 min-w-[200px] space-y-1">
-        <span class="text-xs text-text-muted">Repository or URL</span>
-        <input
-          type="text"
-          bind:value={newSyncTarget}
-          placeholder="decolua/9router or https://github.com/…/tree/main/prompts"
-          class="w-full px-3 py-2 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-sm font-code outline-none focus:border-brand-500"
-        />
-      </label>
-      <label class="w-32 space-y-1">
-        <span class="text-xs text-text-muted">Ref (optional)</span>
-        <input
-          type="text"
-          bind:value={newSyncRef}
-          placeholder="main"
-          class="w-full px-3 py-2 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-sm font-code outline-none focus:border-brand-500"
-        />
-      </label>
+      <div class="flex-1 min-w-[200px]">
+        <Input label="Repository or URL" bind:value={newSyncTarget} placeholder="decolua/9router or https://github.com/…/tree/main/prompts" inputClass="font-mono" />
+      </div>
+      <div class="w-32">
+        <Input label="Ref (optional)" bind:value={newSyncRef} placeholder="main" inputClass="font-mono" />
+      </div>
       <Button type="submit" size="sm" icon="add" disabled={syncSaving || !newSyncTarget.trim()}>
         Follow
       </Button>
@@ -1789,13 +1712,9 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
         <div class="space-y-2">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs text-text-muted">Outbound payload preview</span>
-            <button
-              type="button"
-              onclick={togglePreview}
-              class="text-[11px] text-text-muted hover:text-brand-500 hover:underline"
-            >
+            <Button variant="ghost" size="sm" onclick={togglePreview} class="!h-auto !p-0 !text-[11px] text-text-muted hover:text-brand-500 hover:underline">
               {previewOpen ? 'Hide' : 'Show payload'}
-            </button>
+            </Button>
           </div>
           {#if previewOpen}
             {#if previewLoading}
@@ -1847,71 +1766,28 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
            fill many presets at once and have no fields to fill, only a source
            and a result log. Editing an existing preset is always Write — the
            import paths create, they never modify. -->
-      <div class="grid grid-cols-3 gap-2 mb-5" role="tablist" aria-label="Preset source">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={presetModalTab === 'write'}
-          onclick={() => (presetModalTab = 'write')}
-          class="flex items-center justify-center gap-1.5 rounded-[8px] border px-3 py-2 text-xs font-medium transition-colors {presetModalTab === 'write'
-            ? 'border-brand-500 bg-brand-500/10 text-text-main'
-            : 'border-transparent text-text-muted hover:border-border hover:text-text-main'}"
-        >
-          <span class="material-symbols-outlined text-[16px]">edit</span>
-          Write
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={presetModalTab === 'files'}
-          onclick={() => (presetModalTab = 'files')}
-          class="flex items-center justify-center gap-1.5 rounded-[8px] border px-3 py-2 text-xs font-medium transition-colors {presetModalTab === 'files'
-            ? 'border-brand-500 bg-brand-500/10 text-text-main'
-            : 'border-transparent text-text-muted hover:border-border hover:text-text-main'}"
-        >
-          <span class="material-symbols-outlined text-[16px]">upload_file</span>
-          From files
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={presetModalTab === 'source'}
-          onclick={() => (presetModalTab = 'source')}
-          class="flex items-center justify-center gap-1.5 rounded-[8px] border px-3 py-2 text-xs font-medium transition-colors {presetModalTab === 'source'
-            ? 'border-brand-500 bg-brand-500/10 text-text-main'
-            : 'border-transparent text-text-muted hover:border-border hover:text-text-main'}"
-        >
-          <span class="material-symbols-outlined text-[16px]">cloud_download</span>
-          From URL
-        </button>
-      </div>
+      <SegmentedControl
+        value={presetModalTab}
+        options={[
+          { value: 'write', label: 'Write' },
+          { value: 'files', label: 'From files' },
+          { value: 'source', label: 'From URL' },
+        ]}
+        ariaLabel="Preset source"
+        onChange={(v) => (presetModalTab = v as PresetModalTab)}
+        class="mb-5 w-full"
+      />
     {/if}
     {#if editingId || presetModalTab === 'write'}
     <div class="space-y-4">
-      <label class="block space-y-1.5">
-        <span class="text-xs text-text-muted">ID</span>
-        <input
-          type="text"
-          bind:value={presetForm.id}
-          disabled={!!editingId}
-          placeholder="expert-coder"
-          class="w-full px-3 py-2 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-sm outline-none focus:border-brand-500 disabled:opacity-50"
-        />
-        {#if editingId}
-          <span class="text-[11px] text-text-subtle">
-            The id is what bindings and keyword rules already point at, so it cannot change here.
-          </span>
-        {/if}
-      </label>
-      <label class="block space-y-1.5">
-        <span class="text-xs text-text-muted">Name</span>
-        <input
-          type="text"
-          bind:value={presetForm.name}
-          placeholder="Expert Coder"
-          class="w-full px-3 py-2 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-sm outline-none focus:border-brand-500"
-        />
-      </label>
+      <Input
+        label="ID"
+        bind:value={presetForm.id}
+        disabled={!!editingId}
+        placeholder="expert-coder"
+        hint={editingId ? 'The id is what bindings and keyword rules already point at, so it cannot change here.' : ''}
+      />
+      <Input label="Name" bind:value={presetForm.name} placeholder="Expert Coder" />
       <label class="block space-y-1.5">
         <span class="text-xs text-text-muted">Prompt</span>
         <textarea
@@ -1920,13 +1796,9 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
           rows="6"
           class="w-full px-3 py-2 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-sm font-code outline-none focus:border-brand-500 resize-y"
         ></textarea>
-        <button
-          type="button"
-          onclick={() => (promptPreviewOpen = !promptPreviewOpen)}
-          class="text-[11px] text-text-muted hover:text-brand-500 hover:underline"
-        >
+        <Button variant="ghost" size="sm" onclick={() => (promptPreviewOpen = !promptPreviewOpen)} class="!h-auto !p-0 !text-[11px] text-text-muted hover:text-brand-500 hover:underline">
           {promptPreviewOpen ? 'Hide preview' : 'Preview markdown'}
-        </button>
+        </Button>
         {#if promptPreviewOpen && presetForm.prompt.trim()}
           <div class="mt-1 p-3 rounded-[10px] bg-surface-2 border border-border-subtle max-h-60 overflow-y-auto">
             <div class="prose-jailbreak text-xs text-text-main leading-relaxed">
@@ -1936,15 +1808,7 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
         {/if}
       </label>
       <div class="grid gap-4 sm:grid-cols-2">
-        <label class="block space-y-1.5">
-          <span class="text-xs text-text-muted">Source file name</span>
-          <input
-            type="text"
-            bind:value={presetForm.source}
-            placeholder="expert.md"
-            class="w-full px-3 py-2 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-sm outline-none focus:border-brand-500"
-          />
-        </label>
+        <Input label="Source file name" bind:value={presetForm.source} placeholder="expert.md" />
         <label class="block space-y-1.5">
           <span class="text-xs text-text-muted">Kind</span>
           <input
@@ -2057,14 +1921,14 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
                 <span class="material-symbols-outlined text-[16px] text-text-subtle shrink-0">description</span>
                 <span class="text-xs text-text-main truncate flex-1">{file.name}</span>
                 <span class="text-[11px] text-text-subtle shrink-0">{(file.size / 1024).toFixed(1)} KB</span>
-                <button
-                  type="button"
+                <IconButton
+                  icon="close"
+                  label={`Remove ${file.name}`}
+                  size="sm"
+                  variant="danger"
                   onclick={() => removePickedFile(index)}
-                  aria-label={`Remove ${file.name}`}
-                  class="text-text-subtle hover:text-error leading-none shrink-0"
-                >
-                  <span class="material-symbols-outlined text-[16px]">close</span>
-                </button>
+                  class="shrink-0"
+                />
               </li>
             {/each}
           </ul>
@@ -2074,9 +1938,9 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
             {uploading ? 'Uploading…' : pickedFiles.length > 1 ? `Upload ${pickedFiles.length} files` : 'Upload'}
           </Button>
           {#if pickedFiles.length > 0}
-            <button type="button" onclick={clearPickedFiles} class="text-xs text-text-muted hover:text-error hover:underline">
+            <Button variant="ghost" size="sm" onclick={clearPickedFiles} class="!h-auto !p-0 !text-xs text-text-muted hover:text-error hover:underline">
               Clear all
-            </button>
+            </Button>
           {/if}
         </div>
         {#if importStatus}<p class="text-xs text-text-muted text-center">{importStatus}</p>{/if}
@@ -2148,30 +2012,16 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
          binding always lands on Single, so the strip is hidden then.
          The segmented treatment is the one the Proxy Pools Bulk Add dialog
          uses, so the two "one by hand vs many at once" dialogs match. -->
-    <div class="flex gap-1 rounded-lg border border-border/50 bg-surface-2 p-1 mb-5" role="tablist" aria-label="Binding mode">
-      <button
-        type="button"
-        role="tab"
-        aria-selected={bindModalTab === 'single'}
-        onclick={() => (bindModalTab = 'single')}
-        class="flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors {bindModalTab === 'single'
-          ? 'bg-brand-500 text-white shadow-sm'
-          : 'text-text-muted hover:text-text-main'}"
-      >
-        Single
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={bindModalTab === 'many'}
-        onclick={() => (bindModalTab = 'many')}
-        class="flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors {bindModalTab === 'many'
-          ? 'bg-brand-500 text-white shadow-sm'
-          : 'text-text-muted hover:text-text-main'}"
-      >
-        Bulk
-      </button>
-    </div>
+    <SegmentedControl
+      value={bindModalTab}
+      options={[
+        { value: 'single', label: 'Single' },
+        { value: 'many', label: 'Bulk' },
+      ]}
+      ariaLabel="Binding mode"
+      onChange={(v) => (bindModalTab = v as typeof bindModalTab)}
+      class="mb-5 w-full"
+    />
     {/if}
 
     {#if bindModalTab === 'single'}
@@ -2194,66 +2044,17 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
         </label>
         <label class="block space-y-1.5">
           <span class="text-xs text-text-muted">Preset</span>
-          <div class="relative" data-preset-combobox>
-            <input
-              type="text"
-              value={bindPresetDropdownOpen ? bindPresetSearch : bindPresetLabel}
-              onfocus={() => {
-                bindPresetSearch = ''
-                bindPresetDropdownOpen = true
-              }}
-              oninput={(e) => {
-                bindPresetSearch = e.currentTarget.value
-                bindPresetDropdownOpen = true
-              }}
-              placeholder="Search presets…"
-              aria-label="Search presets"
-              class="w-full px-3 py-2 rounded-[10px] bg-surface-2 border border-border-subtle text-text-main text-sm placeholder:text-text-subtle outline-none focus:border-brand-500"
-            />
-            {#if bindPresetDropdownOpen}
-              <ul
-                class="absolute z-10 mt-1 w-full max-h-48 overflow-y-auto rounded-[10px] border border-border-subtle bg-surface shadow-lg divide-y divide-border"
-              >
-                <li>
-                  <button
-                    type="button"
-                    onclick={() => {
-                      bindPresetId = ''
-                      bindPresetSearch = ''
-                      bindPresetDropdownOpen = false
-                    }}
-                    class="w-full text-left px-3 py-2 text-sm text-text-main hover:bg-surface-2 {bindPresetId === ''
-                      ? 'text-brand-500 font-medium'
-                      : ''}"
-                  >
-                    Default document
-                  </button>
-                </li>
-                {#each bindPresetOptions as preset (preset.id ?? preset.name)}
-                  <li>
-                    <button
-                      type="button"
-                      onclick={() => {
-                        bindPresetId = preset.id ?? ''
-                        bindPresetSearch = ''
-                        bindPresetDropdownOpen = false
-                      }}
-                      class="w-full text-left px-3 py-2 text-sm text-text-main hover:bg-surface-2 truncate {bindPresetId ===
-                      (preset.id ?? '')
-                        ? 'text-brand-500 font-medium'
-                        : ''}"
-                    >
-                      {preset.name || preset.id}
-                      {#if preset.kind}<span class="ml-1.5 text-[10px] text-text-subtle uppercase">{preset.kind}</span>{/if}
-                    </button>
-                  </li>
-                {/each}
-                {#if bindPresetOptions.length === 0}
-                  <li class="px-3 py-2 text-xs text-text-subtle">No preset matches.</li>
-                {/if}
-              </ul>
-            {/if}
-          </div>
+          <Combobox
+            value={bindPresetId}
+            size="md"
+            ariaLabel="Search presets"
+            placeholder="Search presets…"
+            options={[
+              { value: '', label: 'Default document' },
+              ...presets.map((preset) => ({ value: preset.id ?? '', label: preset.name || preset.id || '' })),
+            ]}
+            onChange={(v) => (bindPresetId = v)}
+          />
         </label>
         {#if bindError}<p class="text-xs text-error">{bindError}</p>{/if}
         {#if bindHint}<p class="text-xs text-text-muted">{bindHint}</p>{/if}
@@ -2320,14 +2121,9 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
             {bulkArmFiltered.length} match{bulkArmFiltered.length === 1 ? '' : 'es'}
             {#if bulkArmModels.length > 200} (first 200 shown){/if}
           </span>
-          <button
-            type="button"
-            onclick={selectAllBulkArmFiltered}
-            disabled={bulkArmFiltered.length === 0}
-            class="text-xs text-brand-500 hover:underline disabled:opacity-40"
-          >
+          <Button variant="ghost" size="sm" onclick={selectAllBulkArmFiltered} disabled={bulkArmFiltered.length === 0} class="!h-auto !p-0 !text-xs text-brand-500 hover:underline disabled:opacity-40">
             Select all matches
-          </button>
+          </Button>
         </div>
         <ul class="divide-y divide-border rounded-[10px] border border-border-subtle overflow-y-auto max-h-[40vh]">
           {#each bulkArmFiltered as id (id)}
@@ -2351,52 +2147,17 @@ import JailbreakTester from './jailbreak/JailbreakTester.svelte'
            a 50-preset library stays navigable. -->
       <div class="pt-4 border-t border-border-subtle space-y-2">
         <span class="text-xs text-text-muted">Bind the picked ids to…</span>
-        <div class="relative">
-          <input
-            type="text"
-            bind:value={bulkArmPresetSearch}
-            placeholder="Search presets…"
-            aria-label="Search presets"
-            onfocus={() => (bulkArmPresetDropdownOpen = true)}
-            class="w-full px-3 py-2 rounded-[10px] bg-surface-2 border border-border-subtle text-sm text-text-main placeholder:text-text-subtle outline-none focus:border-brand-500"
-          />
-          {#if bulkArmPresetDropdownOpen}
-            <ul class="absolute z-10 mt-1 w-full max-h-48 overflow-y-auto rounded-[10px] border border-border-subtle bg-surface shadow-lg divide-y divide-border">
-              <li>
-                <button
-                  type="button"
-                  onclick={() => {
-                    bulkArmPresetId = ''
-                    bulkArmPresetSearch = 'Default document'
-                    bulkArmPresetDropdownOpen = false
-                  }}
-                  class="w-full text-left px-3 py-2 text-sm text-text-main hover:bg-surface-2"
-                >
-                  Default document
-                </button>
-              </li>
-              {#each bulkArmPresetOptions as preset (preset.id ?? preset.name)}
-                <li>
-                  <button
-                    type="button"
-                    onclick={() => {
-                      bulkArmPresetId = preset.id ?? ''
-                      bulkArmPresetSearch = preset.name || preset.id || ''
-                      bulkArmPresetDropdownOpen = false
-                    }}
-                    class="w-full text-left px-3 py-2 text-sm text-text-main hover:bg-surface-2 truncate"
-                  >
-                    {preset.name || preset.id}
-                    {#if preset.kind}<span class="ml-1.5 text-[10px] text-text-subtle uppercase">{preset.kind}</span>{/if}
-                  </button>
-                </li>
-              {/each}
-              {#if bulkArmPresetOptions.length === 0}
-                <li class="px-3 py-2 text-xs text-text-subtle">No preset matches.</li>
-              {/if}
-            </ul>
-          {/if}
-        </div>
+        <Combobox
+          value={bulkArmPresetId}
+          size="md"
+          ariaLabel="Search presets"
+          placeholder="Search presets…"
+          options={[
+            { value: '', label: 'Default document' },
+            ...presets.map((preset) => ({ value: preset.id ?? '', label: preset.name || preset.id || '' })),
+          ]}
+          onChange={(v) => (bulkArmPresetId = v)}
+        />
       </div>
 
       {#if bulkArmStatus}<p class="text-xs text-text-muted">{bulkArmStatus}</p>{/if}

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { parseSearchQuery } from '../../lib/modelSearchFilter'
+  import IconButton from '../../lib/ui/IconButton.svelte'
+  import Input from '../../lib/ui/Input.svelte'
 
   interface Props {
     value: string
@@ -20,13 +22,14 @@
 </script>
 
 <div class="relative">
-  <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none text-[16px]">search</span>
-  <input
+  <Input
     type="text"
+    size="sm"
+    icon="search"
     {placeholder}
     bind:value
     oninput={() => onSearch(value)}
-    class="w-full bg-surface border border-border rounded pl-8 pr-24 py-1.5 text-xs text-text-main placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-brand-500/50"
+    inputClass="pr-24"
   />
   <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
     {#if parsed.isRegex}
@@ -35,14 +38,7 @@
       <span class="text-[10px] px-1 py-0.2 rounded bg-amber-500/10 text-amber-500 font-mono font-medium">!exclude</span>
     {/if}
     {#if value}
-      <button
-        type="button"
-        onclick={clear}
-        aria-label="Clear search"
-        class="p-1 rounded text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors cursor-pointer"
-      >
-        <span class="material-symbols-outlined text-[14px]">close</span>
-      </button>
+      <IconButton icon="close" label="Clear search" size="sm" onclick={clear} />
     {/if}
   </div>
 </div>

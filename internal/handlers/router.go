@@ -285,6 +285,12 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	// only: a route added there alone is reachable in a unit test and 404s on the
 	// real server.
 	r.Get("/api/providers/catalog", dashH.HandleGetProviderCatalog)
+	// Pricing editor: default rates merged with operator-stored overrides.
+	// Registered here as well as in dashboard.RegisterRoutes (tests-only table)
+	// for the same reason as /api/providers/catalog above.
+	r.Get("/api/pricing", dashH.HandleGetPricing)
+	r.Patch("/api/pricing", dashH.HandlePatchPricing)
+	r.Delete("/api/pricing", dashH.HandleResetPricing)
 	r.Post("/api/providers/gemini-web/browser-login", dashH.HandleGeminiWebBrowserLogin)
 	r.Post("/api/providers/gemini-web/import-chrome", dashH.HandleGeminiWebImportChrome)
 	r.Post("/api/providers/deepseek-web/browser-login", dashH.HandleDeepSeekWebBrowserLogin)
@@ -477,6 +483,14 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Post("/api/keys/{id}/reset-quota", dashH.HandleResetApiKeyQuota)
 	r.Get("/api/keys/{id}/models", dashH.HandleGetApiKeyModels)
 	r.Put("/api/keys/{id}/models", dashH.HandleSetApiKeyModels)
+	// fase1-rbac: per-key combo and connection (account) access control,
+	// siblings of the model allowlist above. Registered here as well as in
+	// dashboard.RegisterRoutes (a tests-only table) — see the comment on the
+	// models pair above for why both copies exist.
+	r.Get("/api/keys/{id}/combos", dashH.HandleGetApiKeyCombos)
+	r.Put("/api/keys/{id}/combos", dashH.HandleSetApiKeyCombos)
+	r.Get("/api/keys/{id}/connections", dashH.HandleGetApiKeyConnections)
+	r.Put("/api/keys/{id}/connections", dashH.HandleSetApiKeyConnections)
 	r.Get("/api/keys/{id}/budget", dashH.HandleGetApiKeyBudget)
 	r.Put("/api/keys/{id}", dashH.HandleUpdateApiKey)
 	r.Get("/api/plans", dashH.HandleListPlans)
@@ -590,6 +604,26 @@ func SetupConsoleLogRoutes(r chi.Router, repo *db.Repo) {
 		r.Get("/api/translator/console-logs/stream", HandleConsoleLogsStream)
 		r.Get("/api/translator/console-logs/level", HandleConsoleLogsLevelGet)
 		r.Put("/api/translator/console-logs/level", HandleConsoleLogsLevelPut)
+	})
+}
+
+// SetupTranslatorWorkbenchRoutes mounts the Translator Workbench's four
+// load/save/translate/send endpoints behind the same gate as the console-log
+// viewer (RequireConsoleLogAuth): a full dashboard session or the local CLI
+// token, with the same requireLogin=false bypass for an unauthenticated local
+// install. A client engine API key never grants access — this is a debug
+// tool, not a client-facing feature, and unlike the read-only console log
+// viewer these routes also write files under DATA_DIR (load/save) and, on
+// /send, dispatch a real request to a configured provider, so the gate must
+// never be loosened to RequireDashboardAuth's API-key admission.
+func SetupTranslatorWorkbenchRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) {
+	mediaH := media.NewMediaHandler(repo, nil, chatH)
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.RequireConsoleLogAuth(repo))
+		r.Get("/api/translator/load", media.HandleTranslatorLoad)
+		r.Post("/api/translator/save", media.HandleTranslatorSave)
+		r.Post("/api/translator/translate", mediaH.HandleTranslatorTranslate)
+		r.Post("/api/translator/send", mediaH.HandleTranslatorSend)
 	})
 }
 
@@ -832,6 +866,14 @@ func SetupServerRouter(r chi.Router, repo *db.Repo, ts *TokenSaverConfig) *chat.
 		r.Post("/api/version/auto-update", chatH.HandleToggleAutoUpdate)
 		r.Post("/api/version/shutdown", HandleShutdown)
 
+		// MITM proxy lifecycle (Antigravity/Kiro CLI Tools cards): binds :443,
+		// writes /etc/hosts, installs a root CA — at least as sensitive as the
+		// backup export, so it sits in the same strictly-admin group as shutdown
+		// and self-update rather than the broader dashboard-read group below.
+		mitmH := media.NewMITMHandler()
+		r.Post("/api/mitm/enable", mitmH.HandleEnable)
+		r.Post("/api/mitm/disable", mitmH.HandleDisable)
+
 		// Profiling endpoints (pprof) — disabled by default in production for security;
 		// enable explicitly via PPROF_ENABLED=true. Gated behind RequireAdminAuth
 		// (issue #126) so debug surface is never exposed publicly.
@@ -971,6 +1013,10 @@ func SetupServerRouter(r chi.Router, repo *db.Repo, ts *TokenSaverConfig) *chat.
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.RequireDashboardAuth(repo))
 		r.Get("/api/cli-tools/all-statuses", media.NewCLIToolsHandler().HandleAllStatuses)
+		// MITM status is a plain read (no hosts/cert/port mutation), so it rides
+		// the standard dashboard-auth group; enable/disable sit in the stricter
+		// RequireAdminAuth group above, next to shutdown and self-update.
+		r.Get("/api/mitm/status", media.NewMITMHandler().HandleStatus)
 		// Hermes configuration is per-profile and writes into ~/.hermes on the
 		// operator's disk, so it belongs to the dashboard group: the SPA reaches
 		// it with the session cookie, never an engine API key.
@@ -1012,5 +1058,6 @@ func SetupServerRouter(r chi.Router, repo *db.Repo, ts *TokenSaverConfig) *chat.
 	})
 
 	SetupConsoleLogRoutes(r, repo)
+	SetupTranslatorWorkbenchRoutes(r, repo, engineChatH)
 	return engineChatH
 }

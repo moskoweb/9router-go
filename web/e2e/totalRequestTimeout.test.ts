@@ -37,12 +37,14 @@ describe('total request timeout', () => {
     'saves the value and shows it again after a reload',
     async () => {
       await page.getByRole('link', { name: /Settings/ }).click()
+      await page.getByRole('tab', { name: 'Routing' }).click()
       await timeoutInput(page).waitFor()
 
       await timeoutInput(page).fill('600000')
       await page.getByRole('button', { name: /Save/ }).first().click()
 
       await page.reload()
+      await page.getByRole('tab', { name: 'Routing' }).click()
       await timeoutInput(page).waitFor()
       expect(await timeoutInput(page).inputValue()).toBe('600000')
     },
@@ -53,11 +55,13 @@ describe('total request timeout', () => {
     'turning it off with 0 is stored as off rather than dropped',
     async () => {
       await page.getByRole('link', { name: /Settings/ }).click()
+      await page.getByRole('tab', { name: 'Routing' }).click()
       await timeoutInput(page).waitFor()
 
       await timeoutInput(page).fill('0')
       await page.getByRole('button', { name: /Save/ }).first().click()
       await page.reload()
+      await page.getByRole('tab', { name: 'Routing' }).click()
       await timeoutInput(page).waitFor()
 
       expect(await timeoutInput(page).inputValue()).toBe('0')

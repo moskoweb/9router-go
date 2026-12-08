@@ -11,6 +11,14 @@
   The panel is placed by lib/ui/menuPosition: measured against the trigger and
   clamped to the viewport, so it stays on screen inside the section's scrolling
   header (issue #224).
+
+  This stays a bespoke dropdown rather than `lib/ui/Select.svelte`: the
+  closed trigger shows an icon + label pair per option (not a plain string),
+  and the option rows repeat that icon — a shape `Select`'s flat
+  string-label option list does not support. Every interactive surface
+  (trigger, panel, option row) uses `rounded-[10px]`, the same radius the
+  shared control scale (`Button`, `Select`) uses, rather than the `rounded-xl`
+  this component used to mix in.
 -->
 <script lang="ts">
   import { maxPanelWidth, placePanel, placementStyle } from '../../lib/ui/menuPosition'
@@ -93,7 +101,7 @@
     aria-expanded={open}
     onclick={() => (open = !open)}
     onkeydown={onKeydown}
-    class="inline-flex max-w-full items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text-main shadow-sm transition-colors hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 sm:text-sm"
+    class="inline-flex max-w-full items-center gap-2 rounded-[10px] border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text-main shadow-sm transition-colors hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 sm:text-sm"
   >
     <span class="material-symbols-outlined text-[18px] text-brand-500" aria-hidden="true">
       {current.icon}
@@ -110,7 +118,7 @@
       tabindex="-1"
       style={panelStyle}
       onkeydown={onKeydown}
-      class="fixed z-50 rounded-xl border border-border bg-surface p-1.5 shadow-[var(--shadow-elev)]"
+      class="fixed z-50 rounded-[10px] border border-border bg-surface p-1.5 shadow-[var(--shadow-elev)]"
     >
       {#each options as o (o.value)}
         <button
@@ -118,7 +126,7 @@
           role="option"
           aria-selected={value === o.value}
           onclick={() => select(o.value)}
-          class="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs text-text-main transition-colors hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 sm:text-sm"
+          class="flex w-full items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-left text-xs text-text-main transition-colors hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 sm:text-sm"
         >
           <span class="flex min-w-0 items-center gap-2">
             <span class="material-symbols-outlined text-[18px] text-text-muted" aria-hidden="true">

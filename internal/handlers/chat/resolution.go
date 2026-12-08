@@ -231,7 +231,7 @@ func (h *ChatHandler) resolveModelEntryGuarded(ctx context.Context, entry string
 		}
 		if h.Repo != nil {
 			if node, _, err := h.Repo.GetProviderNodeByPrefix(prefix); err == nil && node != nil {
-				conns, _ := h.Repo.ProviderConnectionsForRequest(ctx, provider, true)
+				conns, _ := h.eligibleConnectionsForRequest(ctx, provider, true)
 				if len(conns) == 0 {
 					return &ModelInfo{Provider: node.ID, Model: model}
 				}
@@ -383,7 +383,7 @@ func (h *ChatHandler) resolveModel(ctx context.Context, modelStr string) (*Model
 			// matches a providerNode so errors point to the intended custom node ID.
 			if h.Repo != nil {
 				if node, _, err := h.Repo.GetProviderNodeByPrefix(prefix); err == nil && node != nil {
-					conns, _ := h.Repo.ProviderConnectionsForRequest(ctx, provider, true)
+					conns, _ := h.eligibleConnectionsForRequest(ctx, provider, true)
 					if len(conns) == 0 {
 						return &ModelInfo{Provider: node.ID, Model: model}, nil
 					}
@@ -413,7 +413,7 @@ func (h *ChatHandler) resolveModel(ctx context.Context, modelStr string) (*Model
 					}
 					if h.Repo != nil {
 						if node, _, err := h.Repo.GetProviderNodeByPrefix(prefix); err == nil && node != nil {
-							conns, _ := h.Repo.ProviderConnectionsForRequest(ctx, provider, true)
+							conns, _ := h.eligibleConnectionsForRequest(ctx, provider, true)
 							if len(conns) == 0 {
 								return &ModelInfo{Provider: node.ID, Model: model}, nil
 							}
@@ -488,9 +488,9 @@ func (h *ChatHandler) resolveModel(ctx context.Context, modelStr string) (*Model
 	if strings.HasPrefix(strings.ToLower(modelStr), "claude-") {
 		provider := "anthropic"
 		if h.Repo != nil {
-			anthropicConns, _ := h.Repo.ProviderConnectionsForRequest(ctx, "anthropic", true)
+			anthropicConns, _ := h.eligibleConnectionsForRequest(ctx, "anthropic", true)
 			if len(anthropicConns) == 0 {
-				claudeConns, _ := h.Repo.ProviderConnectionsForRequest(ctx, "claude", true)
+				claudeConns, _ := h.eligibleConnectionsForRequest(ctx, "claude", true)
 				if len(claudeConns) > 0 {
 					provider = "claude"
 				}
@@ -507,20 +507,20 @@ func (h *ChatHandler) resolveModel(ctx context.Context, modelStr string) (*Model
 	if h.Repo != nil {
 		if canonical := resolveProviderAlias(modelStr); canonical != modelStr {
 			if _, ok := providers.KnownProviders[canonical]; ok {
-				if conns, err := h.Repo.ProviderConnectionsForRequest(ctx, canonical, true); err == nil && len(conns) > 0 {
+				if conns, err := h.eligibleConnectionsForRequest(ctx, canonical, true); err == nil && len(conns) > 0 {
 					return &ModelInfo{Provider: canonical, Model: ""}, nil
 				}
 			}
 		}
 		if _, ok := providers.KnownProviders[modelStr]; ok {
-			if conns, err := h.Repo.ProviderConnectionsForRequest(ctx, modelStr, true); err == nil && len(conns) > 0 {
+			if conns, err := h.eligibleConnectionsForRequest(ctx, modelStr, true); err == nil && len(conns) > 0 {
 				return &ModelInfo{Provider: modelStr, Model: ""}, nil
 			}
 		}
 
 		// 4. Check common providers as a fallback
 		for _, provider := range []string{"openai", "anthropic", "deepseek"} {
-			conns, err := h.Repo.ProviderConnectionsForRequest(ctx, provider, true)
+			conns, err := h.eligibleConnectionsForRequest(ctx, provider, true)
 			if err == nil && len(conns) > 0 {
 				return &ModelInfo{Provider: provider, Model: modelStr}, nil
 			}

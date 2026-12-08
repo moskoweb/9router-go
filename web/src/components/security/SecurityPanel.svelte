@@ -4,10 +4,12 @@
   import Button from '../../lib/ui/Button.svelte'
   import Card from '../../lib/ui/Card.svelte'
   import ConfirmModal from '../../lib/ui/ConfirmModal.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
   import Input from '../../lib/ui/Input.svelte'
   import Modal from '../../lib/ui/Modal.svelte'
   import Toggle from '../../lib/ui/Toggle.svelte'
-  import { Activity, AlertTriangle, KeyRound, Lock, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-svelte'
+  import Select from '../../lib/ui/Select.svelte'
+  import { Activity, AlertTriangle, KeyRound, Lock, Plus, RefreshCw, ShieldCheck } from 'lucide-svelte'
 
   type BadgeTone = 'default' | 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'error' | 'info' | 'outline'
 
@@ -456,17 +458,17 @@
           One policy per scope — the resolver takes the most specific match.
         </p>
       </div>
-      <div class="flex items-center gap-2">
-        <select
-          bind:value={scopeFilter}
-          aria-label="Filter policies by scope"
-          class="rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-text-main focus:outline-none focus:ring-2 focus:ring-brand-500/40 cursor-pointer"
-        >
-          <option value="all">All scopes</option>
-          {#each SCOPES as option (option.id)}
-            <option value={option.id}>{option.label}</option>
-          {/each}
-        </select>
+      <div class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+        <Select
+          value={scopeFilter}
+          size="md"
+          ariaLabel="Filter policies by scope"
+          options={[
+            { value: 'all', label: 'All scopes' },
+            ...SCOPES.map((option) => ({ value: option.id, label: option.label })),
+          ]}
+          onChange={(v) => (scopeFilter = v as typeof scopeFilter)}
+        />
         <Button
           variant="outline"
           size="md"
@@ -537,24 +539,19 @@
                 </td>
                 <td class="px-4 py-3">
                   <div class="flex items-center justify-end gap-1">
-                    <button
-                      type="button"
+                    <IconButton
+                      icon="edit"
+                      label={`Edit ${policy.name}`}
+                      size="sm"
                       onclick={() => openEditor(policy)}
-                      title="Edit policy"
-                      aria-label={`Edit ${policy.name}`}
-                      class="rounded-lg p-1.5 text-text-muted transition-colors cursor-pointer hover:bg-brand-500/10 hover:text-brand-500"
-                    >
-                      <Pencil size={15} />
-                    </button>
-                    <button
-                      type="button"
+                    />
+                    <IconButton
+                      icon="delete"
+                      label={`Delete ${policy.name}`}
+                      size="sm"
+                      variant="danger"
                       onclick={() => (pendingDelete = policy)}
-                      title="Delete policy"
-                      aria-label={`Delete ${policy.name}`}
-                      class="rounded-lg p-1.5 text-text-muted transition-colors cursor-pointer hover:bg-error/10 hover:text-error"
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                    />
                   </div>
                 </td>
               </tr>
@@ -640,15 +637,13 @@
 
     <div class="flex flex-col gap-1.5">
       <label for="policy-scope" class="text-sm font-medium text-text-main">Scope</label>
-      <select
-        id="policy-scope"
-        bind:value={formScope}
-        class="w-full rounded-[10px] border border-transparent bg-surface-2 px-3 py-2.5 text-sm text-text-main focus:border-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500/30 cursor-pointer"
-      >
-        {#each SCOPES as option (option.id)}
-          <option value={option.id}>{option.label}</option>
-        {/each}
-      </select>
+      <Select
+        value={formScope}
+        size="md"
+        ariaLabel="Scope"
+        options={SCOPES.map((option) => ({ value: option.id, label: option.label }))}
+        onChange={(v) => (formScope = v as typeof formScope)}
+      />
       <p class="text-xs text-text-subtle">{formScopeHint}</p>
     </div>
 
@@ -670,6 +665,12 @@
 
     <div>
       <span class="mb-1.5 block text-sm font-medium text-text-main">Detectors</span>
+      <!-- Not Button: this is a multi-select pressed-state chip group (every
+           detector toggles independently, several can be active at once),
+           not a single push-button action — the same shape TokenSaverView's
+           compression-engine toggle and ApiKeysTable's metric pills document
+           as a raw aria-pressed button, since Button carries no "pressed"
+           visual state in its fixed variant set. -->
       <div class="flex flex-wrap gap-2">
         {#each DETECTORS as detector (detector.id)}
           <button
@@ -727,14 +728,13 @@
                     <div class="font-code text-xs text-text-muted truncate">→ {pattern.replacement}</div>
                   {/if}
                 </div>
-                <button
-                  type="button"
+                <IconButton
+                  icon="delete"
+                  label={`Remove pattern ${pattern.name}`}
+                  size="sm"
+                  variant="danger"
                   onclick={() => removeCustomPattern(index)}
-                  title="Remove pattern"
-                  class="rounded-lg p-1 text-text-muted hover:text-error hover:bg-error/10 transition-colors"
-                >
-                  <Trash2 size={14} />
-                </button>
+                />
               </div>
             {/each}
           </div>
@@ -744,15 +744,13 @@
 
     <div class="flex flex-col gap-1.5">
       <label for="policy-action" class="text-sm font-medium text-text-main">Action</label>
-      <select
-        id="policy-action"
-        bind:value={formAction}
-        class="w-full rounded-[10px] border border-transparent bg-surface-2 px-3 py-2.5 text-sm text-text-main focus:border-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500/30 cursor-pointer"
-      >
-        {#each ACTIONS as option (option.id)}
-          <option value={option.id}>{option.label}</option>
-        {/each}
-      </select>
+      <Select
+        value={formAction}
+        size="md"
+        ariaLabel="Action"
+        options={ACTIONS.map((option) => ({ value: option.id, label: option.label }))}
+        onChange={(v) => (formAction = v as typeof formAction)}
+      />
       <p class="text-xs text-text-subtle">{formActionHint}</p>
     </div>
   </form>

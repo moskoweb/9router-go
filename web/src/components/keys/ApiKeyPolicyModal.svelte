@@ -1,9 +1,19 @@
 <script lang="ts">
   import { api, type APIKey, type ApiKeyBudget, type APIKeyPolicy, type Combo, type Plan, type ProviderConnection, type ProviderNode } from '../../api/client'
   import { Loader2, Save, X } from 'lucide-svelte'
+  import Button from '../../lib/ui/Button.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import Select from '../../lib/ui/Select.svelte'
+  import Combobox from '../../lib/ui/Combobox.svelte'
+  import Modal from '../../lib/ui/Modal.svelte'
+  import Toggle from '../../lib/ui/Toggle.svelte'
   import { isNavEntryHidden } from '../../lib/navVisibility.svelte'
   import { formatTokenAmount, parseTokenAmount } from '../../lib/tokenUnits'
+  import { emailPrivacy, formatEmailLabel } from '../../lib/privacy'
+  import { providerDisplayName } from '../analytics/types'
   import ModelPickerModal from '../combos/ModelPickerModal.svelte'
+  import ComboPickerModal from '../combos/ComboPickerModal.svelte'
+  import ConnectionPickerModal from '../connections/ConnectionPickerModal.svelte'
 
   interface Props {
     apiKey: APIKey
@@ -87,6 +97,27 @@
   // the policy this modal edits, so it has to be present on open rather than
   // behind a button press.
   let hasLoadedModels = $state(false)
+
+  // Combo allowlist (fase1-rbac backend, fase8-frontend-rbac UI). Same
+  // read-on-open / gate-save-until-loaded contract as the model allowlist
+  // above — combos are matched by exact stored name, so there is no pattern
+  // syntax to fall back to.
+  let allowedCombos = $state<string[]>([])
+  let comboCatalog = $state<Combo[]>([])
+  let hasLoadedCombos = $state(false)
+  let isLoadingCombos = $state(false)
+  let isComboPickerOpen = $state(false)
+
+  // Connection (account) allowlist, the finest-grained of the three axes.
+  // Entries are connection ids; the catalog is fetched alongside the policy so
+  // the chips below can show "Claude: account-1, account-2" instead of bare ids.
+  let allowedConnections = $state<string[]>([])
+  let connectionCatalog = $state<ProviderConnection[]>([])
+  let providerNodeCatalog = $state<ProviderNode[]>([])
+  let hasLoadedConnections = $state(false)
+  let isLoadingConnections = $state(false)
+  let isConnectionPickerOpen = $state(false)
+
   // F-3 plan assignment. The plan is part of this same policy, so it is loaded
   // on open next to the allowlist rather than behind a second dialog.
   let planId = $state(apiKey.planId ?? '')
@@ -184,6 +215,98 @@
     models = models.filter((m) => m !== value)
   }
 
+  // Combo allowlist — same contract as loadModels: a failed read must not
+  // mark the list loaded, or the save path below would write an empty list
+  // over a real restriction.
+  async function loadCombos() {
+    isLoadingCombos = true
+    try {
+      const res = await api.getApiKeyCombos(apiKey.id)
+      allowedCombos = res.combos ?? []
+      hasLoadedCombos = true
+      error = null
+    } catch (err) {
+      error = `Could not load the combo allowlist: ${err instanceof Error ? err.message : String(err)}. Saving the policy will not change it — press Reload first.`
+    } finally {
+      isLoadingCombos = false
+    }
+  }
+
+  async function openComboPicker() {
+    isComboPickerOpen = true
+    comboCatalog = await api.getCombos().catch(() => [] as Combo[])
+  }
+
+  function selectCombo(value: string) {
+    if (!allowedCombos.includes(value)) {
+      allowedCombos = [...allowedCombos, value]
+    }
+  }
+
+  function deselectCombo(value: string) {
+    allowedCombos = allowedCombos.filter((c) => c !== value)
+  }
+
+  // Connection allowlist — same contract again. The catalog here doubles as
+  // what the chips group by provider, so it is cached rather than re-fetched
+  // each render.
+  async function loadConnections() {
+    isLoadingConnections = true
+    try {
+      const res = await api.getApiKeyConnections(apiKey.id)
+      allowedConnections = res.connections ?? []
+      hasLoadedConnections = true
+      error = null
+    } catch (err) {
+      error = `Could not load the connection allowlist: ${err instanceof Error ? err.message : String(err)}. Saving the policy will not change it — press Reload first.`
+    } finally {
+      isLoadingConnections = false
+    }
+  }
+
+  async function openConnectionPicker() {
+    isConnectionPickerOpen = true
+    const [conns, nodes] = await Promise.all([
+      api.getConnections().catch(() => [] as ProviderConnection[]),
+      api.getProviderNodes().catch(() => [] as ProviderNode[]),
+    ])
+    connectionCatalog = conns
+    providerNodeCatalog = nodes
+  }
+
+  function selectConnection(id: string) {
+    if (!allowedConnections.includes(id)) {
+      allowedConnections = [...allowedConnections, id]
+    }
+  }
+
+  function deselectConnection(id: string) {
+    allowedConnections = allowedConnections.filter((c) => c !== id)
+  }
+
+  // Connections grouped by provider for the chip display: "Claude: acc-1,
+  // acc-2" reads as specific accounts, where a flat id list would not say
+  // which provider each one belongs to. A connection no longer in the catalog
+  // (deleted since the allowlist was set) still renders under its own id so
+  // the operator can still find and remove it.
+  let groupedAllowedConnections = $derived.by(() => {
+    const groups = new Map<string, { providerLabel: string; entries: { id: string; label: string }[] }>()
+    for (const id of allowedConnections) {
+      const conn = connectionCatalog.find((c) => c.id === id)
+      const providerKey = conn?.provider ?? id
+      const providerLabel = conn
+        ? providerDisplayName(conn.provider, providerNodeCatalog)
+        : 'Unknown connection'
+      const label = conn
+        ? formatEmailLabel(conn.displayName || conn.name || conn.email || conn.id, $emailPrivacy)
+        : id
+      const group = groups.get(providerKey) ?? { providerLabel, entries: [] }
+      group.entries.push({ id, label })
+      groups.set(providerKey, group)
+    }
+    return Array.from(groups.values())
+  })
+
   // An existing allowlist is part of the policy this modal edits, exactly like
   // the rate limits, so it has to be fetched on open. The list used to start
   // empty and only filled after "Load" was pressed, so the modal claimed "every
@@ -195,6 +318,8 @@
   // planId leaves the stored assignment alone.
   $effect(() => {
     if (!hasLoadedModels) loadModels()
+    if (!hasLoadedCombos) void loadCombos()
+    if (!hasLoadedConnections) void loadConnections()
     if (!plansHidden) void loadPlans()
     // Open-window spend is read-only context, so a failed read must not block
     // the save or clobber the shared error banner the save path owns. Both
@@ -251,8 +376,8 @@
     exhausted: 'bg-danger/10 text-danger border border-danger/25',
   }
 
-  async function save(e: SubmitEvent) {
-    e.preventDefault()
+  async function save(e?: SubmitEvent) {
+    e?.preventDefault()
     error = null
     const metadataValue = metadata.trim()
     if (metadataValue) {
@@ -278,6 +403,18 @@
       error = isLoadingModels
         ? 'Still loading the model allowlist — try Save again in a moment.'
         : 'The model allowlist could not be read, so saving now could erase it. Press Reload, then Save.'
+      return
+    }
+    if (!hasLoadedCombos) {
+      error = isLoadingCombos
+        ? 'Still loading the combo allowlist — try Save again in a moment.'
+        : 'The combo allowlist could not be read, so saving now could erase it. Press Reload, then Save.'
+      return
+    }
+    if (!hasLoadedConnections) {
+      error = isLoadingConnections
+        ? 'Still loading the connection allowlist — try Save again in a moment.'
+        : 'The connection allowlist could not be read, so saving now could erase it. Press Reload, then Save.'
       return
     }
 
@@ -346,8 +483,11 @@
       // The allowlist is part of the same policy the operator pressed Save for.
       // Leaving it out meant a pattern added in this dialog was accepted with a
       // 200 and then never stored, and — because the list started empty — the
-      // very next save also wiped whatever was already configured.
+      // very next save also wiped whatever was already configured. Combos and
+      // connections are the same policy's other two axes, saved alongside it.
       await api.setApiKeyModels(apiKey.id, models)
+      await api.setApiKeyCombos(apiKey.id, allowedCombos)
+      await api.setApiKeyConnections(apiKey.id, allowedConnections)
       onSaved()
       onClose()
     } catch (err) {
@@ -364,39 +504,23 @@
     modelDraft = ''
   }
 
-  // Escape closes the dialog, matching every other modal in this dashboard.
-  function onKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape') onClose()
-  }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
-
-<div
-  class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
-  onclick={(e) => {
-    if (e.target === e.currentTarget) onClose()
-  }}
+<!-- Modal's header slot takes only a plain string title + glyph icon; this
+     dialog's header carries the key's own id as a secondary line, so it is
+     kept as the first element of the body (same exception shape as
+     RequestDetailsTab / ChangelogModal). The Save button lives in the footer
+     snippet (outside the <form> element, which Svelte does not let a snippet
+     nest inside), so it calls save() directly instead of submitting the form. -->
+<Modal
+  isOpen
+  {onClose}
+  title={`Policy \u2014 ${apiKey.name || apiKey.keyDisplay || apiKey.key}`}
+  size="lg"
 >
-  <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-surface-2 border border-border shadow-2xl">
-    <div class="sticky top-0 bg-surface-2 border-b border-border px-6 py-4 flex items-center justify-between z-10">
-      <div class="min-w-0">
-        <h2 class="font-headline text-sm font-bold text-text-main truncate">
-          Policy — {apiKey.name || apiKey.keyDisplay || apiKey.key}
-        </h2>
-        <p class="font-code text-[10px] text-text-subtle truncate">{apiKey.id}</p>
-      </div>
-      <button
-        type="button"
-        onclick={onClose}
-        aria-label="Close policy dialog"
-        class="p-1.5 rounded-lg text-text-subtle hover:text-text-main hover:bg-surface-3 transition cursor-pointer"
-      >
-        <X class="w-4 h-4" />
-      </button>
-    </div>
+  <p class="font-code -mt-2 mb-4 text-[10px] text-text-subtle truncate">{apiKey.id}</p>
 
-    <form onsubmit={save} class="px-6 py-5 space-y-6 font-body text-xs">
+  <form id="api-key-policy-form" onsubmit={save} class="space-y-6 font-body text-xs">
 
       <!-- Rename. The name is dashboard-only, and an empty value clears it so
            the row falls back to the masked token. -->
@@ -407,14 +531,14 @@
             Shown in this dashboard only. Clearing it falls back to the masked token.
           </p>
         </div>
-        <input
+        <Input
           id="key-name"
           type="text"
+          size="sm"
           bind:value={name}
           maxlength="200"
           placeholder="Client Token"
-          aria-label="Key name"
-          class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-xs text-text-main focus:outline-none focus:border-brand-500"
+          ariaLabel="Key name"
         />
       </section>
 
@@ -430,16 +554,16 @@
               Choose <span class="font-code">No plan</span> to detach the key.
             </p>
           </div>
-          <select
-            bind:value={planId}
-            aria-label="Plan"
-            class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-xs text-text-main focus:outline-none focus:border-brand-500"
-          >
-            <option value="">No plan — this key's own columns only</option>
-            {#each plans as plan (plan.id)}
-              <option value={plan.id}>{plan.name}</option>
-            {/each}
-          </select>
+          <Combobox
+            value={planId}
+            ariaLabel="Plan"
+            size="sm"
+            options={[
+              { value: '', label: "No plan — this key's own columns only" },
+              ...plans.map((plan) => ({ value: plan.id, label: plan.name })),
+            ]}
+            onChange={(v) => (planId = v)}
+          />
           {#if isLoadingPlans}
             <p class="text-text-subtle text-[11px]">Loading plans…</p>
           {:else if plans.length === 0}
@@ -465,65 +589,70 @@
             <label for="pol-rpm" class="block font-semibold text-text-muted mb-1">
               Requests / minute
             </label>
-            <input
+            <Input
               id="pol-rpm"
               type="number"
+              size="sm"
               min="0"
               step="1"
               bind:value={rpm}
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main focus:outline-none focus:border-brand-500"
+              inputClass="font-code"
             />
           </div>
           <div>
             <label for="pol-tpm" class="block font-semibold text-text-muted mb-1">
               Tokens / minute
             </label>
-            <input
+            <Input
               id="pol-tpm"
               type="number"
+              size="sm"
               min="0"
               step="1"
               bind:value={tpm}
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main focus:outline-none focus:border-brand-500"
+              inputClass="font-code"
             />
           </div>
           <div>
             <label for="pol-rph" class="block font-semibold text-text-muted mb-1">
               Requests / hour
             </label>
-            <input
+            <Input
               id="pol-rph"
               type="number"
+              size="sm"
               min="0"
               step="1"
               bind:value={rph}
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main focus:outline-none focus:border-brand-500"
+              inputClass="font-code"
             />
           </div>
           <div>
             <label for="pol-rpd" class="block font-semibold text-text-muted mb-1">
               Requests / day
             </label>
-            <input
+            <Input
               id="pol-rpd"
               type="number"
+              size="sm"
               min="0"
               step="1"
               bind:value={rpd}
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main focus:outline-none focus:border-brand-500"
+              inputClass="font-code"
             />
           </div>
           <div>
             <label for="pol-conc" class="block font-semibold text-text-muted mb-1">
               Concurrency
             </label>
-            <input
+            <Input
               id="pol-conc"
               type="number"
+              size="sm"
               min="0"
               step="1"
               bind:value={concurrency}
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main focus:outline-none focus:border-brand-500"
+              inputClass="font-code"
             />
           </div>
         </div>
@@ -533,13 +662,14 @@
             <label for="pol-quota" class="block font-semibold text-text-muted mb-1">
               Lifetime token quota
             </label>
-            <input
+            <Input
               id="pol-quota"
               type="text"
+              size="sm"
               inputmode="text"
               placeholder="1M"
               bind:value={tokenQuota}
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main focus:outline-none focus:border-brand-500"
+              inputClass="font-code"
             />
             <p class="text-text-subtle mt-1">
               Total prompt + completion tokens for the key's lifetime. Accepts a number or a scale
@@ -550,13 +680,14 @@
             <label for="pol-queue" class="block font-semibold text-text-muted mb-1">
               Queue timeout (ms)
             </label>
-            <input
+            <Input
               id="pol-queue"
               type="number"
+              size="sm"
               min="0"
               step="1"
               bind:value={queueTimeoutMs}
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main focus:outline-none focus:border-brand-500"
+              inputClass="font-code"
             />
             <p class="text-text-subtle mt-1">
               How long a request waits for a free concurrency slot before it is refused with 429.
@@ -574,13 +705,14 @@
               <label for="pol-bud-usd" class="block font-semibold text-text-muted mb-1">
                 Cost budget ($)
               </label>
-              <input
+              <Input
                 id="pol-bud-usd"
                 type="text"
+                size="sm"
                 inputmode="decimal"
                 placeholder="25.00"
                 bind:value={budgetLimitUsd}
-                class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main focus:outline-none focus:border-brand-500"
+                inputClass="font-code"
               />
               <p class="text-text-subtle mt-1">
                 USD the key may spend each {budgetPeriod}. Blank = no cost limit.
@@ -590,12 +722,13 @@
               <label for="pol-bud-tok" class="block font-semibold text-text-muted mb-1">
                 Token budget
               </label>
-              <input
+              <Input
                 id="pol-bud-tok"
                 type="text"
+                size="sm"
                 placeholder="1M"
                 bind:value={budgetLimitTokens}
-                class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main focus:outline-none focus:border-brand-500"
+                inputClass="font-code"
               />
               <p class="text-text-subtle mt-1">
                 Prompt + completion tokens per period. Blank = no token limit.
@@ -605,31 +738,34 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="pol-bud-period" class="block font-semibold text-text-muted mb-1">
+              <span class="block font-semibold text-text-muted mb-1">
                 Period
-              </label>
-              <select
-                id="pol-bud-period"
-                bind:value={budgetPeriod}
-                class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-xs text-text-main focus:outline-none focus:border-brand-500"
-              >
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-                <option value="total">Total — never resets</option>
-              </select>
+              </span>
+              <Select
+                value={budgetPeriod}
+                ariaLabel="Period"
+                size="sm"
+                options={[
+                  { value: 'daily', label: 'Daily' },
+                  { value: 'weekly', label: 'Weekly' },
+                  { value: 'monthly', label: 'Monthly' },
+                  { value: 'total', label: 'Total — never resets' },
+                ]}
+                onChange={(v) => (budgetPeriod = v as typeof budgetPeriod)}
+              />
             </div>
             <div>
               <label for="pol-bud-alert" class="block font-semibold text-text-muted mb-1">
                 Alert at (%)
               </label>
-              <input
+              <Input
                 id="pol-bud-alert"
                 type="number"
+                size="sm"
                 min="0"
                 max="100"
                 bind:value={alertPct}
-                class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main focus:outline-none focus:border-brand-500"
+                inputClass="font-code"
               />
               <p class="text-text-subtle mt-1">
                 Warn at this share of the budget. 0 = no warning.
@@ -637,15 +773,20 @@
             </div>
           </div>
 
-          <label class="flex items-start gap-2 cursor-pointer">
-            <input type="checkbox" bind:checked={hardCutoff} class="mt-0.5" />
+          <div class="flex items-start gap-2">
+            <Toggle
+              checked={hardCutoff}
+              size="sm"
+              label="Refuse when exhausted (402)"
+              onChange={(v) => (hardCutoff = v)}
+            />
             <span>
               <span class="block font-semibold text-text-muted">Refuse when exhausted (402)</span>
               <span class="text-text-subtle block">
                 Off = keep serving past the limit with a warning header only.
               </span>
             </span>
-          </label>
+          </div>
 
           {#if couldBeArmed}
             {#if budgetLoadError}
@@ -685,13 +826,14 @@
           <label for="pol-context" class="block font-semibold text-text-muted mb-1">
             Context limit per request
           </label>
-          <input
+          <Input
             id="pol-context"
             type="text"
+            size="sm"
             inputmode="text"
             placeholder="200K"
             bind:value={contextLimit}
-            class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main focus:outline-none focus:border-brand-500"
+            inputClass="font-code"
           />
           <p class="text-text-subtle mt-1">
             The largest context one request may use. Accepts a number or a scale (200K, 1M). A
@@ -709,11 +851,13 @@
             After this instant the key is rejected with 401. Leave empty for a key that never expires.
           </p>
         </div>
-        <input
+        <Input
           type="datetime-local"
+          size="sm"
           bind:value={expiresLocal}
-          aria-label="Expiry date and time"
-          class="w-full sm:w-64 bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main focus:outline-none focus:border-brand-500"
+          ariaLabel="Expiry date and time"
+          class="sm:w-64"
+          inputClass="font-code"
         />
       </section>
 
@@ -750,33 +894,29 @@
               The models this key may call. An empty list allows every model.
             </p>
           </div>
-          <button
-            type="button"
-            onclick={loadModels}
-            disabled={isLoadingModels}
-            class="shrink-0 px-2.5 py-1.5 rounded-lg border border-border text-[11px] text-text-muted hover:text-text-main hover:border-brand-500/40 transition cursor-pointer disabled:opacity-50"
-          >
+          <Button variant="outline" size="sm" onclick={loadModels} disabled={isLoadingModels} class="shrink-0 !text-[11px]">
             {#if isLoadingModels}
               <Loader2 class="w-3.5 h-3.5 animate-spin inline" />
             {:else}
               Reload
             {/if}
-          </button>
+          </Button>
         </div>
 
         <!-- The picker is the way in: what a reseller sells is a set of models
              they can see, and typing a pattern to name one of them is
              guesswork. The pattern field below stays for the glob and deny
              syntax the store understands. -->
-        <button
-          type="button"
-          onclick={openModelPicker}
-          class="w-full px-3 py-2 rounded-lg bg-surface-2 border border-border text-[11px] text-text-main hover:border-brand-500/40 transition cursor-pointer"
-        >
+        <Button variant="secondary" size="sm" fullWidth onclick={openModelPicker} class="!text-[11px]">
           Choose from the models this gateway publishes
-        </button>
+        </Button>
 
         {#if models.length > 0}
+          <!-- Remove glyph kept as a raw <button> (not IconButton): IconButton's
+               smallest size (sm, 28px square) is taller than this chip
+               (px-2 py-1 around text-[11px], ~24px) and would blow out its
+               height -- same density reasoning already documented for
+               CapacityAdapterSection's chip glyphs. -->
           <div class="flex flex-wrap gap-1.5">
             {#each models as pattern, i (pattern)}
               <span
@@ -800,30 +940,24 @@
           </p>
         {/if}
 
-        <button
-          type="button"
-          onclick={() => (showPatternInput = !showPatternInput)}
-          class="self-start text-[11px] text-text-subtle hover:text-text-main transition cursor-pointer"
-        >
+        <Button variant="ghost" size="sm" onclick={() => (showPatternInput = !showPatternInput)} class="self-start !text-[11px]">
           {showPatternInput ? 'Hide pattern input' : 'Add a pattern instead'}
-        </button>
+        </Button>
 
         {#if showPatternInput}
           <div class="flex gap-2">
-            <input
+            <Input
               type="text"
+              size="sm"
               bind:value={modelDraft}
               onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addModel())}
               placeholder="e2e/allowed-*"
-              class="flex-1 bg-surface border border-border rounded-lg px-3 py-2 font-code text-[11px] text-text-main focus:outline-none focus:border-brand-500"
+              class="flex-1"
+              inputClass="font-code"
             />
-            <button
-              type="button"
-              onclick={addModel}
-              class="px-3 py-2 rounded-lg bg-surface-3 border border-border text-[11px] text-text-main hover:border-brand-500/40 transition cursor-pointer"
-            >
+            <Button variant="secondary" size="sm" onclick={addModel} class="!text-[11px]">
               Add
-            </button>
+            </Button>
           </div>
           <p class="text-text-subtle text-[11px]">
             Patterns may use <span class="font-code">*</span> per segment, e.g.
@@ -833,36 +967,125 @@
         {/if}
       </section>
 
+      <!-- Combo allowlist (fase1-rbac). Same pattern as Model access above:
+           picker-first, chip list, empty = unrestricted. -->
+      <section class="space-y-3">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="font-headline text-xs font-bold text-text-main">Combo access</h3>
+            <p class="text-text-subtle mt-0.5">
+              The combos this key may call. An empty list allows every combo.
+            </p>
+          </div>
+          <Button variant="outline" size="sm" onclick={loadCombos} disabled={isLoadingCombos} class="shrink-0 !text-[11px]">
+            {#if isLoadingCombos}
+              <Loader2 class="w-3.5 h-3.5 animate-spin inline" />
+            {:else}
+              Reload
+            {/if}
+          </Button>
+        </div>
+
+        <Button variant="secondary" size="sm" fullWidth onclick={openComboPicker} class="!text-[11px]">
+          Choose from this gateway's combos
+        </Button>
+
+        {#if allowedCombos.length > 0}
+          <div class="flex flex-wrap gap-1.5">
+            {#each allowedCombos as combo, i (combo)}
+              <span
+                class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-brand-500/10 border border-brand-500/25 font-code text-[11px] text-brand-500"
+              >
+                {combo}
+                <button
+                  type="button"
+                  onclick={() => (allowedCombos = allowedCombos.filter((_, idx) => idx !== i))}
+                  aria-label="Remove {combo}"
+                  class="hover:text-danger transition cursor-pointer"
+                >
+                  <X class="w-3 h-3" />
+                </button>
+              </span>
+            {/each}
+          </div>
+        {:else}
+          <p class="text-text-subtle font-code text-[11px]">
+            {#if isLoadingCombos}Loading allowlist…{:else}No allowlist — every combo is allowed.{/if}
+          </p>
+        {/if}
+      </section>
+
+      <!-- Connection allowlist (fase1-rbac), the finest-grained axis: specific
+           accounts rather than whole providers. Grouped by provider so
+           "Claude: acc-1, acc-2" reads as accounts, not provider access. -->
+      <section class="space-y-3">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="font-headline text-xs font-bold text-text-main">Connection access</h3>
+            <p class="text-text-subtle mt-0.5">
+              The specific accounts this key may use. An empty list allows every connection.
+            </p>
+          </div>
+          <Button variant="outline" size="sm" onclick={loadConnections} disabled={isLoadingConnections} class="shrink-0 !text-[11px]">
+            {#if isLoadingConnections}
+              <Loader2 class="w-3.5 h-3.5 animate-spin inline" />
+            {:else}
+              Reload
+            {/if}
+          </Button>
+        </div>
+
+        <Button variant="secondary" size="sm" fullWidth onclick={openConnectionPicker} class="!text-[11px]">
+          Choose from this gateway's connections
+        </Button>
+
+        {#if allowedConnections.length > 0}
+          <div class="space-y-2">
+            {#each groupedAllowedConnections as group (group.providerLabel)}
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-semibold text-text-muted shrink-0">{group.providerLabel}:</span>
+                {#each group.entries as entry (entry.id)}
+                  <span
+                    class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-brand-500/10 border border-brand-500/25 font-code text-[11px] text-brand-500"
+                  >
+                    {entry.label}
+                    <button
+                      type="button"
+                      onclick={() => (allowedConnections = allowedConnections.filter((c) => c !== entry.id))}
+                      aria-label="Remove {entry.label}"
+                      class="hover:text-danger transition cursor-pointer"
+                    >
+                      <X class="w-3 h-3" />
+                    </button>
+                  </span>
+                {/each}
+              </div>
+            {/each}
+          </div>
+        {:else}
+          <p class="text-text-subtle font-code text-[11px]">
+            {#if isLoadingConnections}Loading allowlist…{:else}No allowlist — every connection is allowed.{/if}
+          </p>
+        {/if}
+      </section>
+
       {#if error}
         <p class="text-danger text-[11px] border border-danger/30 bg-danger/5 rounded-lg px-3 py-2">
           {error}
         </p>
       {/if}
+  </form>
 
-      <div class="flex justify-end gap-2 pt-3 border-t border-border">
-        <button
-          type="button"
-          onclick={onClose}
-          class="px-4 py-2 rounded-lg text-text-muted hover:text-text-main cursor-pointer"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={isSaving}
-          class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white font-bold shadow-md shadow-brand-500/25 transition cursor-pointer disabled:opacity-60"
-        >
-          {#if isSaving}
-            <Loader2 class="w-3.5 h-3.5 animate-spin" />
-          {:else}
-            <Save class="w-3.5 h-3.5" />
-          {/if}
-          <span>Save Policy</span>
-        </button>
-      </div>
-    </form>
-  </div>
-</div>
+  {#snippet footer()}
+    <Button variant="ghost" size="md" onclick={onClose}>
+      Cancel
+    </Button>
+    <Button variant="primary" size="md" disabled={isSaving} loading={isSaving} onclick={() => save()}>
+      {#if !isSaving}<Save class="w-3.5 h-3.5" />{/if}
+      <span>Save Policy</span>
+    </Button>
+  {/snippet}
+</Modal>
 
 <ModelPickerModal
   isOpen={isModelPickerOpen}
@@ -874,4 +1097,23 @@
   onSelect={selectModel}
   onDeselect={deselectModel}
   onClose={() => (isModelPickerOpen = false)}
+/>
+
+<ComboPickerModal
+  isOpen={isComboPickerOpen}
+  combos={comboCatalog}
+  addedComboNames={allowedCombos}
+  onSelect={selectCombo}
+  onDeselect={deselectCombo}
+  onClose={() => (isComboPickerOpen = false)}
+/>
+
+<ConnectionPickerModal
+  isOpen={isConnectionPickerOpen}
+  connections={connectionCatalog}
+  providerNodes={providerNodeCatalog}
+  addedConnectionIds={allowedConnections}
+  onSelect={selectConnection}
+  onDeselect={deselectConnection}
+  onClose={() => (isConnectionPickerOpen = false)}
 />

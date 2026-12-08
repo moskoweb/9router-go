@@ -7,8 +7,12 @@
   } from '../api/client'
   import { notifications } from '../lib/notifications'
   import { copyToClipboard } from '../lib/clipboard'
+  import Button from '../lib/ui/Button.svelte'
+  import Card from '../lib/ui/Card.svelte'
+  import Input from '../lib/ui/Input.svelte'
   import Menu from '../lib/ui/Menu.svelte'
   import MenuItem from '../lib/ui/MenuItem.svelte'
+  import IconButton from '../lib/ui/IconButton.svelte'
   import ViewSelect from './analytics/ViewSelect.svelte'
   import PeriodSelect from './analytics/PeriodSelect.svelte'
   import { periodLabel, type Period } from './analytics/types'
@@ -333,7 +337,7 @@
     <!-- Hero StatCards -->
     <div class="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-5">
       <!-- Cache Rate -->
-      <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm flex flex-col justify-between">
+      <Card padding="sm" class="flex flex-col justify-between">
         <div class="flex items-center justify-between text-text-muted">
           <span class="text-xs font-medium uppercase tracking-wider">Cache Rate</span>
           <span class="material-symbols-outlined text-[20px] text-emerald-500">speed</span>
@@ -344,10 +348,10 @@
             {pc?.requestsWithCacheControl ?? 0} / {pc?.totalRequests ?? 0} requests
           </p>
         </div>
-      </div>
+      </Card>
 
       <!-- Reuse Ratio -->
-      <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm flex flex-col justify-between">
+      <Card padding="sm" class="flex flex-col justify-between">
         <div class="flex items-center justify-between text-text-muted">
           <span class="text-xs font-medium uppercase tracking-wider">Reuse Ratio</span>
           <span class="material-symbols-outlined text-[20px] text-blue-400">savings</span>
@@ -356,12 +360,17 @@
           <div class="text-2xl font-bold text-text-main">{reuseRatio.toFixed(1)}%</div>
           <p class="text-xs text-text-subtle mt-1 truncate">Cached vs input tokens</p>
         </div>
-      </div>
+      </Card>
 
       <!-- Cached Tokens Read -->
-      <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm flex flex-col justify-between">
+      <Card padding="sm" class="flex flex-col justify-between">
         <div class="flex items-center justify-between text-text-muted">
           <span class="text-xs font-medium uppercase tracking-wider">Cached Tokens</span>
+          <!-- cyan: prompt-cache "tokens read" metric, matched by the Hourly
+               Trend tooltip and the per-provider/model breakdown's "Cached
+               Tokens" column below — cyan consistently marks that one
+               metric across this view; purple always marks "creation/write"
+               tokens, the counterpart below. -->
           <span class="material-symbols-outlined text-[20px] text-cyan-400">token</span>
         </div>
         <div class="mt-3">
@@ -370,12 +379,15 @@
           </div>
           <p class="text-xs text-text-subtle mt-1 truncate">Read from prompt cache</p>
         </div>
-      </div>
+      </Card>
 
       <!-- Cache Creation Tokens -->
-      <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm flex flex-col justify-between">
+      <Card padding="sm" class="flex flex-col justify-between">
         <div class="flex items-center justify-between text-text-muted">
           <span class="text-xs font-medium uppercase tracking-wider">Creation Tokens</span>
+          <!-- purple: prompt-cache "tokens written" metric, the counterpart to
+               the cyan "tokens read" metric above — the cyan/purple
+               read-vs-write pairing repeats in the breakdown tables below. -->
           <span class="material-symbols-outlined text-[20px] text-purple-400">upload</span>
         </div>
         <div class="mt-3">
@@ -384,10 +396,10 @@
           </div>
           <p class="text-xs text-text-subtle mt-1 truncate">Written to prompt cache</p>
         </div>
-      </div>
+      </Card>
 
       <!-- Est Cost Saved -->
-      <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm flex flex-col justify-between col-span-2 sm:col-span-1">
+      <Card padding="sm" class="flex flex-col justify-between col-span-2 sm:col-span-1">
         <div class="flex items-center justify-between text-text-muted">
           <span class="text-xs font-medium uppercase tracking-wider">Cost Saved</span>
           <span class="material-symbols-outlined text-[20px] text-emerald-400">attach_money</span>
@@ -398,14 +410,14 @@
           </div>
           <p class="text-xs text-text-subtle mt-1 truncate">Estimated savings</p>
         </div>
-      </div>
+      </Card>
     </div>
 
     <!-- Hourly trend. The window picker moved up into the section header: it
          chooses the period for the cards, the breakdowns and this chart at
          once, so it can no longer sit here scoping only the chart. -->
     {#if isPanelVisible('cache.trend')}
-    <div class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <Card padding="md">
       <div class="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 class="text-sm font-semibold text-text-main flex items-center gap-1.5">
@@ -416,7 +428,7 @@
         </div>
 
         {#if hoveredTrendPoint}
-          <div class="flex flex-wrap items-center gap-2.5 px-3 py-1.5 rounded-xl bg-surface-2 border border-border text-xs shadow-sm">
+          <div class="flex flex-wrap items-center gap-2.5 px-3 py-1.5 rounded-[10px] bg-surface-2 border border-border text-xs shadow-sm">
             <span class="font-semibold text-text-muted flex items-center gap-1 font-mono text-[11px]">
               <span class="material-symbols-outlined text-[14px]">schedule</span>
               {hoveredTrendPoint.timestamp.replace('T', ' ').replace(':00:00Z', ':00')}
@@ -426,6 +438,7 @@
             <span class="text-border">|</span>
             <span class="text-emerald-500">Cached: <strong class="font-mono">{hoveredTrendPoint.cachedRequests}</strong> ({hoveredTrendPoint.requests > 0 ? ((hoveredTrendPoint.cachedRequests / hoveredTrendPoint.requests) * 100).toFixed(0) : 0}%)</span>
             <span class="text-border">|</span>
+            <!-- cyan: same "cached tokens" metric color used throughout this view. -->
             <span class="text-cyan-400">Tokens: <strong class="font-mono">{hoveredTrendPoint.cachedTokens.toLocaleString()}</strong></span>
           </div>
         {:else}
@@ -481,12 +494,12 @@
           <span>{periodLabel(period)}</span>
         </div>
       {/if}
-    </div>
+    </Card>
     {/if}
 
     <!-- Provider Breakdown Table -->
     {#if isPanelVisible('cache.provider')}
-    <div class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <Card padding="md">
       <h3 class="text-sm font-semibold text-text-main mb-3 flex items-center gap-1.5">
         <span class="material-symbols-outlined text-[18px] text-brand-500">dns</span>
         Breakdown by Provider
@@ -518,6 +531,8 @@
                   <td class="py-2.5 px-3 text-right text-text-muted">
                     <span class="text-text-main font-medium">{row.cachedRequests}</span> / {row.totalRequests}
                   </td>
+                  <!-- cyan/purple: same cached/creation token color mapping as
+                       the hero cards above — cyan always reads, purple always writes. -->
                   <td class="py-2.5 px-3 text-right text-cyan-400 font-mono font-medium">
                     {row.cachedTokens.toLocaleString()}
                   </td>
@@ -539,12 +554,12 @@
             tokens. Narrow the period to see the rest.
           </p>
         {/if}
-    </div>
+    </Card>
     {/if}
 
     <!-- Model Breakdown Table -->
     {#if isPanelVisible('cache.model')}
-    <div class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+    <Card padding="md">
       <h3 class="text-sm font-semibold text-text-main mb-3 flex items-center gap-1.5">
         <span class="material-symbols-outlined text-[18px] text-brand-500">model_training</span>
         Breakdown by Model
@@ -575,6 +590,8 @@
                   <td class="py-2.5 px-3 text-right text-text-muted">
                     <span class="text-text-main font-medium">{row.cachedRequests}</span> / {row.totalRequests}
                   </td>
+                  <!-- cyan/purple: same cached/creation token color mapping used
+                       throughout this view. -->
                   <td class="py-2.5 px-3 text-right text-cyan-400 font-mono font-medium">
                     {row.cachedTokens.toLocaleString()}
                   </td>
@@ -596,14 +613,14 @@
             Narrow the period to see the rest.
           </p>
         {/if}
-    </div>
+    </Card>
     {/if}
 
   {:else if activeView === 'semantic'}
     <!-- Semantic Cache View -->
     <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
       <!-- Memory Entries -->
-      <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+      <Card padding="sm">
         <div class="flex items-center justify-between text-text-muted">
           <span class="text-xs font-medium uppercase tracking-wider">Memory Entries</span>
           <span class="material-symbols-outlined text-[20px] text-blue-400">memory</span>
@@ -612,10 +629,10 @@
           <div class="text-2xl font-bold text-text-main">{sc?.memoryEntries ?? 0}</div>
           <p class="text-xs text-text-subtle mt-1">In-memory LRU store</p>
         </div>
-      </div>
+      </Card>
 
       <!-- Hit Rate -->
-      <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+      <Card padding="sm">
         <div class="flex items-center justify-between text-text-muted">
           <span class="text-xs font-medium uppercase tracking-wider">Hit Rate</span>
           <span class="material-symbols-outlined text-[20px] text-emerald-500">percent</span>
@@ -624,22 +641,26 @@
           <div class="text-2xl font-bold text-emerald-500">{sc?.hitRate ?? '0.0'}%</div>
           <p class="text-xs text-text-subtle mt-1">{sc?.hits ?? 0} hits / {(sc?.hits ?? 0) + (sc?.misses ?? 0)} total</p>
         </div>
-      </div>
+      </Card>
 
       <!-- Cache Hits -->
-      <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+      <Card padding="sm">
         <div class="flex items-center justify-between text-text-muted">
           <span class="text-xs font-medium uppercase tracking-wider">Hits / Misses</span>
+          <!-- purple: this view's "semantic match" metric color, distinct from the
+               emerald success/hit-rate color above — not the same read/write
+               cyan/purple pairing the Prompt Cache cards use above, just a
+               reused decorative tone for "secondary count" on this card. -->
           <span class="material-symbols-outlined text-[20px] text-purple-400">sync_alt</span>
         </div>
         <div class="mt-3">
           <div class="text-2xl font-bold text-text-main">{sc?.hits ?? 0} / {sc?.misses ?? 0}</div>
           <p class="text-xs text-text-subtle mt-1">Exact & semantic matches</p>
         </div>
-      </div>
+      </Card>
 
       <!-- Tokens Saved -->
-      <div class="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+      <Card padding="sm">
         <div class="flex items-center justify-between text-text-muted">
           <span class="text-xs font-medium uppercase tracking-wider">Tokens Saved</span>
           <span class="material-symbols-outlined text-[20px] text-emerald-400">savings</span>
@@ -648,12 +669,12 @@
           <div class="text-2xl font-bold text-emerald-400">{(sc?.tokensSaved ?? 0).toLocaleString()}</div>
           <p class="text-xs text-text-subtle mt-1">From cached responses</p>
         </div>
-      </div>
+      </Card>
     </div>
 
     <!-- Management & Actions Bar -->
     {#if isPanelVisible('cache.invalidation')}
-    <div class="rounded-2xl border border-border bg-surface p-5 shadow-sm space-y-4">
+    <Card padding="md" class="space-y-4">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 class="text-sm font-semibold text-text-main flex items-center gap-1.5">
@@ -664,39 +685,36 @@
         </div>
 
         <div class="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="danger"
+            size="sm"
+            icon="delete_sweep"
             onclick={handleClearAll}
-            class="flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-500 hover:bg-red-500/20 transition-colors"
+            class="!bg-red-500/10 hover:!bg-red-500/20 !text-red-500 !border !border-red-500/30 !shadow-none"
           >
-            <span class="material-symbols-outlined text-[16px]">delete_sweep</span>
             Clear All Cache
-          </button>
+          </Button>
         </div>
       </div>
 
       <!-- Invalidate by Model Form -->
       <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-border-subtle">
-        <input
-          type="text"
+        <Input
           placeholder="Invalidate by model (e.g. gpt-4o, claude-3-5)"
           bind:value={invalidateModelInput}
-          class="flex-1 min-w-[240px] rounded-xl border border-border bg-surface-2 px-3 py-1.5 text-xs text-text-main focus:outline-none focus:border-brand-500"
+          size="sm"
+          class="flex-1 min-w-[240px]"
         />
-        <button
-          type="button"
-          onclick={handleInvalidateByModel}
-          class="rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text-main hover:bg-surface-2 transition-colors"
-        >
+        <Button variant="outline" size="sm" onclick={handleInvalidateByModel}>
           Invalidate Model
-        </button>
+        </Button>
       </div>
-    </div>
+    </Card>
     {/if}
 
     <!-- Entries Table -->
     {#if isPanelVisible('cache.entries')}
-    <div class="rounded-2xl border border-border bg-surface p-5 shadow-sm space-y-4">
+    <Card padding="md" class="space-y-4">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-center gap-2">
           <h3 class="text-sm font-semibold text-text-main flex items-center gap-1.5">
@@ -710,18 +728,15 @@
 
         <!-- Search input -->
         <div class="flex items-center gap-2">
-          <div class="relative">
-            <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-text-subtle">
-              search
-            </span>
-            <input
-              type="text"
-              placeholder="Search signature/key..."
-              value={search}
-              oninput={handleSearchInput}
-              class="w-48 sm:w-64 rounded-xl border border-border bg-surface-2 pl-8 pr-3 py-1.5 text-xs text-text-main focus:outline-none focus:border-brand-500"
-            />
-          </div>
+          <Input
+            type="text"
+            icon="search"
+            placeholder="Search signature/key..."
+            value={search}
+            oninput={handleSearchInput}
+            size="sm"
+            class="w-48 sm:w-64"
+          />
         </div>
       </div>
 
@@ -753,14 +768,13 @@
                   <td class="py-2.5 px-3 font-mono text-[11px] text-text-main">
                     <div class="flex items-center gap-1.5 max-w-[280px]">
                       <span class="truncate" title={entry.signature}>{entry.signature}</span>
-                      <button
-                        type="button"
+                      <IconButton
+                        icon="content_copy"
+                        label="Copy signature"
+                        size="sm"
                         onclick={() => copyToClipboard(entry.signature)}
-                        class="text-text-subtle hover:text-text-main shrink-0"
-                        title="Copy signature"
-                      >
-                        <span class="material-symbols-outlined text-[14px]">content_copy</span>
-                      </button>
+                        class="shrink-0"
+                      />
                     </div>
                   </td>
                   <td class="py-2.5 px-3 font-medium text-text-muted">
@@ -778,14 +792,13 @@
                     {entry.created_at ? entry.created_at.slice(0, 16).replace('T', ' ') : '-'}
                   </td>
                   <td class="py-2.5 px-3 text-right">
-                    <button
-                      type="button"
+                    <IconButton
+                      icon="delete"
+                      label="Delete entry"
+                      size="sm"
+                      variant="danger"
                       onclick={() => handleDeleteEntry(entry.id)}
-                      class="text-text-subtle hover:text-red-500 transition-colors"
-                      title="Delete entry"
-                    >
-                      <span class="material-symbols-outlined text-[16px]">delete</span>
-                    </button>
+                    />
                   </td>
                 </tr>
               {/each}
@@ -800,33 +813,35 @@
               Page {page} of {totalPages}
             </div>
             <div class="flex items-center gap-1">
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
                 disabled={page <= 1}
                 onclick={() => {
                   page--
                   loadEntries()
                 }}
-                class="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs disabled:opacity-40 hover:bg-surface-2"
+                class="!h-auto !py-1"
               >
                 Previous
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 disabled={page >= totalPages}
                 onclick={() => {
                   page++
                   loadEntries()
                 }}
-                class="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs disabled:opacity-40 hover:bg-surface-2"
+                class="!h-auto !py-1"
               >
                 Next
-              </button>
+              </Button>
             </div>
           </div>
         {/if}
       {/if}
-    </div>
+    </Card>
     {/if}
   {/if}
 </div>

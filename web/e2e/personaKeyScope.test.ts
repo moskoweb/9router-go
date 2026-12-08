@@ -132,14 +132,20 @@ describe('persona page, per-key scope', () => {
       // own readiness signal.
       await page.waitForLoadState('domcontentloaded')
 
-      // The editor's own label, so a page that renders the playground but not
+      // The editor's own trigger, so a page that renders the playground but not
       // the key editor fails here rather than passing on a sibling control.
-      const keyPicker = page.getByLabel('API key', { exact: true })
+      // The picker is a lib/ui/Combobox.svelte (ui-reform-E3, a bits-ui
+      // wrapper), so its accessible role is combobox, not a native <select>.
+      const keyPicker = page.getByRole('combobox', { name: 'API key', exact: true })
       await keyPicker.waitFor({ timeout: SLOW })
 
       // The created key is offered by name, which proves the view carries the
       // key list the editor needs rather than rendering an empty picker.
-      expect(await keyPicker.locator('option', { hasText: 'e2e-persona-key' }).count()).toBe(1)
+      await keyPicker.click()
+      const listbox = page.getByRole('listbox')
+      await listbox.waitFor({ timeout: SLOW })
+      expect(await listbox.getByRole('option', { name: 'e2e-persona-key' }).count()).toBe(1)
+      await page.keyboard.press('Escape')
     },
     SLOW,
   )
@@ -160,9 +166,14 @@ describe('persona page, per-key scope', () => {
       // The modal closes on save, which is the signal the write landed.
       await page.getByRole('button', { name: 'Save', exact: true }).waitFor({ state: 'detached' })
 
-      // The per-key editor: model id, preset, then Arm.
+      // The per-key editor: model id, preset, then Arm. The preset field is a
+      // Combobox (ui-reform-E3): open its popover and click the option.
       await page.getByLabel('Model id for this key').fill(MODEL_ID)
-      await page.getByLabel('Preset for this key').selectOption({ label: PRESET_NAME })
+      const presetPicker = page.getByRole('combobox', { name: 'Preset for this key' })
+      await presetPicker.click()
+      const presetListbox = page.getByRole('listbox')
+      await presetListbox.waitFor({ timeout: SLOW })
+      await presetListbox.getByRole('option', { name: PRESET_NAME }).click()
       await page.getByRole('button', { name: 'Arm for key' }).click()
 
       // The row lands in the key's own table, and the status line names the
@@ -188,7 +199,11 @@ describe('persona page, per-key scope', () => {
       // id answered "no injection" globally and "injected" under the key, which
       // is the whole claim of the feature.
       await page.getByLabel('Model id to resolve').fill(MODEL_ID)
-      await page.getByLabel('API key to resolve as').selectOption({ label: 'e2e-persona-key' })
+      const resolveKeyPicker = page.getByRole('combobox', { name: 'API key to resolve as' })
+      await resolveKeyPicker.click()
+      const resolveListbox = page.getByRole('listbox')
+      await resolveListbox.waitFor({ timeout: SLOW })
+      await resolveListbox.getByRole('option', { name: 'e2e-persona-key' }).click()
       await page.getByRole('button', { name: 'Resolve' }).click()
 
       await page.getByText('Only this key injects — global does not').waitFor({ timeout: SLOW })

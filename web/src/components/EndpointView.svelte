@@ -6,21 +6,21 @@
     Check,
     CloudUpload,
     Copy,
-    Eye,
-    EyeOff,
     ExternalLink,
     Loader2,
     Radio,
-    RotateCcw,
-    Settings as SettingsIcon,
-    Wrench,
-    Shield,
-    X
+    Wrench
   } from 'lucide-svelte'
   import Card from '../lib/ui/Card.svelte'
+  import Button from '../lib/ui/Button.svelte'
+  import Modal from '../lib/ui/Modal.svelte'
   import Toggle from '../lib/ui/Toggle.svelte'
   import Menu from '../lib/ui/Menu.svelte'
   import MenuItem from '../lib/ui/MenuItem.svelte'
+  import Select from '../lib/ui/Select.svelte'
+  import SegmentedControl from '../lib/ui/SegmentedControl.svelte'
+  import IconButton from '../lib/ui/IconButton.svelte'
+  import Input from '../lib/ui/Input.svelte'
   import { copyToClipboard } from '../lib/clipboard'
   import type { Snippet } from 'svelte'
   import ApiKeysTable from './keys/ApiKeysTable.svelte'
@@ -1063,6 +1063,11 @@
           <Loader2 class="w-3.5 h-3.5 animate-spin text-brand-500" />
           <span class="truncate">{tunnelStatusText || 'Creating tunnel...'}</span>
         {:else if isTailscaleLoading && o.label === 'Tailscale'}
+          <!-- Indigo throughout the Tailscale section (here and in the Tunnel
+               Settings modal's Tailscale tab) is Tailscale's own brand color,
+               used deliberately as a third-party identity marker — not a
+               departure from this app's brand-500. See the "Tailscale brand
+               color" note in DESIGN-SYSTEM.md. -->
           <Loader2 class="w-3.5 h-3.5 animate-spin text-indigo-400" />
           <span class="truncate">{tailscaleStatusText || 'Connecting...'}</span>
         {:else if o.label === 'Tunnel' && tunnelError}
@@ -1303,13 +1308,14 @@
             <p class="flex-1 leading-relaxed">
               Require API key is disabled — your endpoint is publicly accessible without authentication.
             </p>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onclick={() => toggleRequireApiKey(true)}
-              class="font-semibold underline hover:opacity-80 shrink-0 cursor-pointer"
+              class="!h-auto !p-0 font-semibold underline hover:opacity-80 shrink-0"
             >
               Enable
-            </button>
+            </Button>
           </div>
         {/if}
         {#if isLoginUnsafe}
@@ -1349,60 +1355,30 @@
 </div>
 
 <!-- MODAL: Create API Key -->
-{#if isCreateKeyOpen}
-  <div
-    class="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-    onclick={(e) => {
-      // Clicking the backdrop closes, matching every other overlay on this
-      // dashboard (Tunnel Settings below). The handler sits on the backdrop
-      // and compares the event target against itself, so a click that starts
-      // inside the panel does not close the modal on its way out.
-      if (e.target === e.currentTarget) {
-        isCreateKeyOpen = false
-        newKeyName = ''
-        createKeyTab = 'single'
-        resetBulkKeyForm()
-      }
-    }}
-  >
-    <div class="w-full {createKeyTab === 'bulk' ? 'max-w-lg' : 'max-w-md'} p-6 rounded-2xl bg-surface border border-border shadow-2xl space-y-4">
-      <div class="flex items-center justify-between pb-3 border-b border-border">
-        <h3 class="text-base font-bold text-text-main">Create API Key</h3>
-        <button
-          type="button"
-          onclick={() => {
-            isCreateKeyOpen = false
-            newKeyName = ''
-            createKeyTab = 'single'
-            resetBulkKeyForm()
-          }}
-          class="text-text-muted hover:text-text-main cursor-pointer"
-        >
-          <X class="w-4 h-4" />
-        </button>
-      </div>
+<Modal
+  isOpen={isCreateKeyOpen}
+  onClose={() => {
+    isCreateKeyOpen = false
+    newKeyName = ''
+    createKeyTab = 'single'
+    resetBulkKeyForm()
+  }}
+  title="Create API Key"
+  size={createKeyTab === 'bulk' ? 'lg' : 'md'}
+>
+    <div class="space-y-4">
       <!-- Single / Bulk. The same segmented control the Proxy Pools dialog
            uses, so the two "one by hand vs many at once" dialogs match. -->
-      <div class="flex gap-1 rounded-lg border border-border bg-surface-2/50 p-1">
-        <button
-          type="button"
-          onclick={() => (createKeyTab = 'single')}
-          class="flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition cursor-pointer {createKeyTab === 'single'
-            ? 'bg-surface text-text-main shadow-sm'
-            : 'text-text-muted hover:text-text-main'}"
-        >
-          Single
-        </button>
-        <button
-          type="button"
-          onclick={() => (createKeyTab = 'bulk')}
-          class="flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition cursor-pointer {createKeyTab === 'bulk'
-            ? 'bg-surface text-text-main shadow-sm'
-            : 'text-text-muted hover:text-text-main'}"
-        >
-          Bulk
-        </button>
-      </div>
+      <SegmentedControl
+        value={createKeyTab}
+        options={[
+          { value: 'single', label: 'Single' },
+          { value: 'bulk', label: 'Bulk' },
+        ]}
+        ariaLabel="Create key form mode"
+        onChange={(v) => (createKeyTab = v as 'single' | 'bulk')}
+        class="w-full"
+      />
       {#if createKeyTab === 'single'}
       <form onsubmit={handleCreateKey} class="space-y-4">
         <!-- Buyer preset. The policy fields a resold key needs already exist,
@@ -1413,87 +1389,61 @@
           <label for="key-preset-input" class="block text-xs font-semibold text-text-muted">
             Issue with
           </label>
-          <select
-            id="key-preset-input"
-            bind:value={createKeyPreset}
-            class="w-full px-3 py-2 rounded-lg bg-bg border border-border text-sm text-text-main focus:outline-none focus:border-brand-500"
-          >
-            {#each BUYER_PRESETS as preset (preset.id)}
-              <option value={preset.id}>{preset.label}</option>
-            {/each}
-          </select>
+          <Select
+            value={createKeyPreset}
+            ariaLabel="Issue with"
+            size="md"
+            options={BUYER_PRESETS.map((preset) => ({ value: preset.id, label: preset.label }))}
+            onChange={(v) => (createKeyPreset = v)}
+          />
           <p class="text-[11px] text-text-subtle">
             {BUYER_PRESETS.find((p) => p.id === createKeyPreset)?.description ?? ''}
           </p>
         </div>
-        <div class="space-y-1">
-          <label for="key-name-input" class="block text-xs font-semibold text-text-muted">
-            Key Name
-          </label>
-          <input
-            id="key-name-input"
-            type="text"
-            bind:value={newKeyName}
-            placeholder="Production Key"
-            class="w-full px-3 py-2 rounded-lg bg-bg border border-border text-sm text-text-main focus:outline-none focus:border-brand-500"
-          />
-        </div>
+        <Input
+          id="key-name-input"
+          label="Key Name"
+          bind:value={newKeyName}
+          placeholder="Production Key"
+        />
 
-        <div class="space-y-1">
-          <label for="key-quota-input" class="block text-xs font-semibold text-text-muted">
-            Token budget (optional)
-          </label>
-          <input
-            id="key-quota-input"
-            type="text"
-            bind:value={newKeyQuota}
-            placeholder="10M"
-            class="w-full px-3 py-2 rounded-lg bg-bg border border-border text-sm text-text-main focus:outline-none focus:border-brand-500"
-          />
-          <p class="text-[10px] text-text-subtle">
-            Lifetime tokens this key may spend. Once spent, requests are refused with 429.
-          </p>
-        </div>
+        <Input
+          id="key-quota-input"
+          label="Token budget (optional)"
+          bind:value={newKeyQuota}
+          placeholder="10M"
+          hint="Lifetime tokens this key may spend. Once spent, requests are refused with 429."
+        />
 
-        <div class="space-y-1">
-          <label for="key-context-input" class="block text-xs font-semibold text-text-muted">
-            Context limit (optional)
-          </label>
-          <input
-            id="key-context-input"
-            type="text"
-            bind:value={newKeyContextLimit}
-            placeholder="200K"
-            class="w-full px-3 py-2 rounded-lg bg-bg border border-border text-sm text-text-main focus:outline-none focus:border-brand-500"
-          />
-          <p class="text-[10px] text-text-subtle">
-            Context window one request may use. A longer conversation is trimmed instead of refused.
-          </p>
-        </div>
+        <Input
+          id="key-context-input"
+          label="Context limit (optional)"
+          bind:value={newKeyContextLimit}
+          placeholder="200K"
+          hint="Context window one request may use. A longer conversation is trimmed instead of refused."
+        />
 
         <div class="flex gap-2 pt-2">
-          <button
-            type="submit"
-            disabled={!newKeyName.trim() || isSubmittingKey}
-            class="flex-1 py-2 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
-          >
+          <Button type="submit" variant="primary" size="md" fullWidth class="flex-1" disabled={!newKeyName.trim() || isSubmittingKey}>
             {#if isSubmittingKey}
               <Loader2 class="w-3.5 h-3.5 animate-spin" />
               <span>Creating...</span>
             {:else}
               <span>Create</span>
             {/if}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            fullWidth
+            class="flex-1"
             onclick={() => {
               isCreateKeyOpen = false
               newKeyName = ''
             }}
-            class="flex-1 py-2 px-4 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main font-semibold text-xs transition cursor-pointer border border-border"
           >
             Cancel
-          </button>
+          </Button>
         </div>
       </form>
       {:else}
@@ -1552,56 +1502,52 @@
         {/if}
 
         <div class="flex gap-2 pt-1">
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="md"
+            fullWidth
+            class="flex-1"
             disabled={bulkEntries.length === 0 || bulkProblems.length > 0 || bulkKeyBusy}
             onclick={handleBulkCreateKeys}
-            aria-label="Create keys"
-            class="flex-1 py-2 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
+            title="Create keys"
           >
             {#if bulkKeyBusy}
               <Loader2 class="w-3.5 h-3.5 animate-spin" />
               <span>Creating…</span>
             {:else}
-              <span>Create {bulkEntries.length || ''}</span>
+              <span>Create {bulkEntries.length || ''} {bulkEntries.length === 1 ? 'key' : 'keys'}</span>
             {/if}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            fullWidth
+            class="flex-1"
             onclick={() => {
               isCreateKeyOpen = false
               createKeyTab = 'single'
               resetBulkKeyForm()
             }}
-            class="flex-1 py-2 px-4 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main font-semibold text-xs transition cursor-pointer border border-border"
           >
             Cancel
-          </button>
+          </Button>
         </div>
       </div>
       {/if}
     </div>
-  </div>
-{/if}
+</Modal>
 <!-- MODAL: Bulk Keys Created -->
-{#if bulkKeyResults.length > 0}
-  <div
-    class="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-    onclick={(e) => {
-      if (e.target === e.currentTarget) {
-        bulkKeyResults = []
-        isCreateKeyOpen = false
-        createKeyTab = 'single'
-      }
-    }}
-  >
-    <div class="w-full max-w-lg p-6 rounded-2xl bg-surface border border-border shadow-2xl space-y-4">
-      <div class="flex items-center justify-between pb-3 border-b border-border">
-        <h3 class="text-base font-bold text-text-main">
-          {bulkKeyResults.length} API Key{bulkKeyResults.length === 1 ? '' : 's'} Created
-        </h3>
-      </div>
-
+<Modal
+  isOpen={bulkKeyResults.length > 0}
+  onClose={() => {
+    bulkKeyResults = []
+    isCreateKeyOpen = false
+    createKeyTab = 'single'
+  }}
+  title="{bulkKeyResults.length} API Key{bulkKeyResults.length === 1 ? '' : 's'} Created"
+  size="lg"
+>
+    <div class="space-y-4">
       <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 space-y-1 text-amber-700 dark:text-amber-300">
         <p class="text-sm font-bold">Save these keys now!</p>
         <p class="text-xs leading-relaxed">
@@ -1621,60 +1567,42 @@
             </p>
             <div class="flex items-center gap-2">
               <code class="flex-1 min-w-0 font-mono text-[11px] text-text-main break-all sm:truncate">{result.key}</code>
-              <button
-                type="button"
+              <IconButton
+                icon={copiedId === `bulk_${result.key}` ? 'check' : 'content_copy'}
+                label={`Copy key for ${result.name}`}
+                size="sm"
                 onclick={() => copy(result.key, `bulk_${result.key}`)}
-                class="shrink-0 text-text-muted hover:text-text-main cursor-pointer"
-                aria-label={`Copy key for ${result.name}`}
-              >
-                {#if copiedId === `bulk_${result.key}`}
-                  <Check class="w-3.5 h-3.5 text-success" />
-                {:else}
-                  <Copy class="w-3.5 h-3.5" />
-                {/if}
-              </button>
+                class={copiedId === `bulk_${result.key}` ? 'text-success' : ''}
+              />
             </div>
           </div>
         {/each}
       </div>
 
       <div class="flex gap-2 pt-1">
-        <button
-          type="button"
-          onclick={downloadBulkKeys}
-          class="flex-1 py-2 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
-        >
+        <Button variant="primary" size="md" fullWidth class="flex-1" onclick={downloadBulkKeys}>
           <CloudUpload class="w-3.5 h-3.5" />
           <span>Download .txt</span>
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="secondary"
+          size="md"
+          fullWidth
+          class="flex-1"
           onclick={() => {
             bulkKeyResults = []
             isCreateKeyOpen = false
             createKeyTab = 'single'
           }}
-          class="flex-1 py-2 px-4 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main font-semibold text-xs transition cursor-pointer border border-border"
         >
           Done
-        </button>
+        </Button>
       </div>
     </div>
-  </div>
-{/if}
+</Modal>
 
-{#if newlyCreatedKey}
-  <div
-    class="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-    onclick={(e) => {
-      if (e.target === e.currentTarget) newlyCreatedKey = null
-    }}
-  >
-    <div class="w-full max-w-md p-6 rounded-2xl bg-surface border border-border shadow-2xl space-y-4">
-      <div class="flex items-center justify-between pb-3 border-b border-border">
-        <h3 class="text-base font-bold text-text-main">API Key Created</h3>
-      </div>
-
+<Modal isOpen={!!newlyCreatedKey} onClose={() => (newlyCreatedKey = null)} title="API Key Created" size="sm">
+    <div class="space-y-4">
       <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 space-y-1 text-amber-700 dark:text-amber-300">
         <p class="text-sm font-bold">Save this key now!</p>
         <p class="text-xs leading-relaxed">
@@ -1690,11 +1618,7 @@
           readonly
           class="flex-1 font-mono text-xs bg-bg border border-border rounded-lg px-3 py-2 text-text-main select-all"
         />
-        <button
-          type="button"
-          onclick={() => copy(newlyCreatedKey || '', 'created_key')}
-          class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold text-text-main cursor-pointer"
-        >
+        <Button variant="secondary" size="md" onclick={() => copy(newlyCreatedKey || '', 'created_key')}>
           {#if copiedId === 'created_key'}
             <Check class="w-3.5 h-3.5 text-success" />
             <span>Copied!</span>
@@ -1702,21 +1626,16 @@
             <Copy class="w-3.5 h-3.5" />
             <span>Copy</span>
           {/if}
-        </button>
+        </Button>
       </div>
 
       <div class="pt-2">
-        <button
-          type="button"
-          onclick={() => (newlyCreatedKey = null)}
-          class="w-full py-2 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs transition cursor-pointer"
-        >
+        <Button variant="primary" size="md" fullWidth onclick={() => (newlyCreatedKey = null)}>
           Done
-        </button>
+        </Button>
       </div>
     </div>
-  </div>
-{/if}
+</Modal>
 <!-- MODAL: Tunnel Settings — one modal, two tabs.
      Cloudflare and Tailscale are the two ways this gateway can be reached
      remotely, and their settings used to live in six separate modals: enable,
@@ -1726,83 +1645,33 @@
      now". One modal with a tab per path puts status, configuration, action and
      recovery side by side, and the restart confirmation is inline rather than a
      dialog of its own. -->
-{#if showTunnelSettingsModal}
-  <!-- Clicking the backdrop closes, which is what every other overlay on this
-       dashboard already does. The handler sits on the backdrop rather than the
-       panel and compares the event target against itself, so a click that
-       starts inside the panel — a Toggle, a select, a drag that ends on the
-       backdrop — does not close the modal on its way out. -->
-  <div
-    class="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-    onclick={(e) => {
-      if (e.target === e.currentTarget) showTunnelSettingsModal = false
-    }}
-  >
-    <div class="w-full max-w-lg rounded-2xl bg-surface border border-border shadow-2xl flex flex-col max-h-[90vh]">
-      <!-- Header: title, tabs, close. Fixed so the way out is always reachable. -->
-      <div class="p-6 pb-0 border-b border-border shrink-0 space-y-4">
-        <div class="flex items-center justify-between">
-          <h3 class="text-base font-bold text-text-main">Tunnel Settings</h3>
-          <button
-            type="button"
-            onclick={() => (showTunnelSettingsModal = false)}
-            class="text-text-muted hover:text-text-main cursor-pointer"
-            aria-label="Close tunnel settings"
-          >
-            <X class="w-4 h-4" />
-          </button>
-        </div>
-        <div class="flex gap-1" role="tablist" aria-label="Expose path">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tunnelSettingsTab === 'global'}
-            onclick={() => (tunnelSettingsTab = 'global')}
-            class="flex-1 py-2 px-3 rounded-t-lg text-xs font-semibold transition cursor-pointer border-b-2 {tunnelSettingsTab ===
-            'global'
-              ? 'border-brand-500 text-brand-500'
-              : 'border-transparent text-text-muted hover:text-text-main'}"
-          >
-            <span class="flex items-center justify-center gap-1.5">
-              <SettingsIcon class="w-3.5 h-3.5" />
-              Global
-            </span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tunnelSettingsTab === 'cloudflare'}
-            onclick={() => (tunnelSettingsTab = 'cloudflare')}
-            class="flex-1 py-2 px-3 rounded-t-lg text-xs font-semibold transition cursor-pointer border-b-2 {tunnelSettingsTab ===
-            'cloudflare'
-              ? 'border-brand-500 text-brand-500'
-              : 'border-transparent text-text-muted hover:text-text-main'}"
-          >
-            <span class="flex items-center justify-center gap-1.5">
-              <CloudUpload class="w-3.5 h-3.5" />
-              Cloudflare
-            </span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tunnelSettingsTab === 'tailscale'}
-            onclick={() => (tunnelSettingsTab = 'tailscale')}
-            class="flex-1 py-2 px-3 rounded-t-lg text-xs font-semibold transition cursor-pointer border-b-2 {tunnelSettingsTab ===
-            'tailscale'
-              ? 'border-indigo-500 text-indigo-400'
-              : 'border-transparent text-text-muted hover:text-text-main'}"
-          >
-            <span class="flex items-center justify-center gap-1.5">
-              <Shield class="w-3.5 h-3.5" />
-              Tailscale
-            </span>
-          </button>
-        </div>
+<!--
+  Exception (documented, not forced): this is a two-level header (title row +
+  a 3-tab bar) with a sticky footer whose content depends on the active tab.
+  Modal.svelte's header slot takes only a plain string title (no tabs), so the
+  tab bar is kept as the first element of the scrollable body instead of being
+  squeezed into the title string; the footer snippet keeps its per-tab branch.
+-->
+<Modal isOpen={showTunnelSettingsModal} onClose={() => (showTunnelSettingsModal = false)} title="Tunnel Settings" size="md">
+      <div class="-mx-6 -mt-6 px-6 pt-0 pb-4 border-b border-border-subtle space-y-4">
+        <!-- SegmentedControl's options are plain-text labels (no icon slot),
+             matching every other migrated call site — the per-tab icon
+             (Settings/CloudUpload/Shield) is dropped rather than carried as a
+             one-off extension of the shared primitive. -->
+        <SegmentedControl
+          value={tunnelSettingsTab}
+          options={[
+            { value: 'global', label: 'Global' },
+            { value: 'cloudflare', label: 'Cloudflare' },
+            { value: 'tailscale', label: 'Tailscale' },
+          ]}
+          ariaLabel="Expose path"
+          onChange={(v) => (tunnelSettingsTab = v as 'global' | 'cloudflare' | 'tailscale')}
+          class="w-full"
+        />
       </div>
 
-      <!-- Body: scrolls, so a long configuration never pushes the footer away. -->
-      <div class="p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
+      <div class="space-y-5">
         {#if tunnelSettingsTab === 'cloudflare'}
           <!-- ── STATUS ─────────────────────────────────────────────── -->
           <section class="space-y-2">
@@ -1822,18 +1691,13 @@
                   <code class="flex-1 min-w-0 font-mono text-xs bg-bg border border-border rounded-lg px-3 py-2 text-text-main break-all sm:truncate">
                     {publicUrl || tunnelUrl}
                   </code>
-                  <button
-                    type="button"
+                  <IconButton
+                    icon={copiedId === 'tunnel_settings_url' ? 'check' : 'content_copy'}
+                    label="Copy tunnel URL"
+                    variant="outline"
                     onclick={() => copy(publicUrl || tunnelUrl, 'tunnel_settings_url')}
-                    class="p-2 hover:bg-surface-2 rounded-lg text-text-muted hover:text-brand-500 transition-colors shrink-0 cursor-pointer border border-border"
-                    title="Copy tunnel URL"
-                  >
-                    {#if copiedId === 'tunnel_settings_url'}
-                      <Check class="w-4 h-4 text-success" />
-                    {:else}
-                      <Copy class="w-4 h-4" />
-                    {/if}
-                  </button>
+                    class={copiedId === 'tunnel_settings_url' ? 'text-success' : ''}
+                  />
                 </div>
               </div>
             {:else if tunnelEnabled}
@@ -1885,16 +1749,17 @@
                  dashboard, not of the tunnel. -->
             <div class="space-y-1.5">
               <label for="tunnel-method" class="text-xs font-semibold text-text-main">Connection Method</label>
-              <select
-                id="tunnel-method"
+              <Select
                 value={tunnelMode}
-                onchange={(e) => selectTunnelMode(e.currentTarget.value as 'quick' | 'named' | 'auto')}
-                class="w-full text-sm bg-bg border border-border rounded-lg px-3 py-2 text-text-main cursor-pointer focus:outline-none focus:border-brand-500/50"
-              >
-                <option value="quick">Quick Free</option>
-                <option value="named">Your Own</option>
-                <option value="auto">Automatic Setup</option>
-              </select>
+                ariaLabel="Connection Method"
+                size="md"
+                options={[
+                  { value: 'quick', label: 'Quick Free' },
+                  { value: 'named', label: 'Your Own' },
+                  { value: 'auto', label: 'Automatic Setup' },
+                ]}
+                onChange={(v) => selectTunnelMode(v as 'quick' | 'named' | 'auto')}
+              />
               <p class="text-[11px] text-text-muted leading-relaxed">
                 {#if tunnelMode === 'quick'}
                   <!-- Fastest of the three and the only one that needs nothing at
@@ -2028,24 +1893,19 @@
                     placeholder="https://abc-tunnel.us"
                     class="flex-1 min-w-0 font-mono text-xs bg-bg border border-border rounded-lg px-3 py-2 text-text-main placeholder:text-text-subtle focus:outline-none focus:border-brand-500/50"
                   />
-                  <button
-                    type="button"
-                    onclick={saveTunnelWorkerUrl}
-                    disabled={isSavingWorkerUrl}
-                    class="shrink-0 py-2 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold text-text-main transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
+                  <Button variant="secondary" size="sm" class="shrink-0" onclick={saveTunnelWorkerUrl} disabled={isSavingWorkerUrl}>
                     {isSavingWorkerUrl ? 'Saving…' : 'Save'}
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <IconButton
+                    icon="restart_alt"
+                    label="Reset mapping service to default"
+                    size="sm"
+                    variant="outline"
                     onclick={resetTunnelWorkerUrl}
                     disabled={isSavingWorkerUrl || tunnelWorkerUrl.trim() === defaultWorkerUrl}
                     title="Reset to the default mapping service"
-                    aria-label="Reset mapping service to default"
-                    class="shrink-0 p-2 hover:bg-surface-2 rounded-lg text-text-muted hover:text-brand-500 transition-colors cursor-pointer border border-border disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <RotateCcw class="w-3.5 h-3.5" />
-                  </button>
+                    class="shrink-0"
+                  />
                 </div>
                 <p class="text-[11px] text-text-subtle leading-relaxed">
                   A quick tunnel's <span class="font-mono">*.trycloudflare.com</span> address changes on every reconnect. This
@@ -2089,18 +1949,13 @@
                   <code class="flex-1 min-w-0 font-mono text-xs bg-bg border border-border rounded-lg px-3 py-2 text-text-main break-all sm:truncate">
                     {localOrigin}
                   </code>
-                  <button
-                    type="button"
+                  <IconButton
+                    icon={copiedId === 'tunnel_origin' ? 'check' : 'content_copy'}
+                    label="Copy origin address"
+                    variant="outline"
                     onclick={() => copy(localOrigin, 'tunnel_origin')}
-                    class="p-2 hover:bg-surface-2 rounded-lg text-text-muted hover:text-brand-500 transition-colors shrink-0 cursor-pointer border border-border"
-                    title="Copy origin address"
-                  >
-                    {#if copiedId === 'tunnel_origin'}
-                      <Check class="w-4 h-4 text-success" />
-                    {:else}
-                      <Copy class="w-4 h-4" />
-                    {/if}
-                  </button>
+                    class={copiedId === 'tunnel_origin' ? 'text-success' : ''}
+                  />
                 </div>
                 <p class="text-[11px] text-text-subtle leading-relaxed">
                   Service type <span class="font-mono">HTTP</span>, and use the address exactly as shown — the port is this
@@ -2113,15 +1968,10 @@
                        Zero Trust dashboard, so the button is withheld rather than
                        offered and then refused. -->
                   <div class="pt-1">
-                    <button
-                      type="button"
-                      onclick={repairTunnelOrigin}
-                      disabled={isRepairingOrigin}
-                      class="inline-flex items-center gap-1.5 py-2 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold text-text-main transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
+                    <Button variant="secondary" size="sm" onclick={repairTunnelOrigin} disabled={isRepairingOrigin}>
                       <Wrench class="w-3.5 h-3.5" />
                       {isRepairingOrigin ? 'Repairing…' : 'Repair origin'}
-                    </button>
+                    </Button>
                     <p class="text-[11px] text-text-subtle leading-relaxed pt-1.5">
                       Rewrites the tunnel's ingress rule to point at <span class="font-mono">{localOrigin}</span>. Use it when
                       the tunnel connects but never answers.
@@ -2166,19 +2016,13 @@
                     autocomplete="off"
                     class="flex-1 min-w-0 font-mono text-xs bg-bg border border-border rounded-lg px-3 py-2 text-text-main placeholder:text-text-subtle focus:outline-none focus:border-brand-500/50"
                   />
-                  <button
-                    type="button"
+                  <IconButton
+                    icon={showTunnelToken ? 'visibility_off' : 'visibility'}
+                    label={showTunnelToken ? 'Hide tunnel token' : 'Show tunnel token'}
+                    variant="outline"
                     onclick={() => (showTunnelToken = !showTunnelToken)}
-                    class="p-2 hover:bg-surface-2 rounded-lg text-text-muted hover:text-brand-500 transition-colors shrink-0 cursor-pointer border border-border"
                     title={showTunnelToken ? 'Hide token' : 'Show token'}
-                    aria-label={showTunnelToken ? 'Hide tunnel token' : 'Show tunnel token'}
-                  >
-                    {#if showTunnelToken}
-                      <EyeOff class="w-4 h-4" />
-                    {:else}
-                      <Eye class="w-4 h-4" />
-                    {/if}
-                  </button>
+                  />
                 </div>
                 <p class="text-[11px] text-text-subtle leading-relaxed">
                   From Cloudflare Zero Trust → Networks → Tunnels → your tunnel → Install connector. You can paste the whole
@@ -2199,19 +2043,13 @@
                     autocomplete="off"
                     class="flex-1 min-w-0 font-mono text-xs bg-bg border border-border rounded-lg px-3 py-2 text-text-main placeholder:text-text-subtle focus:outline-none focus:border-brand-500/50"
                   />
-                  <button
-                    type="button"
+                  <IconButton
+                    icon={showCfApiToken ? 'visibility_off' : 'visibility'}
+                    label={showCfApiToken ? 'Hide Cloudflare API token' : 'Show Cloudflare API token'}
+                    variant="outline"
                     onclick={() => (showCfApiToken = !showCfApiToken)}
-                    class="p-2 hover:bg-surface-2 rounded-lg text-text-muted hover:text-brand-500 transition-colors shrink-0 cursor-pointer border border-border"
                     title={showCfApiToken ? 'Hide token' : 'Show token'}
-                    aria-label={showCfApiToken ? 'Hide Cloudflare API token' : 'Show Cloudflare API token'}
-                  >
-                    {#if showCfApiToken}
-                      <EyeOff class="w-4 h-4" />
-                    {:else}
-                      <Eye class="w-4 h-4" />
-                    {/if}
-                  </button>
+                  />
                   </div>
                   <p class="text-[11px] text-text-subtle leading-relaxed">
                     Create one at My Profile → API Tokens with <span class="font-mono">Cloudflare Tunnel:Edit</span> on the
@@ -2282,18 +2120,16 @@
                   <code class="flex-1 min-w-0 font-mono text-xs bg-bg border border-border rounded-lg px-3 py-2 text-text-main break-all sm:truncate">
                     {tailscaleUrl}
                   </code>
-                  <button
-                    type="button"
+                  <!-- Indigo hover is deliberate Tailscale brand identity, not
+                       an accidental departure from brand-500 — see the
+                       "Tailscale brand color" note in DESIGN-SYSTEM.md. -->
+                  <IconButton
+                    icon={copiedId === 'ts_settings_url' ? 'check' : 'content_copy'}
+                    label="Copy Tailscale URL"
+                    variant="outline"
                     onclick={() => copy(tailscaleUrl, 'ts_settings_url')}
-                    class="p-2 hover:bg-surface-2 rounded-lg text-text-muted hover:text-indigo-400 transition-colors shrink-0 cursor-pointer border border-border"
-                    title="Copy Tailscale URL"
-                  >
-                    {#if copiedId === 'ts_settings_url'}
-                      <Check class="w-4 h-4 text-success" />
-                    {:else}
-                      <Copy class="w-4 h-4" />
-                    {/if}
-                  </button>
+                    class={copiedId === 'ts_settings_url' ? 'text-success' : 'hover:text-indigo-400'}
+                  />
                 </div>
               </div>
             {:else if tailscaleInstalled === false}
@@ -2330,15 +2166,16 @@
           <section class="space-y-3 pt-4 border-t border-border">
             <div class="space-y-1.5">
               <label for="tailscale-auth-mode" class="text-xs font-semibold text-text-main">Authentication</label>
-              <select
-                id="tailscale-auth-mode"
+              <Select
                 value={tailscaleAuthMode}
-                onchange={(e) => selectTailscaleAuthMode(e.currentTarget.value as 'interactive' | 'key')}
-                class="w-full text-sm bg-bg border border-border rounded-lg px-3 py-2 text-text-main cursor-pointer focus:outline-none focus:border-indigo-500/50"
-              >
-                <option value="interactive">Interactive login</option>
-                <option value="key">Auth key</option>
-              </select>
+                ariaLabel="Authentication"
+                size="md"
+                options={[
+                  { value: 'interactive', label: 'Interactive login' },
+                  { value: 'key', label: 'Auth key' },
+                ]}
+                onChange={(v) => selectTailscaleAuthMode(v as 'interactive' | 'key')}
+              />
               <p class="text-[11px] text-text-muted leading-relaxed">
                 {#if tailscaleAuthMode === 'interactive'}
                   Opens a Tailscale login page in your browser to authorise this machine. Best for a desktop or a laptop you
@@ -2362,19 +2199,16 @@
                   autocomplete="off"
                   class="flex-1 min-w-0 font-mono text-xs bg-bg border border-border rounded-lg px-3 py-2 text-text-main placeholder:text-text-subtle focus:outline-none focus:border-indigo-500/50"
                 />
-                <button
-                  type="button"
+                <!-- Indigo hover is deliberate Tailscale brand identity, see
+                     the note above and DESIGN-SYSTEM.md. -->
+                <IconButton
+                  icon={showTailscaleKey ? 'visibility_off' : 'visibility'}
+                  label={showTailscaleKey ? 'Hide Tailscale auth key' : 'Show Tailscale auth key'}
+                  variant="outline"
                   onclick={() => (showTailscaleKey = !showTailscaleKey)}
-                  class="p-2 hover:bg-surface-2 rounded-lg text-text-muted hover:text-indigo-400 transition-colors shrink-0 cursor-pointer border border-border"
                   title={showTailscaleKey ? 'Hide key' : 'Show key'}
-                  aria-label={showTailscaleKey ? 'Hide Tailscale auth key' : 'Show Tailscale auth key'}
-                >
-                  {#if showTailscaleKey}
-                    <EyeOff class="w-4 h-4" />
-                  {:else}
-                    <Eye class="w-4 h-4" />
-                  {/if}
-                </button>
+                  class="hover:text-indigo-400"
+                />
                 </div>
                 <p class="text-[11px] text-text-subtle leading-relaxed">
                   From the Tailscale admin console → Settings → Keys. Stored once the connection succeeds, so the gateway can
@@ -2393,14 +2227,15 @@
                   Open the Tailscale login page to authorise this machine, then come back — the connection continues on its
                   own.
                 </p>
-                <button
-                  type="button"
-                  onclick={() => window.open(tailscaleAuthUrl, '_blank')}
-                  class="w-full py-2 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
-                >
+                <!-- Indigo, not brand-500: this button lives entirely inside
+                     the Tailscale auth flow, and indigo is Tailscale's own
+                     brand color — a deliberate third-party identity marker,
+                     not an accidental departure from brand-500. See the
+                     "Tailscale brand color" note in DESIGN-SYSTEM.md. -->
+                <Button variant="primary" size="md" fullWidth class="bg-indigo-600 hover:bg-indigo-700" onclick={() => window.open(tailscaleAuthUrl, '_blank')}>
                   <ExternalLink class="w-3.5 h-3.5" />
                   Open login page
-                </button>
+                </Button>
               </div>
             {/if}
           </section>
@@ -2477,11 +2312,8 @@
           </section>
         {/if}
       </div>
-
-
-      <!-- Footer: the primary action for the active tab, plus close. Fixed so
-           the action is reachable without scrolling back up. -->
-      <div class="p-6 pt-4 border-t border-border shrink-0">
+    {#snippet footer()}
+      <div class="w-full">
         {#if tunnelSettingsTab === 'global'}
           <!-- Global has no primary action of its own: every switch on it saves
                the moment it is flipped, so a footer button would only close the
@@ -2498,46 +2330,39 @@
                  disables while a restart is already in flight, which is a
                  different thing — that one prevents a double teardown. -->
             <div class="flex gap-2">
-              <button
-                type="button"
-                onclick={doStartTunnel}
-                disabled={isTunnelLoading}
-                class="flex-1 py-2 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs transition cursor-pointer shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-              >
+              <Button variant="primary" size="md" fullWidth class="flex-1" onclick={doStartTunnel} disabled={isTunnelLoading}>
                 {isTunnelLoading ? 'Restarting…' : 'Restart'}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="danger"
+                size="md"
+                fullWidth
+                class="flex-1"
                 onclick={() => {
                   showTunnelSettingsModal = false
                   showDisableTunnelModal = true
                 }}
-                class="flex-1 py-2 px-4 rounded-lg bg-danger hover:bg-danger/90 text-white font-semibold text-xs transition cursor-pointer"
               >
                 Disable
-              </button>
+              </Button>
             </div>
           {:else}
-            <button
-              type="button"
-              onclick={doStartTunnel}
-              disabled={isTunnelLoading}
-              class="w-full py-2 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs transition cursor-pointer shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-            >
+            <Button variant="primary" size="md" fullWidth onclick={doStartTunnel} disabled={isTunnelLoading}>
               {isTunnelLoading ? 'Starting…' : 'Start Tunnel'}
-            </button>
+            </Button>
           {/if}
         {:else if tailscaleEnabled}
-          <button
-            type="button"
+          <Button
+            variant="danger"
+            size="md"
+            fullWidth
             onclick={() => {
               showTunnelSettingsModal = false
               showDisableTailscaleModal = true
             }}
-            class="w-full py-2 px-4 rounded-lg bg-danger hover:bg-danger/90 text-white font-semibold text-xs transition cursor-pointer"
           >
             Disable Tailscale
-          </button>
+          </Button>
         {:else}
           <!-- Calls startTailscale directly rather than opening the old
                connect modal. That modal's Connect button was gated on
@@ -2545,100 +2370,40 @@
                modal opened with its explanatory text and no way to proceed.
                startTailscale is what the endpoint row already uses, and it
                handles the not-installed and needs-login cases itself. -->
-          <button
-            type="button"
-            onclick={startTailscale}
-            disabled={isTailscaleLoading}
-            class="w-full py-2 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
+          <!-- Indigo is Tailscale's own brand color here, deliberate — see
+               the note above and DESIGN-SYSTEM.md. -->
+          <Button variant="primary" size="md" fullWidth class="bg-indigo-600 hover:bg-indigo-700" onclick={startTailscale} disabled={isTailscaleLoading}>
             {isTailscaleLoading ? 'Connecting…' : 'Connect Tailscale'}
-          </button>
+          </Button>
         {/if}
       </div>
-    </div>
-  </div>
-{/if}
+    {/snippet}
+</Modal>
 <!-- MODAL: Disable Cloudflare Tunnel -->
-{#if showDisableTunnelModal}
-  <div
-    class="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-    onclick={(e) => {
-      if (e.target === e.currentTarget) showDisableTunnelModal = false
-    }}
-  >
-    <div class="w-full max-w-md p-6 rounded-2xl bg-surface border border-border shadow-2xl space-y-4">
-      <div class="flex items-center justify-between pb-2 border-b border-border">
-        <h3 class="text-base font-bold text-text-main">Disable Tunnel</h3>
-        <button
-          type="button"
-          onclick={() => (showDisableTunnelModal = false)}
-          class="text-text-muted hover:text-text-main cursor-pointer"
-          aria-label="Close"
-        >
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-      <p class="text-sm text-text-muted leading-relaxed">
-        The Cloudflare tunnel will be disconnected. Remote access via the tunnel URL will stop working.
-      </p>
-      <div class="flex gap-2 pt-2">
-        <button
-          type="button"
-          onclick={stopTunnel}
-          class="flex-1 py-2 px-4 rounded-lg bg-danger hover:bg-danger/90 text-white font-semibold text-xs transition cursor-pointer"
-        >
-          Disable Tunnel
-        </button>
-        <button
-          type="button"
-          onclick={() => (showDisableTunnelModal = false)}
-          class="flex-1 py-2 px-4 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main font-semibold text-xs transition cursor-pointer border border-border"
-        >
-          Cancel
-        </button>
-      </div>
-    </div>
-  </div>
-{/if}
+<Modal isOpen={showDisableTunnelModal} onClose={() => (showDisableTunnelModal = false)} title="Disable Tunnel" size="sm">
+  <p class="text-sm text-text-muted leading-relaxed">
+    The Cloudflare tunnel will be disconnected. Remote access via the tunnel URL will stop working.
+  </p>
+  {#snippet footer()}
+    <Button variant="secondary" size="md" fullWidth class="flex-1" onclick={() => (showDisableTunnelModal = false)}>
+      Cancel
+    </Button>
+    <Button variant="danger" size="md" fullWidth class="flex-1" onclick={stopTunnel}>
+      Disable Tunnel
+    </Button>
+  {/snippet}
+</Modal>
 <!-- MODAL: Disable Tailscale -->
-{#if showDisableTailscaleModal}
-  <div
-    class="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-    onclick={(e) => {
-      if (e.target === e.currentTarget) showDisableTailscaleModal = false
-    }}
-  >
-    <div class="w-full max-w-md p-6 rounded-2xl bg-surface border border-border shadow-2xl space-y-4">
-      <div class="flex items-center justify-between pb-2 border-b border-border">
-        <h3 class="text-base font-bold text-text-main">Disable Tailscale</h3>
-        <button
-          type="button"
-          onclick={() => (showDisableTailscaleModal = false)}
-          class="text-text-muted hover:text-text-main cursor-pointer"
-          aria-label="Close"
-        >
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-      <p class="text-sm text-text-muted leading-relaxed">
-        Tailscale Funnel will be stopped. Remote access via Tailscale URL will stop working.
-      </p>
-      <div class="flex gap-2 pt-2">
-        <button
-          type="button"
-          onclick={stopTailscale}
-          class="flex-1 py-2 px-4 rounded-lg bg-danger hover:bg-danger/90 text-white font-semibold text-xs transition cursor-pointer"
-        >
-          Disable Tailscale
-        </button>
-        <button
-          type="button"
-          onclick={() => (showDisableTailscaleModal = false)}
-          class="flex-1 py-2 px-4 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main font-semibold text-xs transition cursor-pointer border border-border"
-        >
-          Cancel
-        </button>
-      </div>
-    </div>
-  </div>
-{/if}
+<Modal isOpen={showDisableTailscaleModal} onClose={() => (showDisableTailscaleModal = false)} title="Disable Tailscale" size="sm">
+  <p class="text-sm text-text-muted leading-relaxed">
+    Tailscale Funnel will be stopped. Remote access via Tailscale URL will stop working.
+  </p>
+  {#snippet footer()}
+    <Button variant="secondary" size="md" fullWidth class="flex-1" onclick={() => (showDisableTailscaleModal = false)}>
+      Cancel
+    </Button>
+    <Button variant="danger" size="md" fullWidth class="flex-1" onclick={stopTailscale}>
+      Disable Tailscale
+    </Button>
+  {/snippet}
+</Modal>

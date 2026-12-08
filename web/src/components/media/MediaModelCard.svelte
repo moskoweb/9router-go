@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Check, Copy, Play } from 'lucide-svelte'
   import Badge from '../../lib/ui/Badge.svelte'
   import Card from '../../lib/ui/Card.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
   import type { MediaKind } from './mediaTypes'
 
   interface Props {
@@ -17,7 +17,7 @@
   let { model, kind, isCopied, isTesting, testResult, onCopy, onTest }: Props = $props()
 </script>
 
-<Card class="p-3.5 flex flex-col justify-between gap-2.5 hover:border-brand-500/40 transition-colors">
+<Card padding="xs" class="flex flex-col justify-between gap-2.5 hover:border-brand-500/40 transition-colors">
   <div class="flex items-start justify-between gap-2">
     <div class="min-w-0">
       <p class="font-semibold text-sm text-text-main truncate" title={model.name || model.id}>
@@ -40,27 +40,23 @@
     </div>
 
     <div class="flex items-center gap-1.5 shrink-0">
-      <button
-        type="button"
-        title="Test model endpoint"
+      <IconButton
+        icon="play_arrow"
+        label="Test model endpoint"
+        size="sm"
+        variant="outline"
         disabled={isTesting}
         onclick={onTest}
-        class="p-1.5 rounded-md border border-border hover:bg-surface-2 text-text-muted hover:text-text-main transition-colors cursor-pointer disabled:opacity-50"
-      >
-        <Play class="w-3.5 h-3.5 {isTesting ? 'animate-spin' : ''}" />
-      </button>
-      <button
-        type="button"
-        title="Copy full model identifier"
+        class={isTesting ? 'animate-spin' : ''}
+      />
+      <IconButton
+        icon={isCopied ? 'check' : 'content_copy'}
+        label="Copy full model identifier"
+        size="sm"
+        variant="outline"
         onclick={onCopy}
-        class="p-1.5 rounded-md border border-border hover:bg-surface-2 text-text-muted hover:text-text-main transition-colors cursor-pointer"
-      >
-        {#if isCopied}
-          <Check class="w-3.5 h-3.5 text-success" />
-        {:else}
-          <Copy class="w-3.5 h-3.5" />
-        {/if}
-      </button>
+        class={isCopied ? '!text-success' : ''}
+      />
     </div>
   </div>
 </Card>

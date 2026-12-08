@@ -248,6 +248,13 @@ func (h *ChatHandler) HandleChatCompletions(w http.ResponseWriter, r *http.Reque
 	requiredCaps := DetectRequiredCapabilities(body)
 
 	if len(modelInfo.ComboModels) > 0 {
+		// Per-key combo policy: 403 before any combo member is tried. Runs
+		// before the capacity adapter augments the list, so a denied combo
+		// never reaches connection selection through any of its branches
+		// (fusion, budget-exhausted single-model, or the fallback loop).
+		if !h.enforceComboAccess(w, requestKey(r), reqBody.Model) {
+			return
+		}
 		augmented, comboStrategy, injected := h.applyCapacityAdapter(modelInfo.ComboModels, requiredCaps, modelInfo.Strategy, reqBody.Model, requestKeyID(r))
 		// The capacity pool can prepend a capable model from a provider the
 		// client excluded, so the augmented list faces the same preference
@@ -572,6 +579,11 @@ func (h *ChatHandler) HandleMessages(w http.ResponseWriter, r *http.Request) {
 	requiredCaps := DetectRequiredCapabilities(body)
 
 	if len(modelInfo.ComboModels) > 0 {
+		// Per-key combo policy: 403 before any combo member is tried. Same
+		// placement contract as the Chat Completions path above.
+		if !h.enforceComboAccess(w, requestKey(r), reqBody.Model) {
+			return
+		}
 		augmented, comboStrategy, injected := h.applyCapacityAdapter(modelInfo.ComboModels, requiredCaps, modelInfo.Strategy, reqBody.Model, requestKeyID(r))
 		// The capacity pool can prepend a capable model from a provider the
 		// client excluded, so the augmented list faces the same preference

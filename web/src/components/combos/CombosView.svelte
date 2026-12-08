@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Layers, Search, X } from 'lucide-svelte'
+  import { Layers } from 'lucide-svelte'
   import { api, type Combo, type ProviderConnection, type ProviderNode, type SmartRule } from '../../api/client'
   import {
     clearJudgeModel,
@@ -29,6 +29,9 @@
   import ModelPickerModal from './ModelPickerModal.svelte'
   import CapacityAdapterSection from './CapacityAdapterSection.svelte'
   import ConfirmModal from '../../lib/ui/ConfirmModal.svelte'
+  import Combobox from '../../lib/ui/Combobox.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
   import { copyToClipboard } from '../../lib/clipboard'
   interface Props {
     combos?: Combo[]
@@ -599,23 +602,18 @@ async function handleSetContextWindow(combo: Combo, contextWindow: number) {
   <CombosHeader onCreateClick={openCreateModal} />
   <div class="flex flex-wrap items-center justify-end gap-2">
     <div class="relative w-full sm:w-64">
-      <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-      <input
+      <Input
         type="text"
+        icon="search"
         bind:value={searchQuery}
         placeholder="Search combos…"
-        aria-label="Search combos"
-        class="w-full rounded-[10px] border border-transparent bg-surface-2 py-2 pl-9 pr-9 text-sm text-text-main transition-all duration-150 ease-out placeholder-text-muted/70 focus:border-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+        ariaLabel="Search combos"
+        inputClass={searchQuery ? 'pr-9' : ''}
       />
       {#if searchQuery}
-        <button
-          type="button"
-          onclick={() => (searchQuery = '')}
-          aria-label="Clear search"
-          class="absolute right-2 top-1/2 -translate-y-1/2 rounded p-2.5 sm:p-1 text-text-muted transition-colors hover:text-text-main"
-        >
-          <X class="h-4 w-4" />
-        </button>
+        <div class="absolute right-1.5 top-1/2 -translate-y-1/2">
+          <IconButton icon="close" label="Clear search" size="sm" onclick={() => (searchQuery = '')} />
+        </div>
       {/if}
     </div>
     <Button onclick={handleReconcile} variant="ghost" size="sm" loading={isReconciling}>
@@ -638,7 +636,7 @@ async function handleSetContextWindow(combo: Combo, contextWindow: number) {
           type="checkbox"
           checked={allSelected}
           onchange={toggleSelectAll}
-          class="h-3.5 w-3.5 rounded border-gray-300 text-primary focus:ring-primary"
+          class="h-3.5 w-3.5 rounded border-border text-primary focus:ring-primary"
         />
         <span>
           {selectedCombos.length > 0 ? `${selectedCombos.length} selected` : `Select all (${filteredCombos.length})`}
@@ -653,16 +651,19 @@ async function handleSetContextWindow(combo: Combo, contextWindow: number) {
             </span>
           {/if}
           {#if selectedCombos.length > 0}
+            <!-- 200px matches ComboCard's own strategy Combobox so the bulk
+                 picker and every per-row one read as the same control; the
+                 160px floor keeps it from collapsing below what "Expiry
+                 First — burn soonest-resetting quota" needs on a phone. -->
             <div class="w-full min-w-[160px] sm:w-[200px]">
-              <select
-                bind:value={bulkStrategy}
-                class="w-full bg-surface-2 border border-border rounded-lg px-2.5 py-1.5 text-xs text-text-main focus:outline-none focus:ring-brand-500 focus:border-brand-500 cursor-pointer"
-              >
-                <option value="" disabled>Set strategy…</option>
-                {#each comboStrategyOptions(globalComboStrategy) as strategy (strategy.value)}
-                  <option value={strategy.value}>{strategy.label}</option>
-                {/each}
-              </select>
+              <Combobox
+                value={bulkStrategy}
+                ariaLabel="Set strategy for selected combos"
+                size="sm"
+                placeholder="Set strategy…"
+                options={comboStrategyOptions(globalComboStrategy)}
+                onChange={(v) => (bulkStrategy = v)}
+              />
             </div>
             <Button
               size="sm"

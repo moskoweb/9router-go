@@ -1,6 +1,8 @@
 <script lang="ts">
   import Badge from '../../lib/ui/Badge.svelte'
   import Card from '../../lib/ui/Card.svelte'
+  import Select from '../../lib/ui/Select.svelte'
+  import SegmentedControl from '../../lib/ui/SegmentedControl.svelte'
   import ProviderArtwork from '../providers/ProviderArtwork.svelte'
   import {
     fmt,
@@ -159,36 +161,26 @@
 <div class="flex flex-col gap-3 pt-2">
   <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
     <!-- View selector dropdown -->
-    <select
-      bind:value={tableView}
-      class="w-full sm:w-auto rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-text-main focus:outline-none focus:ring-2 focus:ring-brand-500/50 cursor-pointer"
-    >
-      {#each TABLE_OPTIONS as opt}
-        <option value={opt.value}>{opt.label}</option>
-      {/each}
-    </select>
+    <Select
+      value={tableView}
+      size="sm"
+      class="w-full sm:w-auto"
+      ariaLabel="Breakdown table view"
+      options={TABLE_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
+      onChange={(v) => (tableView = v as TableView)}
+    />
 
     <!-- Toggle: Costs | Tokens -->
-    <div class="inline-flex rounded-xl bg-surface border border-border p-1 shadow-sm self-start sm:self-auto">
-      <button
-        type="button"
-        onclick={() => (viewMode = 'costs')}
-        class="rounded-lg px-3 py-1 text-xs font-semibold transition-colors cursor-pointer {viewMode === 'costs'
-          ? 'bg-brand-500 text-white shadow-sm'
-          : 'text-text-muted hover:text-text-main'}"
-      >
-        Costs
-      </button>
-      <button
-        type="button"
-        onclick={() => (viewMode = 'tokens')}
-        class="rounded-lg px-3 py-1 text-xs font-semibold transition-colors cursor-pointer {viewMode === 'tokens'
-          ? 'bg-brand-500 text-white shadow-sm'
-          : 'text-text-muted hover:text-text-main'}"
-      >
-        Tokens
-      </button>
-    </div>
+    <SegmentedControl
+      value={viewMode}
+      options={[
+        { value: 'costs', label: 'Costs' },
+        { value: 'tokens', label: 'Tokens' },
+      ]}
+      ariaLabel="Breakdown metric"
+      onChange={(v) => (viewMode = v as ViewMode)}
+      class="self-start sm:self-auto"
+    />
   </div>
 
   <!-- Breakdown Table Card -->
@@ -198,6 +190,15 @@
         No usage recorded for this period.
       </div>
     {:else}
+      <!-- The 9 <button> elements in this header row are sortable column
+           headers, not actions: each fills its <th> cell edge-to-edge
+           (left- or right-aligned per column), carries no button chrome
+           (border/background/fixed padding), and its own arrow glyph is part
+           of the label, not an icon slot. Neither Button (fixed centered
+           icon+label layout, fixed height/padding/radius per size) nor
+           IconButton (icon-only, no text) fits a full-width text header
+           control — the same reasoning QuotaTrackerView.svelte documents for
+           its own full-width provider-group disclosure header. -->
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse text-xs font-body">
           <thead class="bg-surface-2 border-b border-border uppercase font-semibold">

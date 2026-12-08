@@ -41,6 +41,13 @@ export interface ProviderConnection {
   disabledKinds?: string[]
   /** Operator flag: keep serving while the account-scoped rate-limit cooldown is active. */
   ignoreRateLimit?: boolean
+  /**
+   * Operator-declared weekly quota reset day (0=Sunday..6=Saturday), null/
+   * omitted means not declared. Used as a fallback source for ResetAt when
+   * the provider's own API does not report a weekly reset date — see
+   * internal/handlers/chat/expiry_first.go.
+   */
+  resetWeekday?: number | null
   providerSpecificData?: {
     assignedModel?: string | null
     disabledKinds?: string[]
@@ -96,6 +103,18 @@ export interface ComboRulesPreview {
   added: string[]
   removed: string[]
   rules: SmartRulePreview[]
+}
+
+/** GET /api/keys/{id}/combos — the key's combo-name allowlist (fase1-rbac). */
+export interface ApiKeyCombosResponse {
+  id: string
+  combos: string[]
+}
+
+/** GET /api/keys/{id}/connections — the key's connection-id allowlist. */
+export interface ApiKeyConnectionsResponse {
+  id: string
+  connections: string[]
 }
 /** Resolved server-side capabilities for one catalog model. */
 export interface ModelCaps {
@@ -654,6 +673,13 @@ export interface CliToolSettingsApplyResponse {
   changed: boolean
   backups?: string[]
   message?: string
+}
+
+export interface MitmStatusResponse {
+  running?: boolean
+  certExists?: boolean
+  mitmDir?: string
+  dnsStatus?: Record<string, boolean>
 }
 
 export interface HeadroomStatusResponse {
@@ -1406,3 +1432,26 @@ export interface FeaturedSkill {
   why: string
   install: string
 }
+
+// Per-million-token rates for one model, mirroring the wire shape
+// internal/handlers/dashboard/pricing.go's pricingRate returns/accepts.
+// cached/reasoning/cacheCreation are omitted by the server (omitempty) when
+// zero, so a model with no cache or reasoning pricing simply lacks the key.
+export interface PricingRate {
+  input: number
+  output: number
+  cached?: number
+  reasoning?: number
+  cache_creation?: number
+}
+
+/** GET /api/pricing: every provider's models, defaults merged with overrides. */
+export type PricingCatalog = Record<string, Record<string, PricingRate>>
+
+/**
+ * PATCH /api/pricing body: a partial override for one or more provider/model
+ * rates. Only input/output/cached are actually persisted server-side (see
+ * pricingRateFields in pricing.go); reasoning/cache_creation are accepted but
+ * not yet stored.
+ */
+export type PricingOverridePayload = Record<string, Record<string, Partial<PricingRate>>>

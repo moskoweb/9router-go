@@ -1,8 +1,11 @@
 <script lang="ts">
-  import { RefreshCw, X } from 'lucide-svelte'
+  import { RefreshCw } from 'lucide-svelte'
   import Badge from '../../lib/ui/Badge.svelte'
   import Button from '../../lib/ui/Button.svelte'
   import Card from '../../lib/ui/Card.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import Modal from '../../lib/ui/Modal.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
   import ProviderArtwork from '../providers/ProviderArtwork.svelte'
   import { api, normalizeLastError, type ProviderConnection } from '../../api/client'
   import UsageDashboard from './UsageDashboard.svelte'
@@ -137,17 +140,14 @@
 
     <div class="flex items-center gap-2">
       <!-- Search Filter -->
-      <div class="relative">
-        <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[15px] text-text-subtle">
-          search
-        </span>
-        <input
-          type="text"
-          placeholder="Filter model, account, provider..."
-          bind:value={searchFilter}
-          class="w-44 sm:w-56 rounded-xl border border-border bg-surface pl-8 pr-3 py-1 text-xs text-text-main focus:outline-none focus:border-brand-500"
-        />
-      </div>
+      <Input
+        type="text"
+        size="sm"
+        icon="search"
+        placeholder="Filter model, account, provider..."
+        bind:value={searchFilter}
+        class="w-44 sm:w-56"
+      />
 
       <Button variant="secondary" size="sm" onclick={onRefresh} disabled={detailsLoading}>
         <RefreshCw class="w-3.5 h-3.5 mr-1 {detailsLoading ? 'animate-spin' : ''}" />
@@ -274,16 +274,17 @@
               </td>
               {#if isPanelVisible('details.payload')}
               <td class="py-3 px-4 text-right">
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  class="!h-auto !p-0 !text-xs text-brand-500 hover:underline"
                   onclick={(e) => {
                     e.stopPropagation()
                     openDetail(item)
                   }}
-                  class="text-xs text-brand-500 hover:underline font-semibold cursor-pointer"
                 >
                   View
-                </button>
+                </Button>
               </td>
               {/if}
             </tr>
@@ -325,22 +326,22 @@
 <!-- Detail Modal (OmniRoute style) -->
 {#if selectedDetail && isPanelVisible('details.payload')}
   {@const acc = resolveAccount(selectedDetail)}
-  <div
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-    onclick={(e) => {
-      if (e.target === e.currentTarget) closeDetail()
-    }}
-  >
-    <div class="w-full max-w-4xl lg:max-w-5xl max-h-[90vh] rounded-2xl bg-surface border border-border shadow-2xl flex flex-col overflow-hidden">
-      <!-- Modal Header -->
-      <div class="px-6 py-4 border-b border-border flex items-center justify-between bg-surface-2">
-        <div class="flex flex-wrap items-center gap-2">
+  <!--
+    Exception (documented, not forced): the original header carried a status
+    dot + provider Badge + account chip + combo chip alongside the title.
+    Modal.svelte's header only accepts a plain string `title` + glyph `icon`,
+    no header snippet, so that row is kept as the first element of the body
+    instead of being squeezed into the title string.
+  -->
+  <Modal isOpen={!!selectedDetail} onClose={closeDetail} title={selectedDetail.model} size="full" class="max-h-[90vh]">
+      <!-- Modal Body -->
+      <div class="space-y-4 font-body text-xs">
+        <div class="flex flex-wrap items-center gap-2 -mt-2">
           <span
             class="w-2.5 h-2.5 rounded-full {selectedDetail.status === 'success' || selectedDetail.status === 'ok'
               ? 'bg-success'
               : 'bg-danger'}"
           ></span>
-          <h3 class="font-headline text-base font-bold text-text-main">{selectedDetail.model}</h3>
           <span title={selectedDetail.provider || undefined}>
             <Badge variant="neutral" size="sm">{providerDisplayName(selectedDetail.provider, providerNodes)}</Badge>
           </span>
@@ -355,18 +356,7 @@
             </span>
           {/if}
         </div>
-        <button
-          type="button"
-          onclick={closeDetail}
-          class="p-1 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-3 transition-colors cursor-pointer"
-          aria-label="Close"
-        >
-          <X class="w-5 h-5" />
-        </button>
-      </div>
 
-      <!-- Modal Body -->
-      <div class="flex-1 overflow-y-auto p-6 space-y-4 font-body text-xs">
         <!-- Top Metrics / Execution Summary (OmniRoute style) -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div class="p-3 rounded-lg bg-surface-2 border border-border">
@@ -438,14 +428,14 @@
                   Error Details {#if errInfo.status}({errInfo.status}){/if}
                 </span>
                 {#if errInfo.message}
-                  <button
-                    type="button"
+                  <IconButton
+                    icon="content_copy"
+                    label="Copy Error Message"
+                    size="sm"
+                    variant="danger"
                     onclick={() => copyToClipboard(errInfo.message || '')}
-                    class="text-red-500 hover:text-red-700 dark:hover:text-red-300 p-0.5 rounded hover:bg-red-500/20 transition-colors shrink-0 cursor-pointer"
-                    title="Copy Error Message"
-                  >
-                    <span class="material-symbols-outlined text-[13px]">content_copy</span>
-                  </button>
+                    class="shrink-0"
+                  />
                 {/if}
               </div>
               {#if errInfo.message}
@@ -584,14 +574,13 @@
               <div class="font-code text-xs text-text-main break-all font-medium" title={acc.name}>
                 {acc.name}
               </div>
-              <button
-                type="button"
+              <IconButton
+                icon="content_copy"
+                label="Copy Account"
+                size="sm"
                 onclick={() => copyToClipboard(acc.name)}
-                class="text-text-subtle hover:text-text-main p-0.5 rounded hover:bg-surface-3 transition-colors shrink-0"
-                title="Copy Account"
-              >
-                <span class="material-symbols-outlined text-[13px]">content_copy</span>
-              </button>
+                class="shrink-0"
+              />
             </div>
           </div>
           <div class="p-3 rounded-xl bg-surface-2 border border-border space-y-1">
@@ -617,14 +606,13 @@
               <div class="text-text-muted text-[10px] uppercase font-bold tracking-wider">Request ID</div>
               <div class="font-code text-xs text-text-muted flex items-center justify-between gap-2" title={selectedDetail.id}>
                 <span class="break-all select-all">{selectedDetail.id}</span>
-                <button
-                  type="button"
+                <IconButton
+                  icon="content_copy"
+                  label="Copy Request ID"
+                  size="sm"
                   onclick={() => copyToClipboard(selectedDetail?.id || '')}
-                  class="text-text-subtle hover:text-text-main p-0.5 rounded hover:bg-surface-3 transition-colors shrink-0"
-                  title="Copy Request ID"
-                >
-                  <span class="material-symbols-outlined text-[14px]">content_copy</span>
-                </button>
+                  class="shrink-0"
+                />
               </div>
             </div>
           {/if}
@@ -657,14 +645,11 @@
             </pre>
           {/if}
         </div>
-        </div>
-
-      <!-- Modal Footer -->
-      <div class="px-6 py-3 border-t border-border bg-surface-2 flex justify-end">
-        <Button variant="secondary" size="sm" onclick={closeDetail}>
-          Close
-        </Button>
       </div>
-    </div>
-  </div>
+    {#snippet footer()}
+      <Button variant="secondary" size="sm" onclick={closeDetail}>
+        Close
+      </Button>
+    {/snippet}
+  </Modal>
 {/if}

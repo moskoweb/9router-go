@@ -603,6 +603,300 @@ A change to what the dashboard **shows, copies, submits, or names** is not verif
 
 Run the suite with `cd web && bun run e2e` (needs a built `9router-go` at the repo root). CI runs it in the `test` job on every PR.
 
+### I. UI Primitives — Mandatory Component Usage
+
+The design system already exists: tokens in `web/src/index.css` (§6.C) and
+primitive components in `web/src/lib/ui/`. The problem is not that it's
+missing — it's that nothing forced its use, so every view reinvented the same
+button, modal and card from raw Tailwind classes. A 2026-11 grep + Codegraph
+audit of `web/src/components/` found:
+
+- 16 distinct `text-[Npx]` values used loose instead of a closed scale
+  (9/10/11/12/13/14/15/16/18/20/22/24/28/32/64px)
+- 13 `rounded-*` variants for what should be one visual radius per element kind
+- 11 `px-N` / 16 `py-N` variants with no pattern
+- button heights split across `h-7` / `h-8` / `h-9` / `h-10` / `h-11` with no
+  visible rule
+- `Button.svelte` exists (variants, sizes, loading state) but is imported in
+  only 21 files against **595** raw `<button>` tags written by hand
+- `Modal.svelte` exists but at least 3 files (`TtsExampleCard.svelte`,
+  `MediaProviderDetail.svelte`, `MediaWebView.svelte`) reimplement an overlay
+  from scratch with `fixed inset-0` and a manual backdrop/Escape handler
+- `Card.svelte` exists but panels across the dashboard reimplement its visual
+  (`border border-border-subtle rounded-[14px] bg-surface` + shadow) by hand
+  instead of importing it
+- 85 native `<select>` tags across 43 files, with no reusable Select/Combobox
+  primitive
+- ~280 icon-only `<button>` tags with no shared primitive, and a
+  "segmented control" pill-tab filter reimplemented from raw `<button>`
+  siblings plus one `activeX === '...'` state variable in at least 6 files
+  (`CliToolsView.svelte`'s category filter was the clearest case, with no
+  `role="radiogroup"`/`role="radio"` wiring at all)
+
+Each pattern below has one correct replacement. A PR that adds a new instance
+of the ❌ shape instead of importing the primitive is not a stylistic
+nitpick — it widens the gap this section exists to close.
+
+#### I.1 Substitution table
+
+**1. Inline button → `Button.svelte`**
+
+❌ Real example, `web/src/components/connections/ProviderDetailView.svelte:3826`:
+```svelte
+<button
+  type="button"
+  onclick={onBack}
+  class="inline-flex items-center gap-1 text-sm text-text-muted hover:text-primary transition-colors mb-4 cursor-pointer"
+>
+  <span class="material-symbols-outlined text-lg">arrow_back</span>
+  Back to Providers
+</button>
+```
+
+✅ Using the primitive (`import Button from '../../lib/ui/Button.svelte'`):
+```svelte
+<Button variant="ghost" size="sm" icon="arrow_back" onclick={onBack} class="mb-4">
+  Back to Providers
+</Button>
+```
+
+**2. Manual overlay → `Modal.svelte` (or `ConfirmModal.svelte` for a confirm/cancel dialog)**
+
+❌ Real example, `web/src/components/media/TtsExampleCard.svelte:464-466`:
+```svelte
+{#if modalOpen}
+  <div
+    class="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+    style="background-color: rgba(0,0,0,0.6); backdrop-filter: blur(2px);"
+    onclick={() => (modalOpen = false)}
+    onkeydown={(e) => { if (e.key === 'Escape') modalOpen = false }}
+    role="dialog"
+    tabindex="-1"
+  >
+    <div class="border border-border rounded-xl shadow-2xl w-full max-w-md mx-4 ...">
+      <!-- header, search input, list, all hand-rolled -->
+    </div>
+  </div>
+{/if}
+```
+
+✅ Using the primitive (`import Modal from '../../lib/ui/Modal.svelte'`):
+```svelte
+<Modal isOpen={modalOpen} onClose={() => (modalOpen = false)} title="Select Language" size="sm">
+  <input bind:value={modalSearch} placeholder="Search language..." class="..." />
+  <div class="flex flex-col gap-0.5">
+    {#each filteredLanguages as c (c.code)}
+      <!-- rows -->
+    {/each}
+  </div>
+</Modal>
+```
+`Modal` already owns Escape handling (topmost-dialog only, via the shared
+escape stack), overlay-click dismissal, background-scroll lock, keyboard
+focus, and the Close button. A custom header supplies its heading ID through
+`labelledBy`.
+
+**3. Manual panel → `Card.svelte`**
+
+❌ Real example, `web/src/components/analytics/AnalyticsView.svelte:574-592` (the
+error-retry panel reimplements the surface/border/radius/shadow Card already
+encapsulates):
+```svelte
+<div
+  role="alert"
+  class="flex flex-col gap-2 rounded-[14px] border border-red-500/30 bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+>
+  <div class="flex min-w-0 items-start gap-2">
+    <span class="material-symbols-outlined mt-px text-[18px] text-red-600 dark:text-red-400">error</span>
+    <div class="min-w-0">
+      <p class="text-sm font-medium text-text-main">Usage could not be loaded...</p>
+      <p class="mt-0.5 break-words text-[11px] text-text-muted">{statsError}</p>
+    </div>
+  </div>
+  <button type="button" onclick={() => loadStats(period)} class="...">Retry</button>
+</div>
+```
+
+✅ Using the primitive (`Card` takes a `class` override for a non-default
+border tone; the structural radius/surface/shadow stay the component's):
+```svelte
+<Card padding="sm" class="border-red-500/30">
+  <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex min-w-0 items-start gap-2">
+      <span class="material-symbols-outlined mt-px text-[18px] text-red-600 dark:text-red-400">error</span>
+      <div class="min-w-0">
+        <p class="text-sm font-medium text-text-main">Usage could not be loaded...</p>
+        <p class="mt-0.5 break-words text-[11px] text-text-muted">{statsError}</p>
+      </div>
+    </div>
+    <Button variant="outline" size="sm" onclick={() => loadStats(period)} disabled={isFetching}>
+      {isFetching ? 'Retrying…' : 'Retry'}
+    </Button>
+  </div>
+</Card>
+```
+
+**4. Native `<select>` → `Select` / `Combobox`** (see §I.3 — in development)
+
+❌ Real example, `web/src/components/connections/ProviderDetailView.svelte:4025-4034`:
+```svelte
+<select
+  id="free-proxy-pool"
+  value={freeProxyPoolId}
+  onchange={(e) => handleFreeProxyChange(e.currentTarget.value, freeRotateStrategy)}
+  disabled={isSavingFreeProxy || freeRotateStrategy !== 'none'}
+  class="w-full bg-surface-2 border border-border rounded-lg px-3 py-2 text-sm text-text-main focus:outline-none focus:border-primary disabled:opacity-50 cursor-pointer"
+>
+  <option value="none">None (direct)</option>
+  {#each activeProxyPools as pool}
+    <option value={pool.id}>{pool.name}</option>
+  {/each}
+</select>
+```
+✅ target shape once `Select` lands (API confirmed in §I.3 before you copy it):
+```svelte
+<Select
+  value={freeProxyPoolId}
+  disabled={isSavingFreeProxy || freeRotateStrategy !== 'none'}
+  options={[{ value: 'none', label: 'None (direct)' }, ...activeProxyPools.map((p) => ({ value: p.id, label: p.name }))]}
+  onChange={(next) => handleFreeProxyChange(next, freeRotateStrategy)}
+/>
+```
+
+**5. Manual badge/pill → `Badge.svelte`**
+
+❌ Real example, `web/src/components/connections/ProviderDetailView.svelte:4016-4018`:
+```svelte
+<span class="px-2 py-0.5 rounded text-xs bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+  Saved
+</span>
+```
+
+✅ Using the primitive (`import Badge from '../../lib/ui/Badge.svelte'`):
+```svelte
+<Badge tone="success" size="sm">Saved</Badge>
+```
+
+**6. Icon-only `<button>` → `IconButton.svelte`**
+
+❌ Real example, `web/src/components/connections/ModelSearchBar.svelte:38-44`
+(before ui-reform-H):
+```svelte
+<button
+  type="button"
+  onclick={clear}
+  aria-label="Clear search"
+  class="p-1 rounded text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors cursor-pointer"
+>
+  <span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+```
+
+✅ Using the primitive (`import IconButton from '../../lib/ui/IconButton.svelte'`):
+```svelte
+<IconButton icon="close" label="Clear search" size="sm" onclick={clear} />
+```
+`label` is a required prop (`label: string`, not `label?:`) specifically so a
+caller cannot compile an icon-only button with no accessible name — the class
+of defect this entry exists to close.
+
+**7. Hand-rolled segmented/pill tabs → `SegmentedControl.svelte`**
+
+❌ Real example, `web/src/components/CliToolsView.svelte` (before ui-reform-H;
+4 sibling buttons, one per category, each repeating the active/inactive class
+ternary and with no group semantics for assistive tech):
+```svelte
+<div class="flex items-center gap-1.5 bg-surface-2 p-1 rounded-xl border border-border">
+  <button type="button" onclick={() => (activeCategory = 'all')}
+    class="px-3 py-1.5 rounded-lg text-xs font-semibold {activeCategory === 'all' ? 'bg-surface text-brand-500 shadow-sm' : 'text-text-muted'}">
+    All Tools ({toolsCatalog.length})
+  </button>
+  <!-- 3 more near-identical buttons for 'cli' / 'ide' / 'mitm' -->
+</div>
+```
+
+✅ Using the primitive (`import SegmentedControl from '../../lib/ui/SegmentedControl.svelte'`):
+```svelte
+<SegmentedControl
+  value={activeCategory}
+  options={[
+    { value: 'all', label: `All Tools (${toolsCatalog.length})` },
+    { value: 'cli', label: 'CLI Agents' },
+    { value: 'ide', label: 'IDE & Editors' },
+    { value: 'mitm', label: 'MITM Proxies' },
+  ]}
+  ariaLabel="Filter tools by category"
+  onChange={(v) => (activeCategory = v as typeof activeCategory)}
+/>
+```
+`SegmentedControl` is a thin wrapper over bits-ui's `RadioGroup` (the group's
+keyboard contract — roving tabindex, Enter/Space to select — is exactly what
+a radio group already provides), so none of that wiring is reimplemented
+per call site, and the group renders as `role="radiogroup"` with each pill as
+`role="radio"` for free.
+
+#### I.2 Closed size scale — no arbitrary values in a view component
+
+`text-[Npx]`, `rounded-[Npx]`, `px-N`, `py-N` and `h-N` on a raw element inside
+a `web/src/components/` view are not a style choice — they are the exact drift
+this audit measured. Before writing one:
+
+1. **Is there a primitive for this element?** Use it and set its `size` /
+   `variant` / `padding` prop. The component already encodes the correct
+   `text-[Npx]`/`rounded-[Npx]`/`px-N`/`py-N`/`h-N` for every size it exposes
+   (e.g. `Button`'s `sizes` map, `Card`'s `paddings` map) — a view never needs
+   to repeat those literals itself.
+2. **No primitive exists yet for this element** (a bespoke one-off visual, an
+   icon glyph size, a non-interactive layout box)? Use only the values already
+   documented in §6.C: `rounded-[10px]`, `rounded-[14px]`, `rounded-2xl` for
+   radius, and Tailwind's standard scale (`px-2`, `px-3`, `px-4`, `py-1`,
+   `py-1.5`, `py-2`, `h-8`, `h-9`, `h-10`, `h-11`, `text-xs`, `text-sm`,
+   `text-base`) for spacing, height and type size — never a new custom `[Npx]`
+   value invented for one component.
+3. Material Symbols glyph sizing (`text-[18px]` inside a `material-symbols-outlined`
+   span) is the one documented exception in §6.C and stays as-is; it is a glyph
+   size, not a text/box scale.
+
+#### I.3 Select / Combobox (status: landing on a parallel branch)
+
+Native `<select>` should no longer be written for an options list. The
+replacement is a headless `bits-ui`-backed `Select`/`Combobox` pair, built on
+this repo's own `lib/ui/` tokens and visual language (not shadcn-svelte as a
+framework — that was evaluated and declined; only the headless primitive layer
+`bits-ui` wraps is being adopted, scoped to this one gap). That work is landing
+from a parallel branch (`feat/ui-reform-B-primitives`), not this one.
+
+- `web/src/lib/ui/Select.svelte` / `web/src/lib/ui/Combobox.svelte` did **not**
+  exist in the repo as of this writing — confirm before copying any API shape
+  from this document:
+  ```bash
+  ls web/src/lib/ui/Select.svelte web/src/lib/ui/Combobox.svelte
+  ```
+- Until they land, check `.changes/` for the fragment introducing them (search
+  for `Select` or `Combobox`) to get the real prop API — do not invent one.
+  A 85-site, 43-file native-`<select>` migration is tracked as follow-up debt
+  once the primitive exists, not blocked on this document.
+
+#### I.4 File-size discipline for view components
+
+A `.svelte` file in `web/src/components/` that grows past ~600-800 lines
+should be evaluated for decomposition into subcomponents split by visual
+responsibility (header, list, modal, detail panel), the same discipline §4.D
+already applies to Go files. `ProviderDetailView.svelte` is down to **4,263
+lines** after incremental extraction across several waves (most recently
+`CompatibleNodeDetailsCard.svelte`, `NoAuthProxyCard.svelte`,
+`ConnectionRow.svelte`, `ConnectionsCard.svelte`, `OAuthConnectModal.svelte`
+and `ApplyProxyModal.svelte` — see `.changes/ui-reform-M6-providerdetail-decompose.md`),
+but it is still well over the ~600-800 line guideline and remains tracked as
+existing technical debt, not something any single PR is expected to fully
+resolve. The rule is for new and touched code going forward: don't grow it
+further, and when a PR substantially edits a file already over this size,
+splitting off the touched section into its own component is in scope for
+that PR.
+
+A companion quick-reference for every `lib/ui/` component — props, variants,
+and a minimal usage snippet — lives in `web/DESIGN-SYSTEM.md`.
+
 ---
 
 ## 7. Upstream Sync Workflow (Step-by-Step)

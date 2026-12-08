@@ -2,8 +2,10 @@
   // Renders the console buffer: filter by level, search, and read the rows.
   // The server stamps each row's level (internal/log.ConsoleEntry), so colour
   // follows the emitted severity — never a guess made from the message text.
-  import { ArrowDown, Copy, Download, Search, X } from 'lucide-svelte'
+  import { ArrowDown, Copy, Download } from 'lucide-svelte'
   import Button from '../lib/ui/Button.svelte'
+  import IconButton from '../lib/ui/IconButton.svelte'
+  import Input from '../lib/ui/Input.svelte'
   import { notifications } from '../lib/notifications'
   import {
     countByLevel,
@@ -141,23 +143,23 @@
     </div>
 
     <div class="relative ml-auto w-full sm:w-64">
-      <Search class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
-      <input
+      <Input
         type="search"
+        size="sm"
+        icon="search"
         bind:value={query}
         placeholder="Search lines…"
-        aria-label="Search console log lines"
-        class="w-full rounded-[8px] border border-border bg-surface py-1.5 pl-8 pr-7 text-xs text-text-main placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+        ariaLabel="Search console log lines"
+        inputClass={query ? 'pr-7' : ''}
       />
       {#if query}
-        <button
-          type="button"
-          aria-label="Clear search"
+        <IconButton
+          icon="close"
+          label="Clear search"
+          size="sm"
           onclick={() => (query = '')}
-          class="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-text-muted hover:text-text-main"
-        >
-          <X class="h-3.5 w-3.5" />
-        </button>
+          class="absolute right-1 top-1/2 -translate-y-1/2"
+        />
       {/if}
     </div>
 
@@ -235,17 +237,18 @@
     {/if}
 
     {#if !following && entries.length > 0}
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="sm"
         onclick={() => {
           following = true
           scrollToLatest()
         }}
-        class="absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text-main shadow-[var(--shadow-elev)] transition-colors duration-150 hover:bg-surface-2"
+        class="absolute bottom-3 left-1/2 -translate-x-1/2 !rounded-full !bg-surface !shadow-[var(--shadow-elev)]"
       >
         <ArrowDown class="h-3.5 w-3.5" />
         Jump to latest
-      </button>
+      </Button>
     {/if}
   </div>
 

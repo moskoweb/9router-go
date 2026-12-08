@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { Download, Play, Plus, Search, Server } from 'lucide-svelte'
+  import { Download, Play, Plus, Server } from 'lucide-svelte'
   import type { ProviderConnection, ProviderNode } from '../../api/client'
   import Button from '../../lib/ui/Button.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import Select from '../../lib/ui/Select.svelte'
   import { PROVIDER_CATALOG, isChatProvider } from '../../lib/providers'
   import ProviderCard from './ProviderCard.svelte'
   import { getProviderStats, matchesFilter, matchesSearch, providerAuthTypes } from './types'
@@ -73,26 +75,23 @@
 <div class="flex flex-col gap-8 animate-fade-in">
   <!-- Search / Filter Bar -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <div class="relative flex-1 max-w-md">
-      <Search class="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
-      <input
-        type="text"
-        bind:value={searchQuery}
-        placeholder="Search providers..."
-        class="w-full pl-9 pr-4 py-1.5 text-xs rounded-xl bg-surface border border-border text-text-main placeholder:text-text-muted focus:outline-none focus:border-brand-500 transition-colors"
-      />
+    <div class="flex-1 max-w-md">
+      <Input type="text" size="sm" icon="search" bind:value={searchQuery} placeholder="Search providers..." />
     </div>
 
-    <select
-      bind:value={statusFilter}
-      class="h-8 rounded-lg border border-border bg-surface px-2 text-xs text-text-main outline-none transition-colors hover:border-brand-500/40 cursor-pointer"
-    >
-      <option value="all">All</option>
-      <option value="connected">Connected</option>
-      <option value="error">Error</option>
-      <option value="disabled">Disabled</option>
-      <option value="not_connected">Not Connected</option>
-    </select>
+    <Select
+      value={statusFilter}
+      ariaLabel="Filter providers by status"
+      size="sm"
+      options={[
+        { value: 'all', label: 'All' },
+        { value: 'connected', label: 'Connected' },
+        { value: 'error', label: 'Error' },
+        { value: 'disabled', label: 'Disabled' },
+        { value: 'not_connected', label: 'Not Connected' },
+      ]}
+      onChange={(v) => (statusFilter = v as typeof statusFilter)}
+    />
   </div>
 
   <!-- 1. Custom Providers -->
@@ -202,13 +201,15 @@
         {/each}
       </div>
       {#if !showAllApikey && !searchQuery.trim() && statusFilter === 'all' && apikeyProviders.length > visibleApikeyProviders.length}
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="md"
+          fullWidth
           onclick={() => (showAllApikey = true)}
-          class="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-xs font-medium text-text-muted hover:text-brand-500 hover:border-brand-500/40 transition-colors cursor-pointer"
+          class="rounded-xl border-dashed hover:text-brand-500"
         >
           Show all {apikeyProviders.length} providers
-        </button>
+        </Button>
       {/if}
     </div>
   {/if}

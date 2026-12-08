@@ -81,6 +81,12 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 		// the flat `models` list. Omitted leaves the stored allowlist alone;
 		// present is validated and written whole (see apikeys_access.go).
 		Access *keyAccessInput `json:"access"`
+		// fase1-rbac: combo and connection (account) allowlists, siblings of
+		// the model allowlist. Nil leaves the stored list alone; a non-nil
+		// (possibly empty) slice is written whole, same contract as
+		// PUT /api/keys/{id}/models and /combos and /connections.
+		AllowedCombos      *[]string `json:"allowedCombos"`
+		AllowedConnections *[]string `json:"allowedConnections"`
 	}
 	if len(body) > 0 {
 		if err := json.Unmarshal(body, &req); err != nil {
@@ -296,6 +302,20 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	// a refused body leaves the allowlist exactly as it was.
 	if req.Access != nil {
 		if err := h.Repo.SetAllowedModels(id, accessPatterns); err != nil {
+			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	// fase1-rbac: combo and connection allowlists, same omit-leaves-alone /
+	// present-replaces-whole contract as Access above.
+	if req.AllowedCombos != nil {
+		if err := h.Repo.SetAllowedCombos(id, *req.AllowedCombos); err != nil {
+			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	if req.AllowedConnections != nil {
+		if err := h.Repo.SetAllowedConnections(id, *req.AllowedConnections); err != nil {
 			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}

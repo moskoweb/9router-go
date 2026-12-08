@@ -263,6 +263,33 @@ var postgresTables = []pgTableDef{
 		},
 	},
 	{
+		// Mirror of api_key_combo_access in schema.go — see that comment for why
+		// combo_name (not an id) is the key.
+		name: "api_key_combo_access",
+		columns: []pgColumn{
+			{"api_key_id", "TEXT NOT NULL"},
+			{"combo_name", "TEXT NOT NULL"},
+			{"created_at", "TEXT NOT NULL"},
+		},
+		primaryKey: "PRIMARY KEY (api_key_id, combo_name)",
+		indexes: []string{
+			"CREATE INDEX IF NOT EXISTS idx_akcoa_key ON api_key_combo_access(api_key_id)",
+		},
+	},
+	{
+		// Mirror of api_key_connection_access in schema.go.
+		name: "api_key_connection_access",
+		columns: []pgColumn{
+			{"api_key_id", "TEXT NOT NULL"},
+			{"connection_id", "TEXT NOT NULL"},
+			{"created_at", "TEXT NOT NULL"},
+		},
+		primaryKey: "PRIMARY KEY (api_key_id, connection_id)",
+		indexes: []string{
+			"CREATE INDEX IF NOT EXISTS idx_akcna_key ON api_key_connection_access(api_key_id)",
+		},
+	},
+	{
 		name: "guardrail_policies",
 		columns: []pgColumn{
 			{"id", "TEXT PRIMARY KEY"},
@@ -420,6 +447,24 @@ var postgresTables = []pgTableDef{
 		},
 		primaryKey: "PRIMARY KEY (provider, model)",
 	},
+	{
+		// Mirror of keiRouterTables' pricing_overrides. SQLite's REAL maps to
+		// DOUBLE PRECISION, the same mapping usageHistory.cost already uses
+		// above.
+		name: "pricing_overrides",
+		columns: []pgColumn{
+			{"provider", "TEXT NOT NULL"},
+			{"model", "TEXT NOT NULL"},
+			{"input_per_million", "DOUBLE PRECISION"},
+			{"output_per_million", "DOUBLE PRECISION"},
+			{"cached_per_million", "DOUBLE PRECISION"},
+			{"updated_at", "TEXT NOT NULL"},
+		},
+		primaryKey: "PRIMARY KEY (provider, model)",
+		indexes: []string{
+			"CREATE INDEX IF NOT EXISTS idx_pricing_overrides_provider ON pricing_overrides(provider)",
+		},
+	},
 }
 
 // postgresAdditiveColumns is the PG mirror of goOnlyColumns. Added
@@ -427,6 +472,13 @@ var postgresTables = []pgTableDef{
 var postgresAdditiveColumns = []pgAdditiveColumn{
 	{"providerConnections", "lastUsedAt", "TEXT"},
 	{"providerConnections", "consecutiveUseCount", "INTEGER DEFAULT 0"},
+	// Manually-declared weekly quota reset day (0=Sunday..6=Saturday, matching
+	// Go's time.Weekday). NULL means unknown, which is a different state from
+	// "resets Sunday": the Anthropic seven_day.resets_at field is not always
+	// reported (or arrives late), so this is the fallback the expiry-first
+	// scorer and the auto-ping scheduler estimate a deadline from when the API
+	// gives none. Mirrors SQLite's goOnlyColumns.
+	{"providerConnections", "resetWeekday", "INTEGER"},
 	// F-5 Credential Vault: sealed credential columns
 	{"providerConnections", "secretWrappedDEK", "TEXT DEFAULT ''"},
 	{"providerConnections", "secretCiphertext", "TEXT DEFAULT ''"},

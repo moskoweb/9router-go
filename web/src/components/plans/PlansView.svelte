@@ -1,6 +1,11 @@
 <script lang="ts">
   import { api, type Plan, type PlanInput, type PlanPeriod } from '../../api/client'
   import { Loader2, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-svelte'
+  import Button from '../../lib/ui/Button.svelte'
+  import Card from '../../lib/ui/Card.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import Select from '../../lib/ui/Select.svelte'
+  import Toggle from '../../lib/ui/Toggle.svelte'
 
   const PERIODS: { id: PlanPeriod; label: string; hint: string }[] = [
     { id: 'daily', label: 'Daily', hint: 'Resets every day (UTC)' },
@@ -197,27 +202,20 @@
 <div class="max-w-5xl mx-auto space-y-6">
   <div class="flex items-start justify-between gap-4 flex-wrap">
     <div>
-      <h1 class="text-2xl font-semibold text-text-main">Plans</h1>
       <p class="text-sm text-text-muted mt-1">
         Reusable policy templates. A key assigned to a plan inherits its limits as defaults and can
         still override them individually.
       </p>
     </div>
     <div class="flex items-center gap-2">
-      <button
-        onclick={load}
-        class="flex items-center gap-2 px-3 py-2 rounded-[10px] border border-border-subtle text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors text-sm"
-      >
+      <Button variant="outline" size="md" onclick={load}>
         <RefreshCw size={16} class={isLoading ? 'animate-spin' : ''} />
         Reload
-      </button>
-      <button
-        onclick={openCreate}
-        class="flex items-center gap-2 px-3 py-2 rounded-[10px] bg-primary text-white hover:bg-primary-hover transition-colors text-sm font-medium"
-      >
+      </Button>
+      <Button variant="primary" size="md" onclick={openCreate}>
         <Plus size={16} />
         New plan
-      </button>
+      </Button>
     </div>
   </div>
 
@@ -241,11 +239,11 @@
       Loading plans…
     </div>
   {:else if plans.length === 0}
-    <div class="rounded-[14px] border border-border-subtle bg-surface px-5 py-8 text-center">
+    <Card padding="lg" class="text-center">
       <p class="text-sm text-text-muted">No plans yet.</p>
-    </div>
+    </Card>
   {:else}
-    <div class="rounded-[14px] border border-border-subtle bg-surface overflow-hidden">
+    <Card padding="none" class="overflow-hidden">
       <table class="w-full text-sm">
         <thead class="bg-surface-2 text-text-muted">
           <tr>
@@ -286,70 +284,53 @@
               <td class="px-4 py-3 text-text-muted">{keyCounts[plan.id] ?? 0}</td>
               <td class="px-4 py-3">
                 <div class="flex items-center justify-end gap-1">
-                  <button
-                    onclick={() => openEdit(plan)}
-                    title="Edit plan"
-                    class="p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-2"
-                  >
+                  <Button variant="ghost" size="sm" onclick={() => openEdit(plan)} title="Edit plan" class="!h-auto !p-1.5">
                     <Pencil size={15} />
-                  </button>
-                  <button
-                    onclick={() => remove(plan)}
-                    title="Delete plan"
-                    class="p-1.5 rounded-lg text-text-muted hover:text-error hover:bg-error/10"
-                  >
+                    <span class="sr-only">Edit plan</span>
+                  </Button>
+                  <Button variant="ghost" size="sm" onclick={() => remove(plan)} title="Delete plan" class="!h-auto !p-1.5 hover:!text-error hover:!bg-error/10">
                     <Trash2 size={15} />
-                  </button>
+                    <span class="sr-only">Delete plan</span>
+                  </Button>
                 </div>
               </td>
             </tr>
           {/each}
         </tbody>
       </table>
-    </div>
+    </Card>
   {/if}
 
   {#if isEditorOpen}
+    <Card>
     <form
       onsubmit={(e) => {
         e.preventDefault()
         save(e)
       }}
-      class="rounded-[14px] border border-border-subtle bg-surface p-5 space-y-4"
+      class="space-y-4"
     >
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-semibold text-text-main">
           {editingPlan ? `Edit ${editingPlan.name}` : 'New plan'}
         </h2>
-        <button
-          type="button"
-          onclick={() => (isEditorOpen = false)}
-          class="p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-2"
-          title="Close"
-        >
+        <Button variant="ghost" size="sm" onclick={() => (isEditorOpen = false)} title="Close" class="!h-auto !p-1.5">
           <X size={16} />
-        </button>
+          <span class="sr-only">Close</span>
+        </Button>
       </div>
 
       <div class="grid gap-4 sm:grid-cols-2">
-        <label class="flex flex-col gap-1">
-          <span class="text-xs text-text-muted">Name</span>
-          <input
-            bind:value={formName}
-            placeholder="Pro"
-            class="px-3 py-2 rounded-[10px] border border-border bg-surface-2 text-sm text-text-main"
-          />
-        </label>
+        <Input label="Name" bind:value={formName} placeholder="Pro" />
         <label class="flex flex-col gap-1">
           <span class="text-xs text-text-muted">Budget period</span>
-          <select
-            bind:value={formPeriod}
-            class="px-3 py-2 rounded-[10px] border border-border bg-surface-2 text-sm text-text-main"
-          >
-            {#each PERIODS as p (p.id)}
-              <option value={p.id}>{p.label}</option>
-            {/each}
-          </select>
+          <Select
+            value={formPeriod}
+            ariaLabel="Budget period"
+            size="md"
+            options={PERIODS.map((p) => ({ value: p.id, label: p.label }))}
+            onChange={(v) => (formPeriod = v as PlanPeriod)}
+          />
         </label>
       </div>
 
@@ -357,89 +338,35 @@
         {PERIODS.find((p) => p.id === formPeriod)?.hint ?? ''}
       </p>
 
-      <label class="flex flex-col gap-1">
-        <span class="text-xs text-text-muted">Description</span>
-        <input
-          bind:value={formDescription}
-          placeholder="Paid tier — 120 RPM, $5 monthly budget"
-          class="px-3 py-2 rounded-[10px] border border-border bg-surface-2 text-sm text-text-main"
+      <Input
+        label="Description"
+        bind:value={formDescription}
+        placeholder="Paid tier — 120 RPM, $5 monthly budget"
+      />
+
+      <div class="grid gap-4 sm:grid-cols-3">
+        <Input label="Requests / min (0 = unlimited)" bind:value={formRpm} inputmode="numeric" />
+        <Input label="Tokens / min (0 = unlimited)" bind:value={formTpm} inputmode="numeric" />
+        <Input label="Requests / hour (0 = unlimited)" bind:value={formRph} inputmode="numeric" />
+        <Input label="Requests / day (0 = unlimited)" bind:value={formRpd} inputmode="numeric" />
+        <Input label="Concurrent (0 = unlimited)" bind:value={formConcurrency} inputmode="numeric" />
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-3">
+        <Input label="Budget (USD, 0 = unlimited)" bind:value={formBudgetUsd} inputmode="decimal" />
+        <Input label="Token budget (0 = unlimited)" bind:value={formTokens} inputmode="numeric" />
+        <Input label="Alert at (% of budget)" bind:value={formAlertPct} inputmode="numeric" />
+      </div>
+
+      <div class="flex items-center gap-2 text-sm text-text-main">
+        <Toggle
+          checked={formHardCutoff}
+          size="sm"
+          label="Hard cutoff — refuse requests once the budget is exhausted"
+          onChange={(v) => (formHardCutoff = v)}
         />
-      </label>
-
-      <div class="grid gap-4 sm:grid-cols-3">
-        <label class="flex flex-col gap-1">
-          <span class="text-xs text-text-muted">Requests / min (0 = unlimited)</span>
-          <input
-            bind:value={formRpm}
-            inputmode="numeric"
-            class="px-3 py-2 rounded-[10px] border border-border bg-surface-2 text-sm text-text-main"
-          />
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-xs text-text-muted">Tokens / min (0 = unlimited)</span>
-          <input
-            bind:value={formTpm}
-            inputmode="numeric"
-            class="px-3 py-2 rounded-[10px] border border-border bg-surface-2 text-sm text-text-main"
-          />
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-xs text-text-muted">Requests / hour (0 = unlimited)</span>
-          <input
-            bind:value={formRph}
-            inputmode="numeric"
-            class="px-3 py-2 rounded-[10px] border border-border bg-surface-2 text-sm text-text-main"
-          />
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-xs text-text-muted">Requests / day (0 = unlimited)</span>
-          <input
-            bind:value={formRpd}
-            inputmode="numeric"
-            class="px-3 py-2 rounded-[10px] border border-border bg-surface-2 text-sm text-text-main"
-          />
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-xs text-text-muted">Concurrent (0 = unlimited)</span>
-          <input
-            bind:value={formConcurrency}
-            inputmode="numeric"
-            class="px-3 py-2 rounded-[10px] border border-border bg-surface-2 text-sm text-text-main"
-          />
-        </label>
+        <span>Hard cutoff — refuse requests once the budget is exhausted</span>
       </div>
-
-      <div class="grid gap-4 sm:grid-cols-3">
-        <label class="flex flex-col gap-1">
-          <span class="text-xs text-text-muted">Budget (USD, 0 = unlimited)</span>
-          <input
-            bind:value={formBudgetUsd}
-            inputmode="decimal"
-            class="px-3 py-2 rounded-[10px] border border-border bg-surface-2 text-sm text-text-main"
-          />
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-xs text-text-muted">Token budget (0 = unlimited)</span>
-          <input
-            bind:value={formTokens}
-            inputmode="numeric"
-            class="px-3 py-2 rounded-[10px] border border-border bg-surface-2 text-sm text-text-main"
-          />
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-xs text-text-muted">Alert at (% of budget)</span>
-          <input
-            bind:value={formAlertPct}
-            inputmode="numeric"
-            class="px-3 py-2 rounded-[10px] border border-border bg-surface-2 text-sm text-text-main"
-          />
-        </label>
-      </div>
-
-      <label class="flex items-center gap-2 text-sm text-text-main">
-        <input type="checkbox" bind:checked={formHardCutoff} class="rounded" />
-        Hard cutoff — refuse requests once the budget is exhausted
-      </label>
 
       <label class="flex flex-col gap-1">
         <span class="text-xs text-text-muted">
@@ -455,22 +382,15 @@
       </label>
 
       <div class="flex items-center justify-end gap-2">
-        <button
-          type="button"
-          onclick={() => (isEditorOpen = false)}
-          class="px-3 py-2 rounded-[10px] border border-border-subtle text-sm text-text-muted hover:text-text-main"
-        >
+        <Button variant="outline" size="md" onclick={() => (isEditorOpen = false)}>
           Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={isSaving}
-          class="flex items-center gap-2 px-3 py-2 rounded-[10px] bg-primary text-white hover:bg-primary-hover text-sm font-medium disabled:opacity-60"
-        >
+        </Button>
+        <Button variant="primary" size="md" type="submit" disabled={isSaving}>
           {#if isSaving}<Loader2 size={15} class="animate-spin" />{/if}
           Save plan
-        </button>
+        </Button>
       </div>
     </form>
+    </Card>
   {/if}
 </div>

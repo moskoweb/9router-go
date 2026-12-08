@@ -2,9 +2,13 @@
  * Expiry First combo strategy (#1599), driven through the real dashboard.
  *
  * The strategy is only reachable if the operator can pick it: the value lives
- * in `COMBO_STRATEGIES`, which is what every combo card's <select> renders. A
- * green type-check does not prove the option renders or that picking it
- * survives the round trip to the server (AGENTS.md §6.H).
+ * in `COMBO_STRATEGIES`, which is what every combo card's strategy picker
+ * renders. A green type-check does not prove the option renders or that
+ * picking it survives the round trip to the server (AGENTS.md §6.H).
+ *
+ * The picker is a `lib/ui/Combobox.svelte` (ui-reform-E3, a bits-ui wrapper),
+ * not a native `<select>`: it is driven here as a text input + listbox
+ * popover rather than through `selectOption`/`inputValue`.
  *
  * Proven failing-on-base: on `upstream/main` the option is absent from
  * `COMBO_STRATEGIES`, so the first test's locator finds nothing and
@@ -24,18 +28,30 @@ const CAPTURE = process.env.CAPTURE_SCREENSHOTS === '1'
 const SLOW = 90_000
 
 const COMBO_NAME = 'e2e-expiry-first'
-const OPTION_VALUE = 'expiry-first'
 const OPTION_LABEL = 'Expiry First — burn soonest-resetting quota'
 
 let app: Dashboard
 let page: Page
 
 /**
- * The strategy <select> of the combo card. Cards are Cards, not list items, so
- * the select is the combobox inside the card that carries the combo's name.
+ * The strategy Combobox trigger of the combo card. Cards are Cards, not list
+ * items, so the trigger is the combobox inside the card that carries the
+ * combo's name.
  */
-function strategySelect(page: Page) {
-  return page.locator('div.rounded-\\[14px\\]').filter({ hasText: COMBO_NAME }).getByRole('combobox').first()
+function strategyTrigger(page: Page) {
+  return page.getByRole('combobox', { name: 'Combo strategy' })
+}
+
+async function openStrategyOptions(page: Page) {
+  await strategyTrigger(page).click()
+  const listbox = page.getByRole('listbox')
+  await listbox.waitFor({ timeout: 10_000 })
+  return listbox
+}
+
+async function pickStrategy(page: Page, label: string) {
+  const listbox = await openStrategyOptions(page)
+  await listbox.getByRole('option', { name: label, exact: true }).click()
 }
 
 beforeAll(async () => {
@@ -55,7 +71,7 @@ beforeAll(async () => {
   expect(created.ok()).toBe(true)
 
   await page.goto(`${app.baseURL}/dashboard/combos`)
-  await strategySelect(page).waitFor({ state: 'visible', timeout: 30_000 })
+  await strategyTrigger(page).waitFor({ state: 'visible', timeout: 30_000 })
 }, SLOW)
 
 afterAll(async () => {
@@ -64,32 +80,43 @@ afterAll(async () => {
 
 describe('expiry-first combo strategy', () => {
   test('the strategy picker offers expiry-first', async () => {
-    const option = strategySelect(page).locator(`option[value="${OPTION_VALUE}"]`)
+    const listbox = await openStrategyOptions(page)
+    const option = listbox.getByRole('option', { name: OPTION_LABEL, exact: true })
     await expect(option.count()).resolves.toBe(1)
-    // The label names what the strategy does, not its wire value.
-    await expect(option.innerText()).resolves.toBe(OPTION_LABEL)
+    await page.keyboard.press('Escape')
   })
 
   test('selecting it saves on the combo and survives a reload', async () => {
-    await strategySelect(page).selectOption(OPTION_VALUE)
-    await expect(strategySelect(page).inputValue()).resolves.toBe(OPTION_VALUE)
+    await pickStrategy(page, OPTION_LABEL)
+    await expect(strategyTrigger(page).inputValue()).resolves.toContain('Expiry First')
 
     // The value comes back from the server, not from the control it was set
     // in: a reload drops every piece of client state.
     await page.reload()
-    await strategySelect(page).waitFor({ state: 'visible', timeout: 30_000 })
-    await expect(strategySelect(page).inputValue()).resolves.toBe(OPTION_VALUE)
+    await strategyTrigger(page).waitFor({ state: 'visible', timeout: 30_000 })
+    await expect(strategyTrigger(page).inputValue()).resolves.toContain('Expiry First')
 
     if (CAPTURE) {
       mkdirSync(SHOTS, { recursive: true })
-      await strategySelect(page).screenshot({ path: join(SHOTS, 'after-strategy.png') })
+      await strategyTrigger(page).screenshot({ path: join(SHOTS, 'after-strategy.png') })
     }
   })
 
   test('the neighbouring strategies are unchanged', async () => {
     // Adding a case must not drop the existing ones.
-    for (const value of ['inherit', 'fallback', 'round-robin', 'sticky', 'tokenmaxxing', 'cascade']) {
-      await expect(strategySelect(page).locator(`option[value="${value}"]`).count()).resolves.toBe(1)
+    const listbox = await openStrategyOptions(page)
+    for (const label of [
+      'Inherit global',
+      'Fallback — try in order',
+      'Round Robin — rotate',
+      'Sticky — stay until the limit',
+      'Tokenmaxxing — quota-aware',
+      'Cascade — cheapest first',
+    ]) {
+      await expect(
+        listbox.getByRole('option', { name: new RegExp(`^${label}`) }).count(),
+      ).resolves.toBe(1)
     }
+    await page.keyboard.press('Escape')
   })
 })

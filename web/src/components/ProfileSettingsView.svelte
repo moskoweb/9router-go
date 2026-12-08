@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { Tabs } from 'bits-ui'
+
+  const settingsTabs = ['Display', 'Access', 'Routing', 'System'] as const
+
   import { onDestroy, onMount } from 'svelte'
   import {
     Check,
@@ -20,6 +24,8 @@
   import Modal from '../lib/ui/Modal.svelte'
   import Button from '../lib/ui/Button.svelte'
   import Input from '../lib/ui/Input.svelte'
+  import Select from '../lib/ui/Select.svelte'
+  import IconButton from '../lib/ui/IconButton.svelte'
   import { api, getAuthHeaders, responseErrorMessage, type DatabaseStats, type Settings } from '../api/client'
   import { isCompactUnitsEnabled, isProviderTogglePersistent, setCompactUnits, setProviderTogglePersistent } from '../lib/compactNumber'
   import {
@@ -880,12 +886,7 @@
       </div>
     </div>
 
-    <button
-      type="button"
-      onclick={handleSaveAll}
-      disabled={isSavingSettings}
-      class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer shadow-md shadow-brand-500/20"
-    >
+    <Button variant="primary" size="md" onclick={handleSaveAll} disabled={isSavingSettings}>
       {#if isSavingSettings}
         <Loader2 class="w-3.5 h-3.5 animate-spin" />
         <span>Saving...</span>
@@ -896,16 +897,16 @@
         <Save class="w-3.5 h-3.5" />
         <span>Save Changes</span>
       {/if}
-    </button>
+    </Button>
   </div>
 
   <div
-    class="grid grid-cols-1 lg:grid-cols-2 gap-5"
     oninput={handleSettingsInput}
     onchange={handleSettingsInput}
     onclick={handleSettingsInput}
   >
 
+    {#snippet runtimeStorage()}
     <!-- SECTION 1: Runtime Storage -->
     <Card padding="md" class="space-y-4">
       <div class="flex items-center justify-between pb-2 border-b border-border">
@@ -938,15 +939,10 @@
         </div>
 
         <div class="flex items-center gap-2 pt-1">
-          <button
-            type="button"
-            onclick={handleDownloadBackup}
-            disabled={isDownloadingBackup || isImportingBackup}
-            class="flex-1 py-2 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold text-text-main transition cursor-pointer flex items-center justify-center gap-1.5"
-          >
+          <Button variant="secondary" size="md" fullWidth class="flex-1" onclick={handleDownloadBackup} disabled={isDownloadingBackup || isImportingBackup}>
             <Download class="w-3.5 h-3.5 text-brand-500" />
             <span>Download Backup</span>
-          </button>
+          </Button>
 
           <input
             type="file"
@@ -957,19 +953,27 @@
             class="hidden"
           />
 
-          <button
-            type="button"
-            onclick={() => fileInput?.click()}
-            disabled={isImportingBackup || isDownloadingBackup}
-            class="flex-1 py-2 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold text-text-main transition cursor-pointer flex items-center justify-center gap-1.5"
-          >
+          <Button variant="secondary" size="md" fullWidth class="flex-1" onclick={() => fileInput?.click()} disabled={isImportingBackup || isDownloadingBackup}>
             <Upload class="w-3.5 h-3.5 text-text-muted" />
             <span>Import Backup</span>
-          </button>
+          </Button>
         </div>
       </div>
     </Card>
+    {/snippet}
 
+    <Tabs.Root value="Display">
+      <Tabs.List aria-label="Settings sections" class="mb-5 flex flex-wrap gap-1 rounded-xl border border-border bg-surface-2 p-1 sm:w-fit">
+        {#each settingsTabs as tab (tab)}
+          <Tabs.Trigger
+            value={tab}
+            class="min-h-9 flex-1 rounded-lg px-3 text-sm font-medium text-text-muted hover:text-text-main focus-visible:outline-2 focus-visible:outline-brand-500 data-[state=active]:bg-surface data-[state=active]:text-text-main data-[state=active]:shadow-sm"
+          >
+            {tab}
+          </Tabs.Trigger>
+        {/each}
+      </Tabs.List>
+      <Tabs.Content value="Access" class="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2">
     <!-- SECTION 2: Security & Master Password -->
     <Card padding="md" class="space-y-4">
       <div class="flex items-center justify-between pb-2 border-b border-border">
@@ -1000,28 +1004,26 @@
 
         <div class="space-y-1 pt-1">
           <label for="session-timeout" class="block font-semibold text-text-main">Session Timeout</label>
-          <select
-            id="session-timeout"
-            bind:value={sessionTimeout}
-            class="w-full px-3 py-2 rounded-lg bg-bg border border-border text-xs text-text-main focus:outline-none focus:border-brand-500"
-          >
-            <option value="15m">15 Minutes</option>
-            <option value="1h">1 Hour</option>
-            <option value="24h">24 Hours</option>
-            <option value="7d">7 Days</option>
-            <option value="never">Never (Stay signed in)</option>
-          </select>
+          <Select
+            value={sessionTimeout}
+            size="md"
+            ariaLabel="Session Timeout"
+            options={[
+              { value: '15m', label: '15 Minutes' },
+              { value: '1h', label: '1 Hour' },
+              { value: '24h', label: '24 Hours' },
+              { value: '7d', label: '7 Days' },
+              { value: 'never', label: 'Never (Stay signed in)' },
+            ]}
+            onChange={(v) => (sessionTimeout = v as typeof sessionTimeout)}
+          />
         </div>
 
         <!-- Update Password Toggle & Form -->
         <div class="pt-2 border-t border-border/60">
-          <button
-            type="button"
-            onclick={() => (showPasswordFields = !showPasswordFields)}
-            class="text-xs font-semibold text-brand-500 hover:opacity-80 cursor-pointer"
-          >
+          <Button variant="ghost" size="sm" class="!h-auto !p-0 !font-semibold text-brand-500 hover:!bg-transparent hover:opacity-80" onclick={() => (showPasswordFields = !showPasswordFields)}>
             {showPasswordFields ? 'Hide Change Password' : 'Change Master Password'}
-          </button>
+          </Button>
 
           {#if showPasswordFields}
             <form onsubmit={handleUpdatePassword} class="space-y-2.5 pt-3" data-save-hint="off">
@@ -1037,7 +1039,7 @@
               {/if}
 
               <div class="space-y-1">
-                <label for="curr-pwd" class="block text-[11px] font-semibold text-text-muted">Current Password</label>
+                <label for="curr-pwd" class="block text-xs font-semibold text-text-muted">Current Password</label>
                 <div class="relative">
                 <input
                   id="curr-pwd"
@@ -1048,21 +1050,18 @@
                   class="w-full px-3 py-1.5 rounded-lg bg-bg border border-border text-xs font-mono text-text-main focus:outline-none focus:border-brand-500"
                   required
                 />
-                <button
-                  type="button"
+                <IconButton
+                  icon={showCurrPwd ? 'visibility_off' : 'visibility'}
+                  label={showCurrPwd ? 'Hide password' : 'Show password'}
+                  size="sm"
                   onclick={() => (showCurrPwd = !showCurrPwd)}
-                  class="absolute inset-y-0 right-0 flex items-center pr-3 text-text-muted hover:text-text-main transition-colors cursor-pointer"
-                  aria-label={showCurrPwd ? "Hide password" : "Show password"}
-                >
-                  <span class="material-symbols-outlined text-[18px]">
-                    {showCurrPwd ? "visibility_off" : "visibility"}
-                  </span>
-                </button>
+                  class="absolute inset-y-0 right-1 my-auto"
+                />
               </div>
               </div>
 
               <div class="space-y-1">
-                <label for="new-pwd" class="block text-[11px] font-semibold text-text-muted">New Password</label>
+                <label for="new-pwd" class="block text-xs font-semibold text-text-muted">New Password</label>
                 <div class="relative">
                 <input
                   id="new-pwd"
@@ -1073,21 +1072,18 @@
                   class="w-full px-3 py-1.5 rounded-lg bg-bg border border-border text-xs font-mono text-text-main focus:outline-none focus:border-brand-500"
                   required
                 />
-                <button
-                  type="button"
+                <IconButton
+                  icon={showNewPwd ? 'visibility_off' : 'visibility'}
+                  label={showNewPwd ? 'Hide password' : 'Show password'}
+                  size="sm"
                   onclick={() => (showNewPwd = !showNewPwd)}
-                  class="absolute inset-y-0 right-0 flex items-center pr-3 text-text-muted hover:text-text-main transition-colors cursor-pointer"
-                  aria-label={showNewPwd ? "Hide password" : "Show password"}
-                >
-                  <span class="material-symbols-outlined text-[18px]">
-                    {showNewPwd ? "visibility_off" : "visibility"}
-                  </span>
-                </button>
+                  class="absolute inset-y-0 right-1 my-auto"
+                />
               </div>
               </div>
 
               <div class="space-y-1">
-                <label for="confirm-pwd" class="block text-[11px] font-semibold text-text-muted">Confirm New Password</label>
+                <label for="confirm-pwd" class="block text-xs font-semibold text-text-muted">Confirm New Password</label>
                 <div class="relative">
                 <input
                   id="confirm-pwd"
@@ -1098,26 +1094,19 @@
                   class="w-full px-3 py-1.5 rounded-lg bg-bg border border-border text-xs font-mono text-text-main focus:outline-none focus:border-brand-500"
                   required
                 />
-                <button
-                  type="button"
+                <IconButton
+                  icon={showConfirmPwd ? 'visibility_off' : 'visibility'}
+                  label={showConfirmPwd ? 'Hide password' : 'Show password'}
+                  size="sm"
                   onclick={() => (showConfirmPwd = !showConfirmPwd)}
-                  class="absolute inset-y-0 right-0 flex items-center pr-3 text-text-muted hover:text-text-main transition-colors cursor-pointer"
-                  aria-label={showConfirmPwd ? "Hide password" : "Show password"}
-                >
-                  <span class="material-symbols-outlined text-[18px]">
-                    {showConfirmPwd ? "visibility_off" : "visibility"}
-                  </span>
-                </button>
+                  class="absolute inset-y-0 right-1 my-auto"
+                />
               </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={isUpdatingPassword}
-                class="w-full py-2 px-3 rounded-lg bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs transition cursor-pointer"
-              >
+              <Button type="submit" variant="primary" size="md" fullWidth disabled={isUpdatingPassword}>
                 {isUpdatingPassword ? 'Updating...' : 'Update Password'}
-              </button>
+              </Button>
             </form>
           {/if}
         </div>
@@ -1136,15 +1125,17 @@
       <div class="space-y-3 text-xs">
         <div class="space-y-1">
           <label for="auth-mode-select" class="block font-semibold text-text-main">Authentication Mode</label>
-          <select
-            id="auth-mode-select"
-            bind:value={authMode}
-            class="w-full px-3 py-2 rounded-lg bg-bg border border-border text-xs text-text-main focus:outline-none focus:border-brand-500"
-          >
-            <option value="password">Password Only</option>
-            <option value="oidc">OpenID Connect (OIDC)</option>
-            <option value="saml">SAML 2.0 SSO</option>
-          </select>
+          <Select
+            value={authMode}
+            size="md"
+            ariaLabel="Authentication Mode"
+            options={[
+              { value: 'password', label: 'Password Only' },
+              { value: 'oidc', label: 'OpenID Connect (OIDC)' },
+              { value: 'saml', label: 'SAML 2.0 SSO' },
+            ]}
+            onChange={(v) => (authMode = v as typeof authMode)}
+          />
         </div>
 
         {#if authMode === 'oidc'}
@@ -1216,7 +1207,8 @@
         {/if}
       </div>
     </Card>
-
+      </Tabs.Content>
+      <Tabs.Content value="Routing" class="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2">
     <!-- SECTION 4: Routing Strategy & Limits -->
     <Card padding="md" class="space-y-4">
       <div class="flex items-center gap-2 pb-2 border-b border-border">
@@ -1227,18 +1219,18 @@
       <div class="space-y-3 text-xs">
         <div class="space-y-1">
           <label for="fallback-strat" class="block font-semibold text-text-main">Connection Fallback Strategy</label>
-          <select
-            id="fallback-strat"
-            bind:value={fallbackStrategy}
-            class="w-full px-3 py-2 rounded-lg bg-bg border border-border text-xs text-text-main focus:outline-none focus:border-brand-500"
-          >
-            <option value="failover">Failover (Try next on error/rate-limit)</option>
-            <option value="round-robin">Round Robin (Distribute requests across all connections)</option>
-            <option value="least-busy">
-              Least Busy (Send each request to the least-loaded connection)
-            </option>
-            <option value="sticky-round-robin">Sticky Round-Robin (Keep active connection up to limit)</option>
-          </select>
+          <Select
+            value={fallbackStrategy}
+            size="md"
+            ariaLabel="Connection Fallback Strategy"
+            options={[
+              { value: 'failover', label: 'Failover (Try next on error/rate-limit)' },
+              { value: 'round-robin', label: 'Round Robin (Distribute requests across all connections)' },
+              { value: 'least-busy', label: 'Least Busy (Send each request to the least-loaded connection)' },
+              { value: 'sticky-round-robin', label: 'Sticky Round-Robin (Keep active connection up to limit)' },
+            ]}
+            onChange={(v) => (fallbackStrategy = v as typeof fallbackStrategy)}
+          />
         </div>
 
         {#if fallbackStrategy === 'sticky-round-robin'}
@@ -1260,14 +1252,16 @@
 
         <div class="space-y-1">
           <label for="combo-strat" class="block font-semibold text-text-main">Combo Routing Mode</label>
-          <select
-            id="combo-strat"
-            bind:value={comboStrategy}
-            class="w-full px-3 py-2 rounded-lg bg-bg border border-border text-xs text-text-main focus:outline-none focus:border-brand-500"
-          >
-            <option value="first-model">First Model (Always try primary model first)</option>
-            <option value="round-robin">Round Robin (Rotate starting model)</option>
-          </select>
+          <Select
+            value={comboStrategy}
+            size="md"
+            ariaLabel="Combo Routing Mode"
+            options={[
+              { value: 'first-model', label: 'First Model (Always try primary model first)' },
+              { value: 'round-robin', label: 'Round Robin (Rotate starting model)' },
+            ]}
+            onChange={(v) => (comboStrategy = v as typeof comboStrategy)}
+          />
         </div>
 
         <div class="space-y-1">
@@ -1390,6 +1384,9 @@
 
       </div>
     </Card>
+      </Tabs.Content>
+      <Tabs.Content value="System" class="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2">
+    {@render runtimeStorage()}
 
     <!-- SECTION 5: Observability & Storage Retention -->
     <Card padding="md" class="space-y-4">
@@ -1414,34 +1411,40 @@
         <!-- Observability Mode & Retention Controls -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div class="space-y-1">
-            <label class="text-[11px] font-medium text-text-muted">Observability Mode</label>
-            <select
-              bind:value={observabilityMode}
-              class="w-full rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text-main focus:border-brand-500 focus:outline-none"
-            >
-              <option value="full">Full (Record all requests)</option>
-              <option value="errors_only">Errors Only (Diagnostics only)</option>
-              <option value="off">Off (Zero-Trace / Headless)</option>
-            </select>
+            <label class="text-xs font-medium text-text-muted">Observability Mode</label>
+            <Select
+              value={observabilityMode}
+              size="sm"
+              ariaLabel="Observability Mode"
+              options={[
+                { value: 'full', label: 'Full (Record all requests)' },
+                { value: 'errors_only', label: 'Errors Only (Diagnostics only)' },
+                { value: 'off', label: 'Off (Zero-Trace / Headless)' },
+              ]}
+              onChange={(v) => (observabilityMode = v as typeof observabilityMode)}
+            />
           </div>
 
           <div class="space-y-1">
-            <label class="text-[11px] font-medium text-text-muted">Diagnostics Retention</label>
-            <select
-              bind:value={retentionDays}
-              class="w-full rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text-main focus:border-brand-500 focus:outline-none"
-            >
-              <option value={1}>1 Day (STB / Low-Memory)</option>
-              <option value={3}>3 Days</option>
-              <option value={7}>7 Days (Recommended)</option>
-              <option value={14}>14 Days</option>
-              <option value={30}>30 Days</option>
-              <option value={0}>Unlimited</option>
-            </select>
+            <label class="text-xs font-medium text-text-muted">Diagnostics Retention</label>
+            <Select
+              value={String(retentionDays)}
+              size="sm"
+              ariaLabel="Diagnostics Retention"
+              options={[
+                { value: '1', label: '1 Day (STB / Low-Memory)' },
+                { value: '3', label: '3 Days' },
+                { value: '7', label: '7 Days (Recommended)' },
+                { value: '14', label: '14 Days' },
+                { value: '30', label: '30 Days' },
+                { value: '0', label: 'Unlimited' },
+              ]}
+              onChange={(v) => (retentionDays = Number(v))}
+            />
           </div>
 
           <div class="space-y-1">
-            <label class="text-[11px] font-medium text-text-muted">Max Request Records</label>
+            <label class="text-xs font-medium text-text-muted">Max Request Records</label>
             <input
               type="number"
               bind:value={maxRequestRecords}
@@ -1452,17 +1455,20 @@
           </div>
 
           <div class="space-y-1">
-            <label class="text-[11px] font-medium text-text-muted">Usage Ledger Retention</label>
-            <select
-              bind:value={usageHistoryRetentionDays}
-              class="w-full rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text-main focus:border-brand-500 focus:outline-none"
-            >
-              <option value={0}>Off (Keep Forever, Recommended)</option>
-              <option value={30}>30 Days</option>
-              <option value={90}>90 Days</option>
-              <option value={180}>180 Days</option>
-              <option value={365}>365 Days (1 Year)</option>
-            </select>
+            <label class="text-xs font-medium text-text-muted">Usage Ledger Retention</label>
+            <Select
+              value={String(usageHistoryRetentionDays)}
+              size="sm"
+              ariaLabel="Usage Ledger Retention"
+              options={[
+                { value: '0', label: 'Off (Keep Forever, Recommended)' },
+                { value: '30', label: '30 Days' },
+                { value: '90', label: '90 Days' },
+                { value: '180', label: '180 Days' },
+                { value: '365', label: '365 Days (1 Year)' },
+              ]}
+              onChange={(v) => (usageHistoryRetentionDays = Number(v))}
+            />
           </div>
         </div>
 
@@ -1511,41 +1517,22 @@
               class="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-500"
             >
               <span>Storage stats unavailable — {dbStatsError}</span>
-              <button
-                type="button"
-                onclick={loadDbStats}
-                class="rounded-md border border-amber-500/40 px-2 py-0.5 font-semibold transition-colors hover:bg-amber-500/20 cursor-pointer"
-              >
+              <Button variant="outline" size="sm" onclick={loadDbStats}>
                 Retry
-              </button>
+              </Button>
             </div>
           {/if}
 
           <div class="flex flex-wrap gap-2 pt-1 border-t border-border-subtle/60">
-            <button
-              type="button"
-              onclick={handlePrune}
-              disabled={isPruning}
-              class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs text-text-main font-medium transition cursor-pointer disabled:opacity-50"
-            >
-              <span>{isPruning ? 'Pruning...' : 'Prune Expired Records'}</span>
-            </button>
-            <button
-              type="button"
-              onclick={handlePruneUsage}
-              disabled={isPruningUsage || (dbStats !== null && (dbStats.usageHistoryCount ?? 0) === 0)}
-              class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs text-text-main font-medium transition cursor-pointer disabled:opacity-50"
-            >
-              <span>{isPruningUsage ? 'Pruning Ledger...' : 'Prune Usage History'}</span>
-            </button>
-            <button
-              type="button"
-              onclick={handleVacuum}
-              disabled={isVacuuming}
-              class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-500/10 hover:bg-brand-500/20 border border-brand-500/30 text-xs text-brand-500 font-semibold transition cursor-pointer disabled:opacity-50"
-            >
-              <span>{isVacuuming ? 'Compacting...' : 'Compact Database (VACUUM)'}</span>
-            </button>
+            <Button variant="secondary" size="sm" onclick={handlePrune} disabled={isPruning}>
+              {isPruning ? 'Pruning...' : 'Prune Expired Records'}
+            </Button>
+            <Button variant="secondary" size="sm" onclick={handlePruneUsage} disabled={isPruningUsage || (dbStats !== null && (dbStats.usageHistoryCount ?? 0) === 0)}>
+              {isPruningUsage ? 'Pruning Ledger...' : 'Prune Usage History'}
+            </Button>
+            <Button variant="secondary" size="sm" onclick={handleVacuum} disabled={isVacuuming}>
+              {isVacuuming ? 'Compacting...' : 'Compact Database (VACUUM)'}
+            </Button>
           </div>
         </div>
       </div>
@@ -1561,15 +1548,10 @@
         Restart the gateway binary in place. In-flight requests are dropped and the dashboard reconnects once the
         replacement is listening. Docker containers exit and come back only when their restart policy allows it.
       </p>
-      <button
-        type="button"
-        onclick={handleRestartGateway}
-        disabled={isRestarting}
-        class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-500/10 hover:bg-brand-500/20 border border-brand-500/30 text-xs text-brand-500 font-semibold transition cursor-pointer disabled:opacity-50"
-      >
+      <Button variant="danger-soft" size="sm" onclick={handleRestartGateway} disabled={isRestarting}>
         <RefreshCw class="w-3.5 h-3.5 {isRestarting ? 'animate-spin' : ''}" />
         <span>{isRestarting ? 'Restarting...' : 'Restart Gateway'}</span>
-      </button>
+      </Button>
     </Card>
 
     <!-- SECTION 6: Global System Prompt & Anti-Poisoning -->
@@ -1596,13 +1578,9 @@
         </p>
 
         <div class="flex justify-end">
-          <button
-            type="button"
-            onclick={loadAntiPoisoningPreset}
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-500/10 hover:bg-brand-500/20 border border-brand-500/30 text-xs text-brand-500 font-semibold transition cursor-pointer"
-          >
-            <span>Load Anti-Poisoning Preset</span>
-          </button>
+          <Button variant="secondary" size="sm" onclick={loadAntiPoisoningPreset}>
+            Load Anti-Poisoning Preset
+          </Button>
         </div>
 
         <div class="space-y-1">
@@ -1630,6 +1608,8 @@
         </div>
       </div>
     </Card>
+      </Tabs.Content>
+      <Tabs.Content value="Display" class="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2">
     <!-- SECTION: White-label branding. The sidebar renders these two values, so
          the card is the only place the product name and logo are set. An empty
          value falls back to the project defaults, which is what an operator who
@@ -1662,15 +1642,10 @@
           onchange={handleLogoFileSelected}
           class="hidden"
         />
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-2 px-3 py-2 text-xs font-medium text-text-main transition-colors hover:border-brand-500/40 disabled:opacity-50"
-          disabled={isUploadingLogo}
-          onclick={() => logoFileInput?.click()}
-        >
+        <Button variant="secondary" size="md" class="hover:!border-brand-500/40" disabled={isUploadingLogo} onclick={() => logoFileInput?.click()}>
           <Upload class="h-3.5 w-3.5" />
           {isUploadingLogo ? 'Uploading…' : 'Upload image'}
-        </button>
+        </Button>
         <span class="text-[11px] text-text-subtle">PNG, SVG, WebP or JPEG · max 2 MB</span>
       </div>
       {#if logoUploadError}
@@ -1814,7 +1789,7 @@
           }}
         />
       </div>
-      <div class="flex items-center justify-between gap-3 border-t border-border pt-3">
+      <div class="grid min-w-0 gap-2 border-t border-border pt-3 sm:grid-cols-[minmax(0,1fr)_9rem] sm:items-center">
         <div class="min-w-0">
           <p class="text-xs font-semibold text-text-main">Animation level</p>
           <p class="text-[11px] text-text-subtle">
@@ -1822,15 +1797,16 @@
             keeps loading spinners; Off stops those too.
           </p>
         </div>
-        <select
-          bind:value={animationLevel}
-          onchange={() => setAnimationLevel(animationLevel)}
-          class="shrink-0 rounded-lg border border-border bg-bg px-2 py-1 text-xs text-text-main focus:outline-none focus:border-brand-500 cursor-pointer"
-        >
-          {#each ANIMATION_LEVELS as option (option.id)}
-            <option value={option.id}>{option.label}</option>
-          {/each}
-        </select>
+        <Select
+          value={animationLevel}
+          size="sm"
+          ariaLabel="Animation level"
+          options={ANIMATION_LEVELS.map((option) => ({ value: option.id, label: option.label }))}
+          onChange={(v) => {
+            animationLevel = v as typeof animationLevel
+            setAnimationLevel(animationLevel)
+          }}
+        />
       </div>
       <div class="space-y-3 border-t border-border pt-3">
         <p class="text-xs font-semibold text-text-main">Currency</p>
@@ -1843,15 +1819,13 @@
         <div class="space-y-3">
           <div class="space-y-1">
             <label for="currency-code" class="text-xs font-semibold text-text-main">Display currency</label>
-            <select
-              id="currency-code"
-              bind:value={currencyCode}
-              class="w-full px-3 py-2 rounded-lg bg-bg border border-border text-xs text-text-main focus:outline-none focus:border-brand-500"
-            >
-              {#each CURRENCY_CATALOG as option (option.code)}
-                <option value={option.code}>{option.code} — {option.label}</option>
-              {/each}
-            </select>
+            <Select
+              value={currencyCode}
+              size="sm"
+              ariaLabel="Display currency"
+              options={CURRENCY_CATALOG.map((option) => ({ value: option.code, label: `${option.code} — ${option.label}` }))}
+              onChange={(v) => (currencyCode = v)}
+            />
           </div>
           <div class="flex items-center justify-between gap-3">
             <span class="text-xs text-text-main">Show USD next to the converted amount</span>
@@ -1870,7 +1844,7 @@
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {#each CURRENCY_CATALOG as option (option.code)}
               <label class="flex items-center gap-2 rounded-[10px] border border-border-subtle px-2 py-1.5">
-                <span class="w-9 text-[11px] font-semibold text-text-muted">{option.code}</span>
+                <span class="w-9 text-xs font-semibold text-text-muted">{option.code}</span>
                 <input
                   type="number"
                   min="0"
@@ -1916,37 +1890,27 @@
           <PanelLeft class="w-4 h-4 text-brand-500" />
           <h2 class="text-sm font-bold text-text-main">Sidebar</h2>
         </div>
-        <button
-          type="button"
-          onclick={() => markLayoutEdit(() => (navOrder = []))}
-          class="text-[10px] font-medium text-text-muted transition-colors hover:text-text-main cursor-pointer"
-        >
+        <Button variant="ghost" size="sm" class="!h-auto !p-0 !font-medium" onclick={() => markLayoutEdit(() => (navOrder = []))}>
           Reset order
-        </button>
+        </Button>
       </div>
 
       <div class="space-y-2">
         <div class="space-y-1">
-          <label class="text-[11px] font-medium text-text-muted" for="sidebar-preset">Preset</label>
-          <select
-            id="sidebar-preset"
+          <label class="text-xs font-medium text-text-muted" for="sidebar-preset">Preset</label>
+          <!-- "Custom" is shown only while the switches match no preset: a
+               selection of one's own is a state to read, not one to pick, so it
+               stays disabled in the option list. -->
+          <Select
             value={navPreset}
-            title={navPresetHint}
-            onchange={(event) =>
-              markLayoutEdit(() =>
-                (hiddenNav = navPresetHidden(
-                  (event.currentTarget as HTMLSelectElement).value as NavPreset
-                ))
-              )}
-            class="w-full rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text-main focus:border-brand-500 focus:outline-none"
-          >
-            <!-- Shown only while the switches match no preset: a selection of
-                 one's own is a state to read, not one to pick. -->
-            <option value="custom" disabled>Custom</option>
-            {#each NAV_PRESETS as preset (preset.id)}
-              <option value={preset.id} title={preset.hint}>{preset.label}</option>
-            {/each}
-          </select>
+            size="sm"
+            ariaLabel="Preset"
+            options={[
+              { value: 'custom', label: 'Custom', disabled: true },
+              ...NAV_PRESETS.map((preset) => ({ value: preset.id, label: preset.label })),
+            ]}
+            onChange={(v) => markLayoutEdit(() => (hiddenNav = navPresetHidden(v as NavPreset)))}
+          />
           <p class="text-[11px] text-text-subtle">{navPresetHint}</p>
         </div>
 
@@ -1981,28 +1945,22 @@
             </div>
             <div class="flex items-center gap-2">
               <div class="flex items-center gap-0.5">
-                <button
-                  type="button"
-                  title="Move up"
-                  aria-label="Move {entry.label} up"
+                <IconButton
+                  icon="arrow_upward"
+                  label="Move {entry.label} up"
+                  size="sm"
                   disabled={index === 0}
                   onclick={() =>
                     markLayoutEdit(() => (navOrder = moveNavEntry(navOrder, entry.id, -1)))}
-                  class="rounded p-0.5 text-text-muted transition-colors hover:text-text-main disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  <span class="material-symbols-outlined text-[14px]">arrow_upward</span>
-                </button>
-                <button
-                  type="button"
-                  title="Move down"
-                  aria-label="Move {entry.label} down"
+                />
+                <IconButton
+                  icon="arrow_downward"
+                  label="Move {entry.label} down"
+                  size="sm"
                   disabled={index === siblings.length - 1}
                   onclick={() =>
                     markLayoutEdit(() => (navOrder = moveNavEntry(navOrder, entry.id, 1)))}
-                  class="rounded p-0.5 text-text-muted transition-colors hover:text-text-main disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  <span class="material-symbols-outlined text-[14px]">arrow_downward</span>
-                </button>
+                />
               </div>
               <Toggle
                 checked={!hiddenNav.includes(entry.id)}
@@ -2077,24 +2035,20 @@
       <div class="space-y-4">
         <div class="space-y-2">
         <div class="space-y-1">
-          <label class="text-[11px] font-medium text-text-muted" for="usage-panel-preset">Preset</label>
-          <select
-            id="usage-panel-preset"
+          <label class="text-xs font-medium text-text-muted" for="usage-panel-preset">Preset</label>
+          <!-- Shown only while the toggles match no preset: an arrangement of
+               one's own is a state to read, not one to pick, so "Custom" stays
+               disabled in the option list. -->
+          <Select
             value={panelPreset}
-            title={panelHint}
-            onchange={(event) =>
-              markLayoutEdit(() =>
-                applyUsagePreset((event.currentTarget as HTMLSelectElement).value as UsagePanelPreset)
-              )}
-            class="w-full rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text-main focus:border-brand-500 focus:outline-none"
-          >
-            <!-- Shown only while the toggles match no preset: an arrangement of
-                 one's own is a state to read, not one to pick. -->
-            <option value="custom" disabled>Custom</option>
-            {#each USAGE_PANEL_PRESETS as preset (preset.id)}
-              <option value={preset.id} title={preset.hint}>{preset.label}</option>
-            {/each}
-          </select>
+            size="sm"
+            ariaLabel="Preset"
+            options={[
+              { value: 'custom', label: 'Custom', disabled: true },
+              ...USAGE_PANEL_PRESETS.map((preset) => ({ value: preset.id, label: preset.label })),
+            ]}
+            onChange={(v) => markLayoutEdit(() => applyUsagePreset(v as UsagePanelPreset))}
+          />
         </div>
           <p class="text-[11px] text-text-subtle">{panelHint}</p>
         </div>
@@ -2106,13 +2060,9 @@
                 {group.label}
               </p>
               {#if orderable}
-                <button
-                  type="button"
-                  onclick={() => markLayoutEdit(() => resetPanelOrder(group.id))}
-                  class="text-[10px] font-medium text-text-muted transition-colors hover:text-text-main cursor-pointer"
-                >
+                <Button variant="ghost" size="sm" class="!h-auto !p-0 !font-medium" onclick={() => markLayoutEdit(() => resetPanelOrder(group.id))}>
                   Reset order
-                </button>
+                </Button>
               {:else}
                 <span class="text-[10px] text-text-subtle">Order fixed by the layout</span>
               {/if}
@@ -2154,26 +2104,22 @@
                 <div class="flex items-center gap-2">
                   {#if orderable}
                     <div class="flex items-center gap-0.5">
-                      <button
-                        type="button"
+                      <IconButton
+                        icon="arrow_upward"
+                        label="Move {item?.label} up"
+                        size="sm"
                         title={fixed ?? 'Move up'}
-                        aria-label="Move {item?.label} up"
                         disabled={Boolean(fixed) || index === 0}
                         onclick={() => markLayoutEdit(() => movePanel(group.id, itemId, -1))}
-                        class="rounded p-0.5 text-text-muted transition-colors hover:text-text-main disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                      >
-                        <span class="material-symbols-outlined text-[14px]">arrow_upward</span>
-                      </button>
-                      <button
-                        type="button"
+                      />
+                      <IconButton
+                        icon="arrow_downward"
+                        label="Move {item?.label} down"
+                        size="sm"
                         title={fixed ?? 'Move down'}
-                        aria-label="Move {item?.label} down"
                         disabled={Boolean(fixed) || index === panelOrder(group.id).length - 1}
                         onclick={() => markLayoutEdit(() => movePanel(group.id, itemId, 1))}
-                        class="rounded p-0.5 text-text-muted transition-colors hover:text-text-main disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                      >
-                        <span class="material-symbols-outlined text-[14px]">arrow_downward</span>
-                      </button>
+                      />
                     </div>
                   {/if}
                   <Toggle
@@ -2190,6 +2136,8 @@
       </div>
     </Card>
     {/if}
+      </Tabs.Content>
+    </Tabs.Root>
 
     <!-- Save reminder: an operator who flipped a switch must not walk away
          without saving. It appears on a change and hides itself again after a

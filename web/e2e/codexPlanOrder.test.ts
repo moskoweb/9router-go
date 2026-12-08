@@ -30,6 +30,7 @@ beforeAll(async () => {
   app = await startDashboard(PORT)
   page = app.page
   await page.goto(`${app.baseURL}/dashboard/profile`)
+  await page.getByRole('tab', { name: 'Routing' }).click()
 }, 120_000)
 
 afterAll(async () => {
@@ -71,6 +72,7 @@ describe('codex plan order settings', () => {
     // A fresh load is the only proof the write reached the settings row rather
     // than dying in component state.
     await page.reload()
+    await page.getByRole('tab', { name: 'Routing' }).click()
     await page.locator('#codex-plan-order-tiers').waitFor({ state: 'visible' })
     expect(await page.locator('#codex-plan-order-tiers').inputValue()).toBe('pro, plus, free')
   })

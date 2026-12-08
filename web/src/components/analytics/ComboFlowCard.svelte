@@ -1,6 +1,7 @@
 <script lang="ts">
   import { matchMemberRow, parseMember, sameProvider } from './comboMatch'
   import type { ActiveRequestItem, RecentRequestItem } from './types'
+  import Card from '../../lib/ui/Card.svelte'
 
   interface Props {
     /** Combo definitions: name, member ids ("provider/model"), strategy. */
@@ -141,10 +142,12 @@
 </script>
 
 {#if liveCombo && steps.length > 0}
-  <section
-    class="cf bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] min-w-0 overflow-hidden"
-    aria-label="Combo flow"
-  >
+  <!-- Card's own padding does not fit here: .cf-header/.cf-route/.cf-list each
+       carry their own padding in index.css, so the wrapper needs padding:none.
+       Card.svelte has no attribute passthrough (no role/aria-label), so the
+       landmark role stays on a plain div nested one level inside it. -->
+  <Card padding="none" class="cf min-w-0 overflow-hidden">
+  <div role="region" aria-label="Combo flow">
     <header class="cf-header">
       <div class="cf-heading">
         <span class="cf-kicker">Combo flow</span>
@@ -240,5 +243,6 @@
       <span data-kind="failed">failed → moves to the next one</span>
       <span data-kind="idle">not used yet</span>
     </footer>
-  </section>
+  </div>
+  </Card>
 {/if}

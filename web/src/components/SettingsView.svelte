@@ -11,7 +11,10 @@
     Zap
   } from 'lucide-svelte'
   import { api, type Settings } from '../api/client'
+  import Button from '../lib/ui/Button.svelte'
   import ModelHealthPanel from './settings/ModelHealthPanel.svelte'
+  import Select from '../lib/ui/Select.svelte'
+  import Toggle from '../lib/ui/Toggle.svelte'
 
   let {
     settings = {},
@@ -73,19 +76,14 @@
       </p>
     </div>
 
-    <button
-      type="button"
-      onclick={handleSave}
-      disabled={isSaving}
-      class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white font-body text-xs font-bold shadow-md shadow-brand-500/25 transition cursor-pointer"
-    >
+    <Button variant="primary" size="md" onclick={handleSave} disabled={isSaving} class="!shadow-md !shadow-brand-500/25">
       {#if isSaving}
         <Loader2 class="w-3.5 h-3.5 animate-spin" />
       {:else}
         <Save class="w-3.5 h-3.5" />
       {/if}
-      <span>Save System State</span>
-    </button>
+      Save System State
+    </Button>
   </div>
 
   <!-- 3 Main Configuration Cards (Stitch Design) -->
@@ -112,21 +110,15 @@
       </div>
 
       <div class="flex items-center gap-2 pt-2">
-        <button
-          type="button"
-          class="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main font-body text-xs font-semibold border border-border transition cursor-pointer"
-        >
+        <Button variant="secondary" size="md" fullWidth>
           <Download class="w-3.5 h-3.5 text-info" />
-          <span>Download Backup</span>
-        </button>
+          Download Backup
+        </Button>
 
-        <button
-          type="button"
-          class="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main font-body text-xs font-semibold border border-border transition cursor-pointer"
-        >
+        <Button variant="secondary" size="md" fullWidth>
           <Upload class="w-3.5 h-3.5 text-brand-400" />
-          <span>Import Backup</span>
-        </button>
+          Import Backup
+        </Button>
       </div>
     </div>
 
@@ -152,11 +144,10 @@
             </div>
             <div class="text-[11px] text-text-muted">Filters repetitive CLI, build, and git output</div>
           </div>
-          <input
-            type="checkbox"
+          <Toggle
             checked={!!formData.rtkEnabled}
-            onchange={(e) => (formData.rtkEnabled = e.currentTarget.checked)}
-            class="w-4 h-4 accent-success cursor-pointer"
+            label="Enable RTK compression"
+            onChange={(v) => (formData.rtkEnabled = v)}
           />
         </div>
 
@@ -166,11 +157,10 @@
             <div class="font-bold text-text-main">Caveman Terse Output</div>
             <div class="text-[11px] text-text-muted">Instructs model to reply in concise, zero-filler language</div>
           </div>
-          <input
-            type="checkbox"
+          <Toggle
             checked={!!formData.cavemanEnabled}
-            onchange={(e) => (formData.cavemanEnabled = e.currentTarget.checked)}
-            class="w-4 h-4 accent-brand-500 cursor-pointer"
+            label="Enable Caveman terse output"
+            onChange={(v) => (formData.cavemanEnabled = v)}
           />
         </div>
 
@@ -180,11 +170,10 @@
             <div class="font-bold text-text-main">Ponytail Code Style</div>
             <div class="text-[11px] text-text-muted">Enforces pragmatic, minimal boilerplate code style</div>
           </div>
-          <input
-            type="checkbox"
+          <Toggle
             checked={!!formData.ponytailEnabled}
-            onchange={(e) => (formData.ponytailEnabled = e.currentTarget.checked)}
-            class="w-4 h-4 accent-brand-500 cursor-pointer"
+            label="Enable Ponytail code style"
+            onChange={(v) => (formData.ponytailEnabled = v)}
           />
         </div>
 
@@ -194,11 +183,10 @@
             <div class="font-bold text-text-main">I have ADHD (Action-First)</div>
             <div class="text-[11px] text-text-muted">Action-first output: command/code first, bounded steps, no fluff</div>
           </div>
-          <input
-            type="checkbox"
+          <Toggle
             checked={!!formData.adhdEnabled}
-            onchange={(e) => (formData.adhdEnabled = e.currentTarget.checked)}
-            class="w-4 h-4 accent-brand-500 cursor-pointer"
+            label="Enable ADHD action-first output"
+            onChange={(v) => (formData.adhdEnabled = v)}
           />
         </div>
       </div>
@@ -216,11 +204,11 @@
         </div>
         <div class="flex items-center gap-2 font-code text-xs">
           <span class="text-text-muted">Require Login:</span>
-          <input
-            type="checkbox"
+          <Toggle
             checked={!!formData.requireApiKey}
-            onchange={(e) => (formData.requireApiKey = e.currentTarget.checked)}
-            class="w-4 h-4 accent-brand-500 cursor-pointer"
+            size="sm"
+            label="Require API key for client requests"
+            onChange={(v) => (formData.requireApiKey = v)}
           />
         </div>
       </div>
@@ -242,30 +230,29 @@
       </p>
 
       <div class="flex items-center gap-2">
-        <select
-          bind:value={resetProvider}
-          class="flex-1 px-3 py-2 rounded-lg bg-bg border border-border font-code text-xs text-text-main focus:outline-none focus:border-brand-500"
-        >
-          <option value="antigravity">antigravity (Google AI)</option>
-          <option value="freebuff">freebuff (Codebuff)</option>
-          <option value="clinepass">clinepass</option>
-          <option value="deepseek">deepseek</option>
-          <option value="groq">groq</option>
-        </select>
+        <Select
+          value={resetProvider}
+          size="md"
+          ariaLabel="Provider to reset"
+          class="flex-1"
+          options={[
+            { value: 'antigravity', label: 'antigravity (Google AI)' },
+            { value: 'freebuff', label: 'freebuff (Codebuff)' },
+            { value: 'clinepass', label: 'clinepass' },
+            { value: 'deepseek', label: 'deepseek' },
+            { value: 'groq', label: 'groq' },
+          ]}
+          onChange={(v) => (resetProvider = v)}
+        />
 
-        <button
-          type="button"
-          onclick={handleResetHealth}
-          disabled={isResetting}
-          class="px-4 py-2 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main font-body text-xs font-bold flex items-center gap-1.5 transition cursor-pointer border border-border"
-        >
+        <Button variant="secondary" size="md" onclick={handleResetHealth} disabled={isResetting}>
           {#if isResetting}
             <Loader2 class="w-3.5 h-3.5 animate-spin text-info" />
           {:else}
             <Check class="w-3.5 h-3.5 text-success" />
           {/if}
-          <span>Reset Cooldown</span>
-        </button>
+          Reset Cooldown
+        </Button>
       </div>
     </div>
     <!-- Card 3: Model Health -->

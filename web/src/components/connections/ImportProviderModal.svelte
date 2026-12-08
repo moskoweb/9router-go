@@ -126,10 +126,14 @@
       >
         <p class="text-xs text-text-muted">
           Drop a <span class="font-mono">.9router.json</span> file here, or
-          <button type="button" onclick={() => fileInput?.click()} class="cursor-pointer text-brand-500 underline">
+          <Button variant="ghost" size="sm" onclick={() => fileInput?.click()} class="!h-auto !p-0 !text-xs text-brand-500 hover:underline">
             browse
-          </button>
+          </Button>
         </p>
+        <!-- Input.svelte has no file-picker mode -- a visually hidden
+             type="file" element triggered by the Button above is the native
+             pattern this needs; no lib/ui primitive covers it per
+             AGENTS.md §6.I.2. -->
         <input
           bind:this={fileInput}
           type="file"

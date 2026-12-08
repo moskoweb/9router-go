@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/samber/lo"
@@ -48,6 +49,13 @@ func (h *DashboardHandler) HandleGetConnections(w http.ResponseWriter, r *http.R
 // Mirrors upstream 9router providers/client route: usage-eligible connections
 // only, with provider/accountStatus filters, priority|provider sort, and
 // page/pageSize pagination plus providerOptions and totals.
+//
+// sort also accepts the manual quota-ordering shape "fiveHour:asc|desc" or
+// "sevenDay:asc|desc", reusing the same QuotaWindow parsing and remaining-
+// fraction math the expiry-first chat scorer uses (ParseConnectionQuotaWindows/
+// QuotaWindowFraction in internal/handlers/chat), so a connection ranked
+// "closest to running out" here is the same one expiry-first routing would
+// prioritize.
 func (h *DashboardHandler) HandleGetProvidersClient(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	providerFilter := q.Get("provider")
@@ -193,7 +201,117 @@ func uniqueSortedProviders(conns []*models.ProviderConnection) []string {
 	return out
 }
 
+// quotaSortCriterion is the two manual sort axes the dashboard's connection
+// list can be ordered by: the 5h session window and the 7d weekly window,
+// expressed as "remaining fraction" (1.0 = full, 0.0 = exhausted) so a smaller
+// number always means "closer to running out" for both windows alike.
+type quotaSortCriterion int
+
+const (
+	quotaSortNone quotaSortCriterion = iota
+	quotaSortFiveHour
+	quotaSortSevenDay
+)
+
+// parseQuotaSortMode reads the "sevenDay:asc|desc" / "fiveHour:asc|desc" shape
+// of the sort query param. ok is false for every other sortMode value (the
+// existing priority/provider sort), so the caller falls back to
+// sortProviderConnections unchanged.
+func parseQuotaSortMode(sortMode string) (criterion quotaSortCriterion, ascending bool, ok bool) {
+	axis, dir, hasColon := strings.Cut(sortMode, ":")
+	if !hasColon {
+		return quotaSortNone, false, false
+	}
+	switch axis {
+	case "fiveHour":
+		criterion = quotaSortFiveHour
+	case "sevenDay":
+		criterion = quotaSortSevenDay
+	default:
+		return quotaSortNone, false, false
+	}
+	switch dir {
+	case "asc":
+		return criterion, true, true
+	case "desc":
+		return criterion, false, true
+	default:
+		return quotaSortNone, false, false
+	}
+}
+
+// connectionQuotaFraction finds the tightest remaining fraction across a
+// connection's windows matching the given criterion (IsSessionQuotaWindow for
+// fiveHour, IsWeeklyQuotaWindow for sevenDay) — the same "tightest window
+// wins" rule ScoreExpiryFirstQuotas uses, so the manual sort and the
+// automatic prioritization never disagree about which account is closer to
+// empty. ok is false when the connection reports no window of that kind, so
+// the caller can always sort those connections to the end regardless of
+// direction.
+func connectionQuotaFraction(c *models.ProviderConnection, criterion quotaSortCriterion, now time.Time) (fraction float64, ok bool) {
+	matches := chat.IsSessionQuotaWindow
+	if criterion == quotaSortSevenDay {
+		matches = chat.IsWeeklyQuotaWindow
+	}
+	found := false
+	best := 1.0
+	for _, qw := range chat.ParseConnectionQuotaWindows(c, now) {
+		if qw.Unlimited || !matches(qw.Name) {
+			continue
+		}
+		frac, fracOK := chat.QuotaWindowFraction(qw)
+		if !fracOK {
+			continue
+		}
+		found = true
+		if frac < best {
+			best = frac
+		}
+	}
+	return best, found
+}
+
+// sortProviderConnectionsByQuota orders connections by remaining fraction of
+// one quota window (ascending = closest to exhausted first, descending =
+// most headroom first). Connections with no window of that kind always sort
+// last, independent of direction: there is nothing to rank them by, and
+// putting them first on the descending pass would read as "these have the
+// most quota left" when the true answer is "unknown".
+func sortProviderConnectionsByQuota(conns []*models.ProviderConnection, criterion quotaSortCriterion, ascending bool, now time.Time) {
+	type scored struct {
+		conn     *models.ProviderConnection
+		fraction float64
+		hasData  bool
+	}
+	scoredConns := make([]scored, len(conns))
+	for i, c := range conns {
+		frac, ok := connectionQuotaFraction(c, criterion, now)
+		scoredConns[i] = scored{conn: c, fraction: frac, hasData: ok}
+	}
+	sort.SliceStable(scoredConns, func(i, j int) bool {
+		a, b := scoredConns[i], scoredConns[j]
+		if a.hasData != b.hasData {
+			return a.hasData
+		}
+		if !a.hasData {
+			return false // stable: keep original relative order among the unranked
+		}
+		if ascending {
+			return a.fraction < b.fraction
+		}
+		return a.fraction > b.fraction
+	})
+	for i, s := range scoredConns {
+		conns[i] = s.conn
+	}
+}
+
 func sortProviderConnections(conns []*models.ProviderConnection, sortMode string) {
+	if criterion, ascending, ok := parseQuotaSortMode(sortMode); ok {
+		sortProviderConnectionsByQuota(conns, criterion, ascending, time.Now())
+		return
+	}
+
 	order := map[string]int{}
 	for i, p := range usageSupportedProviders {
 		order[p] = i
@@ -307,6 +425,9 @@ func sanitizeProviderConnection(c *models.ProviderConnection) map[string]any {
 	}
 	if c.Priority != nil {
 		safe["priority"] = *c.Priority
+	}
+	if c.ResetWeekday != nil {
+		safe["resetWeekday"] = *c.ResetWeekday
 	}
 	if strings.TrimSpace(c.Data) == "" {
 		return safe
@@ -744,6 +865,26 @@ func (h *DashboardHandler) HandleUpdateConnection(w http.ResponseWriter, r *http
 		return
 	}
 
+	// resetWeekday is the operator-declared weekly quota reset day (0=Sunday..
+	// 6=Saturday). It is a real column, not part of the data JSON blob, so it
+	// is validated and written on its own ahead of the rest of this handler's
+	// data-merge logic.
+	var resetWeekdayVal *int
+	hasResetWeekday := false
+	if raw, present := rawBody["resetWeekday"]; present {
+		hasResetWeekday = true
+		switch v := raw.(type) {
+		case nil:
+			resetWeekdayVal = nil
+		case float64:
+			iv := int(v)
+			resetWeekdayVal = &iv
+		default:
+			handlerutil.WriteJSONError(w, http.StatusBadRequest, "resetWeekday must be an integer 0-6 or null")
+			return
+		}
+	}
+
 	existing, err := h.Repo.GetProviderConnectionByID(id)
 	if err != nil {
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
@@ -752,6 +893,13 @@ func (h *DashboardHandler) HandleUpdateConnection(w http.ResponseWriter, r *http
 	if existing == nil {
 		handlerutil.WriteJSONError(w, http.StatusNotFound, "connection not found")
 		return
+	}
+
+	if hasResetWeekday {
+		if err := h.Repo.SetConnectionResetWeekday(id, resetWeekdayVal); err != nil {
+			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 	}
 
 	_, hasName := rawBody["name"]

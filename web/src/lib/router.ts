@@ -25,10 +25,12 @@ export type ActiveTab =
   | 'skills'
   | 'console-log'
   | 'terminal'
+  | 'translator-workbench'
   | 'settings'
   | 'security'
   | 'plans'
   | 'jailbreak'
+  | 'pricing'
   | 'keys' // legacy alias for the endpoint tab; see ROUTE_TO_TAB below
 
 export const TAB_ROUTES: Record<ActiveTab, string> = {
@@ -55,10 +57,12 @@ export const TAB_ROUTES: Record<ActiveTab, string> = {
   skills: '/dashboard/skills',
   'console-log': '/dashboard/console-log',
   terminal: '/dashboard/console-log',
+  'translator-workbench': '/dashboard/translator-workbench',
   settings: '/dashboard/profile',
   security: '/dashboard/security',
   plans: '/dashboard/plans',
   jailbreak: '/dashboard/jailbreak',
+  pricing: '/dashboard/pricing',
   // Legacy alias: keys are managed on the endpoint tab (issue #199), so both
   // tabs resolve to the same route rather than leaving one unreachable.
   keys: '/dashboard/endpoint',
@@ -169,6 +173,10 @@ const ROUTE_TO_TAB: Record<string, ActiveTab> = {
   '/console-log': 'console-log',
   '/terminal': 'console-log',
 
+  // translator workbench (debug tool, sits beside console-log)
+  '/dashboard/translator-workbench': 'translator-workbench',
+  '/translator-workbench': 'translator-workbench',
+
   // settings / profile
   '/dashboard/profile': 'settings',
   '/dashboard/settings': 'settings',
@@ -184,6 +192,10 @@ const ROUTE_TO_TAB: Record<string, ActiveTab> = {
   '/plans': 'plans',
   '/dashboard/jailbreak': 'jailbreak',
   '/jailbreak': 'jailbreak',
+
+  // pricing: per-model rate editor
+  '/dashboard/pricing': 'pricing',
+  '/pricing': 'pricing',
 }
 
 // The Usage page's sections. Cache Analytics and Compression Analytics joined
@@ -243,6 +255,7 @@ export function pathToTab(pathname: string): ActiveTab {
   ) {
     return 'console-log'
   }
+  if (normalized.includes('translator-workbench')) return 'translator-workbench'
   if (normalized.includes('quota')) return 'quota'
   if (normalized.includes('usage') || normalized.includes('analytics')) return 'analytics'
   if (normalized.includes('combos')) return 'combos'
@@ -250,6 +263,7 @@ export function pathToTab(pathname: string): ActiveTab {
   if (normalized.includes('keys')) return 'endpoint'
   if (normalized.includes('security')) return 'security'
   if (normalized.includes('plans')) return 'plans'
+  if (normalized.includes('pricing')) return 'pricing'
   if (normalized.includes('profile') || normalized.includes('settings')) return 'settings'
   return 'endpoint'
 }

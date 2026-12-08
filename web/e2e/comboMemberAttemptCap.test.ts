@@ -37,6 +37,7 @@ describe('combo member attempt cap', () => {
     'saves the value and shows it again after a reload',
     async () => {
       await page.getByRole('link', { name: /Settings/ }).click()
+      await page.getByRole('tab', { name: 'Routing' }).click()
       await capInput(page).waitFor()
 
       await capInput(page).fill('4')
@@ -45,6 +46,7 @@ describe('combo member attempt cap', () => {
       // The value comes from the API, not from the field it was typed into:
       // a reload drops every piece of client state.
       await page.reload()
+      await page.getByRole('tab', { name: 'Routing' }).click()
       await capInput(page).waitFor()
       expect(await capInput(page).inputValue()).toBe('4')
     },
@@ -55,11 +57,13 @@ describe('combo member attempt cap', () => {
     'disabling with 0 is stored as off rather than dropped',
     async () => {
       await page.getByRole('link', { name: /Settings/ }).click()
+      await page.getByRole('tab', { name: 'Routing' }).click()
       await capInput(page).waitFor()
 
       await capInput(page).fill('0')
       await page.getByRole('button', { name: /Save/ }).first().click()
       await page.reload()
+      await page.getByRole('tab', { name: 'Routing' }).click()
       await capInput(page).waitFor()
 
       expect(await capInput(page).inputValue()).toBe('0')

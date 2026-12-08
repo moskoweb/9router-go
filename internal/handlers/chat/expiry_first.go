@@ -49,7 +49,7 @@ func ScoreExpiryFirstQuotas(quotas []QuotaWindow, now time.Time) *float64 {
 		if q.Unlimited {
 			continue
 		}
-		remaining, ok := quotaWindowFraction(q)
+		remaining, ok := QuotaWindowFraction(q)
 		if !ok {
 			continue
 		}
@@ -64,7 +64,7 @@ func ScoreExpiryFirstQuotas(quotas []QuotaWindow, now time.Time) *float64 {
 		if reset == nil {
 			continue
 		}
-		if isSessionQuotaWindow(q.Name) {
+		if IsSessionQuotaWindow(q.Name) {
 			sessionReset = earlierTime(sessionReset, reset)
 			continue
 		}
@@ -89,9 +89,11 @@ func ScoreExpiryFirstQuotas(quotas []QuotaWindow, now time.Time) *float64 {
 	return &score
 }
 
-// quotaWindowFraction is the window's remaining fraction in [0,1]: the reported
-// percentage, or (total-used)/total when only the counts are known.
-func quotaWindowFraction(q QuotaWindow) (float64, bool) {
+// QuotaWindowFraction is the window's remaining fraction in [0,1]: the
+// reported percentage, or (total-used)/total when only the counts are known.
+// Exported for the same reason as IsSessionQuotaWindow: the dashboard's
+// connection-list sort needs the identical fraction this scorer uses.
+func QuotaWindowFraction(q QuotaWindow) (float64, bool) {
 	if q.RemainingPercentage != nil {
 		rem := *q.RemainingPercentage
 		if math.IsNaN(rem) || math.IsInf(rem, 0) {
@@ -105,13 +107,61 @@ func quotaWindowFraction(q QuotaWindow) (float64, bool) {
 	return 0, false
 }
 
-// isSessionQuotaWindow reports whether a window is the short-lived session cap
+// IsSessionQuotaWindow reports whether a window is the short-lived session cap
 // rather than one of the longer windows whose reset is where quota is lost.
-func isSessionQuotaWindow(name string) bool {
+// Exported so the dashboard's connection-list sort (usage_providers.go) can
+// pick out the same "5h" window group this scorer uses, instead of
+// re-deriving its own pattern.
+func IsSessionQuotaWindow(name string) bool {
 	lower := strings.ToLower(name)
 	return strings.Contains(lower, "session") ||
 		strings.Contains(lower, "5h") ||
 		strings.Contains(lower, "5-hour")
+}
+
+// IsWeeklyQuotaWindow reports whether a window's name looks like the 7-day
+// quota cap, the mirror of IsSessionQuotaWindow for the window this file's
+// resetWeekday fallback applies to.
+func IsWeeklyQuotaWindow(name string) bool {
+	lower := strings.ToLower(name)
+	return strings.Contains(lower, "weekly") ||
+		strings.Contains(lower, "7d") ||
+		strings.Contains(lower, "seven_day") ||
+		strings.Contains(lower, "7-day")
+}
+
+// EstimateWeeklyReset estimates when a weekly (7-day) quota window next
+// resets, given only the day of the week it resets on. It is the fallback
+// ScoreExpiryFirstQuotas uses when a connection's weekly window carries no
+// ResetAt because the provider's API did not report one (or reported it
+// late): some deadline estimate is better than none for expiry-first
+// prioritization, so this does not need minute-level precision. The scheduler
+// package reuses this same function (internal/schedule) so the ping-priority
+// ordering and the chat-routing priority never estimate two different
+// deadlines for the same declared weekday.
+//
+// The returned instant is always noon UTC (12:00:00) of the matching day,
+// not midnight: the real reset hour is unknown (only the day is declared),
+// and anchoring on midnight would make "today" almost never actionable,
+// since by the time `now` is observed it is already past the start of its
+// own day. Noon instead gives a genuine two-way split within the matching
+// day — before noon still counts as this week's occurrence, at/after noon
+// rolls to next week — without claiming any precision the input does not
+// have.
+//
+// weekday follows time.Weekday (0=Sunday..6=Saturday); an out-of-range value
+// is wrapped into it rather than rejected, since every caller already
+// validates the stored value before it reaches here.
+func EstimateWeeklyReset(weekday int, now time.Time) time.Time {
+	now = now.UTC()
+	target := time.Weekday(((weekday % 7) + 7) % 7)
+	anchor := time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, time.UTC)
+	delta := (int(target) - int(anchor.Weekday()) + 7) % 7
+	candidate := anchor.AddDate(0, 0, delta)
+	if !candidate.After(now) {
+		candidate = candidate.AddDate(0, 0, 7)
+	}
+	return candidate
 }
 
 // futureReset returns reset when it parses to a usable instant, nil otherwise.
@@ -250,11 +300,11 @@ func (h *ChatHandler) resolveProviderTokenmaxxingQuotas(ctx context.Context, can
 	if h.Repo == nil {
 		return nil
 	}
-	conns, err := h.Repo.ProviderConnectionsForRequest(ctx, canonicalProvider, true)
+	conns, err := h.eligibleConnectionsForRequest(ctx, canonicalProvider, true)
 	if err != nil || len(conns) == 0 {
 		if !*allTableConnsFetched {
 			*allTableConnsFetched = true
-			if conns2, err2 := h.Repo.ProviderConnectionsForRequest(ctx, "", true); err2 == nil {
+			if conns2, err2 := h.eligibleConnectionsForRequest(ctx, "", true); err2 == nil {
 				*allTableConns = conns2
 			}
 		}
@@ -295,63 +345,93 @@ func (h *ChatHandler) resolveProviderTokenmaxxingQuotas(ctx context.Context, can
 			agQuotaMu.RUnlock()
 		}
 
-		if c.Data != "" {
-			var data map[string]any
-			if json.Unmarshal([]byte(c.Data), &data) == nil {
-				if qMap, ok := data["quotas"].(map[string]any); ok {
-					for name, qVal := range qMap {
-						qw := QuotaWindow{Name: name}
-						if qObj, ok := qVal.(map[string]any); ok {
-							if rp, ok := qObj["remainingPercentage"].(float64); ok {
-								qw.RemainingPercentage = &rp
-							} else if rpInt, ok := qObj["remainingPercentage"].(int); ok {
-								f := float64(rpInt)
-								qw.RemainingPercentage = &f
-							}
-							if used, ok := qObj["used"].(float64); ok {
-								qw.Used = &used
-							} else if usedInt, ok := qObj["used"].(int); ok {
-								f := float64(usedInt)
-								qw.Used = &f
-							}
-							if total, ok := qObj["total"].(float64); ok {
-								qw.Total = &total
-							} else if totalInt, ok := qObj["total"].(int); ok {
-								f := float64(totalInt)
-								qw.Total = &f
-							}
-							if unlim, ok := qObj["unlimited"].(bool); ok {
-								qw.Unlimited = unlim
-							} else if unlimStr, ok := qObj["isUnlimited"].(bool); ok {
-								qw.Unlimited = unlimStr
-							}
-							if resetStr, ok := qObj["resetAt"].(string); ok && resetStr != "" {
-								if t, err := time.Parse(time.RFC3339, resetStr); err == nil {
-									qw.ResetAt = &t
-								}
-							}
-						}
-						quotas = append(quotas, qw)
-					}
-				}
-
-				if rateLimitedUntil, ok := data["rateLimitedUntil"].(string); ok && rateLimitedUntil != "" {
-					if t, err := time.Parse(time.RFC3339, rateLimitedUntil); err == nil && t.After(now) {
-						zeroVal := 0.0
-						quotas = append(quotas, QuotaWindow{
-							Name:                "rateLimited",
-							RemainingPercentage: &zeroVal,
-							ResetAt:             &t,
-						})
-					}
-				}
-			}
-		}
-
+		quotas = append(quotas, ParseConnectionQuotaWindows(c, now)...)
 		perConn = append(perConn, quotas)
 	}
 
 	return perConn
+}
+
+// ParseConnectionQuotaWindows reads one connection's `data.quotas` JSON blob
+// (and its `rateLimitedUntil` field) into QuotaWindows, applying the
+// resetWeekday fallback the same way resolveProviderTokenmaxxingQuotas does.
+//
+// Exported and connection-scoped (no provider/repo lookup) so a caller that
+// already holds the connection row — the dashboard's connection-list sort in
+// particular — reads the identical quota data the chat-routing scorers use,
+// without going through a ChatHandler.
+func ParseConnectionQuotaWindows(c *models.ProviderConnection, now time.Time) []QuotaWindow {
+	if c == nil || c.Data == "" {
+		return nil
+	}
+	var data map[string]any
+	if json.Unmarshal([]byte(c.Data), &data) != nil {
+		return nil
+	}
+
+	var quotas []QuotaWindow
+	if qMap, ok := data["quotas"].(map[string]any); ok {
+		for name, qVal := range qMap {
+			qw := QuotaWindow{Name: name}
+			if qObj, ok := qVal.(map[string]any); ok {
+				if rp, ok := qObj["remainingPercentage"].(float64); ok {
+					qw.RemainingPercentage = &rp
+				} else if rpInt, ok := qObj["remainingPercentage"].(int); ok {
+					f := float64(rpInt)
+					qw.RemainingPercentage = &f
+				}
+				if used, ok := qObj["used"].(float64); ok {
+					qw.Used = &used
+				} else if usedInt, ok := qObj["used"].(int); ok {
+					f := float64(usedInt)
+					qw.Used = &f
+				}
+				if total, ok := qObj["total"].(float64); ok {
+					qw.Total = &total
+				} else if totalInt, ok := qObj["total"].(int); ok {
+					f := float64(totalInt)
+					qw.Total = &f
+				}
+				if unlim, ok := qObj["unlimited"].(bool); ok {
+					qw.Unlimited = unlim
+				} else if unlimStr, ok := qObj["isUnlimited"].(bool); ok {
+					qw.Unlimited = unlimStr
+				}
+				if resetStr, ok := qObj["resetAt"].(string); ok && resetStr != "" {
+					if t, err := time.Parse(time.RFC3339, resetStr); err == nil {
+						qw.ResetAt = &t
+					}
+				}
+			}
+			quotas = append(quotas, qw)
+		}
+	}
+
+	// Fallback deadline: a weekly window the API reported with no resetAt
+	// still needs *some* deadline for expiry-first scoring to prioritize it
+	// correctly. A real ResetAt from the API is never overwritten — this only
+	// fills a gap, never replaces data.
+	if c.ResetWeekday != nil {
+		for i := range quotas {
+			if quotas[i].ResetAt == nil && IsWeeklyQuotaWindow(quotas[i].Name) {
+				estimate := EstimateWeeklyReset(*c.ResetWeekday, now)
+				quotas[i].ResetAt = &estimate
+			}
+		}
+	}
+
+	if rateLimitedUntil, ok := data["rateLimitedUntil"].(string); ok && rateLimitedUntil != "" {
+		if t, err := time.Parse(time.RFC3339, rateLimitedUntil); err == nil && t.After(now) {
+			zeroVal := 0.0
+			quotas = append(quotas, QuotaWindow{
+				Name:                "rateLimited",
+				RemainingPercentage: &zeroVal,
+				ResetAt:             &t,
+			})
+		}
+	}
+
+	return quotas
 }
 
 func (h *ChatHandler) resolveProviderExpiryFirstScore(ctx context.Context, canonicalProvider string, now time.Time, allTableConns *[]*models.ProviderConnection, allTableConnsFetched *bool) *float64 {

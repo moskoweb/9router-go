@@ -155,6 +155,11 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		// fetches it instead of shipping a second copy that can drift.
 		r.Get("/providers/catalog", h.HandleGetProviderCatalog)
 
+		// Pricing editor: default rates merged with operator-stored overrides.
+		r.Get("/pricing", h.HandleGetPricing)
+		r.Patch("/pricing", h.HandlePatchPricing)
+		r.Delete("/pricing", h.HandleResetPricing)
+
 		// Provider Nodes (Custom Endpoints)
 		r.Get("/provider-nodes", h.HandleGetProviderNodes)
 		r.Post(AvailabilityRoutePath, h.HandleCheckProviderNodeAvailability)
@@ -206,6 +211,12 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		r.Post("/keys/{id}/rotate", h.HandleRotateApiKey)
 		r.Get("/keys/{id}/models", h.HandleGetApiKeyModels)
 		r.Put("/keys/{id}/models", h.HandleSetApiKeyModels)
+		// fase1-rbac: per-key combo and connection (account) access control,
+		// siblings of the model allowlist above.
+		r.Get("/keys/{id}/combos", h.HandleGetApiKeyCombos)
+		r.Put("/keys/{id}/combos", h.HandleSetApiKeyCombos)
+		r.Get("/keys/{id}/connections", h.HandleGetApiKeyConnections)
+		r.Put("/keys/{id}/connections", h.HandleSetApiKeyConnections)
 		r.Get("/keys/{id}/budget", h.HandleGetApiKeyBudget)
 		r.Put("/keys/{id}", h.HandleUpdateApiKey)
 

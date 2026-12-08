@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import type { ActiveRequestItem } from './types'
   import ProviderArtwork from '../providers/ProviderArtwork.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
 
   interface ProviderNodeItem {
     id: string
@@ -462,32 +463,22 @@
 
   <!-- Bottom-left React Flow style controls -->
   <div class="absolute bottom-4 left-4 z-20 flex flex-col rounded-md border border-border bg-surface/90 shadow-md overflow-hidden backdrop-blur">
-    <button
-      type="button"
+    <IconButton
+      icon="add"
+      label="Zoom In"
+      size="sm"
+      variant="ghost"
       onclick={() => (zoom = Math.min(2.5, zoom * 1.2))}
-      class="p-1.5 text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors border-b border-border cursor-pointer flex items-center justify-center"
-      title="Zoom In"
-      aria-label="Zoom In"
-    >
-      <span class="material-symbols-outlined text-[16px]">add</span>
-    </button>
-    <button
-      type="button"
+      class="!rounded-none border-b border-border"
+    />
+    <IconButton
+      icon="remove"
+      label="Zoom Out"
+      size="sm"
+      variant="ghost"
       onclick={() => (zoom = Math.max(0.2, zoom / 1.2))}
-      class="p-1.5 text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors border-b border-border cursor-pointer flex items-center justify-center"
-      title="Zoom Out"
-      aria-label="Zoom Out"
-    >
-      <span class="material-symbols-outlined text-[16px]">remove</span>
-    </button>
-    <button
-      type="button"
-      onclick={fitView}
-      class="p-1.5 text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors cursor-pointer flex items-center justify-center"
-      title="Fit View"
-      aria-label="Fit View"
-    >
-      <span class="material-symbols-outlined text-[16px]">crop_free</span>
-    </button>
+      class="!rounded-none border-b border-border"
+    />
+    <IconButton icon="crop_free" label="Fit View" size="sm" variant="ghost" onclick={fitView} class="!rounded-none" />
   </div>
 </div>

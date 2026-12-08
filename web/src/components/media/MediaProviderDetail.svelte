@@ -7,8 +7,15 @@
   import { parseCustomModelsResponse, subscribeCustomModelsChanged } from '../../lib/customModels'
   import type { ProviderCatalogItem } from '../../lib/providers'
   import Badge from '../../lib/ui/Badge.svelte'
+  import Button from '../../lib/ui/Button.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import Toggle from '../../lib/ui/Toggle.svelte'
   import ProviderArtwork from '../providers/ProviderArtwork.svelte'
-  import { pushEscapeHandler } from '../../lib/ui/escapeStack'
+  import Modal from '../../lib/ui/Modal.svelte'
+  import Card from '../../lib/ui/Card.svelte'
+  import Select from '../../lib/ui/Select.svelte'
+  import Combobox from '../../lib/ui/Combobox.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
   import { type MediaKind, MEDIA_KIND_INFO } from './mediaTypes'
   import NoAuthProxyCard from './NoAuthProxyCard.svelte'
   import TtsExampleCard from './TtsExampleCard.svelte'
@@ -110,11 +117,6 @@
   // Connections state
   let providerConns = $derived(connections.filter((c) => c.provider === provider.id))
   let showAddConnModal = $state(false)
-  // Escape on the shared stack, so a dialog opened over this one closes first.
-  $effect(() => {
-    if (!showAddConnModal) return
-    return pushEscapeHandler(() => (showAddConnModal = false))
-  })
   let newConnKey = $state('')
   let newConnName = $state('')
   let newConnError = $state('')
@@ -681,7 +683,12 @@
           {/if}
           <!-- Media tabs never mount the Providers view, so without a toggle
                here the masking applied elsewhere is unreachable from the
-               seven tabs that mount this component. -->
+               seven tabs that mount this component.
+               Kept as a raw <button> (not Button.svelte): this control needs
+               aria-pressed for its toggle semantics and Button.svelte does not
+               forward unlisted attributes to the underlying element — the same
+               reason ConsoleLogStream's wrap toggle, ApiKeysTable's filter
+               pills and SecurityPanel's detector chips stay raw buttons too. -->
           <button
             type="button"
             onclick={() => emailPrivacy.toggle()}
@@ -728,31 +735,25 @@
   {#if provider.noAuth}
     <NoAuthProxyCard providerId={provider.id} />
   {:else}
-    <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-6">
+    <Card>
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
         <h2 class="text-lg font-semibold text-text-main">Connections</h2>
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs text-text-muted font-medium">Round Robin</span>
           <div class="flex items-center gap-3">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isRoundRobin}
-              onclick={toggleRoundRobin}
-              class="relative inline-flex shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-brand-500/30 {isRoundRobin ? 'bg-brand-500' : 'bg-surface-3'} w-11 h-6"
-            >
-              <span class="pointer-events-none inline-block rounded-full bg-white shadow-sm transform transition duration-200 ease-in-out {isRoundRobin ? 'translate-x-5' : 'translate-x-0.5'} size-5 mt-0.5"></span>
-            </button>
+            <Toggle checked={isRoundRobin} label="Toggle Round Robin" onChange={toggleRoundRobin} />
           </div>
           {#if isRoundRobin}
             <div class="flex flex-wrap items-center gap-1.5 ml-2">
               <span class="text-xs text-text-muted">Sticky:</span>
-              <input
+              <Input
                 type="number"
+                size="sm"
                 min="1"
+                ariaLabel="Sticky round-robin limit"
                 bind:value={stickyLimit}
-                onchange={handleStickyLimitChange}
-                class="w-16 px-2 py-1 text-xs border border-border rounded-md bg-background text-text-main focus:outline-none focus:border-brand-500"
+                onblur={handleStickyLimitChange}
+                class="w-16"
               />
             </div>
           {/if}
@@ -762,14 +763,9 @@
       {#if providerConns.length === 0}
         <div class="flex flex-col items-center justify-center py-8 border border-dashed border-border rounded-xl text-text-muted text-xs gap-2">
           <span>No connections yet for {provider.name}.</span>
-          <button
-            type="button"
-            onclick={() => (showAddConnModal = true)}
-            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-white font-medium hover:bg-primary/90 transition-colors cursor-pointer"
-          >
-            <span class="material-symbols-outlined text-sm">add</span>
+          <Button variant="primary" size="sm" icon="add" onclick={() => (showAddConnModal = true)}>
             Add Connection
-          </button>
+          </Button>
         </div>
       {:else}
         <div class="flex flex-col gap-2">
@@ -779,76 +775,58 @@
             <div class="flex flex-col gap-2 p-3 rounded-lg border border-border bg-sidebar/50 sm:flex-row sm:items-center sm:justify-between">
               <div class="flex items-center gap-2 min-w-0">
                 <div class="flex flex-col items-center gap-0.5 shrink-0">
-                  <button
-                    type="button"
+                  <IconButton
+                    icon="keyboard_arrow_up"
+                    label="Move Up"
+                    size="sm"
                     disabled={idx === 0 || !!reorderingConnId}
                     onclick={() => handleMovePriority(idx, -1)}
-                    class="p-1 text-text-muted hover:text-text-main disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                    title="Move Up"
-                  >
-                    <span class="material-symbols-outlined text-sm">keyboard_arrow_up</span>
-                  </button>
-                  <button
-                    type="button"
+                  />
+                  <IconButton
+                    icon="keyboard_arrow_down"
+                    label="Move Down"
+                    size="sm"
                     disabled={idx === providerConns.length - 1 || !!reorderingConnId}
                     onclick={() => handleMovePriority(idx, 1)}
-                    class="p-1 text-text-muted hover:text-text-main disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                    title="Move Down"
-                  >
-                    <span class="material-symbols-outlined text-sm">keyboard_arrow_down</span>
-                  </button>
+                  />
                 </div>
                 <span class="material-symbols-outlined text-base text-text-muted shrink-0">key</span>
                 <span class="text-sm font-medium text-text-main truncate">{formatEmailLabel(conn.displayName || conn.name || conn.email || conn.id, $emailPrivacy)}</span>
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="sm"
                   disabled={isLocked}
                   onclick={() => handleToggleConnActive(conn)}
                   title={isLocked ? 'Disabled for all services on the Providers page' : isKindActive ? `Disable for ${kindTitle}` : `Enable for ${kindTitle}`}
-                  class="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed {isLocked ? 'bg-surface-2 text-text-muted border border-border' : isKindActive ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-surface-2 text-text-muted border border-border'}"
+                  class="!h-auto !rounded !px-2 !py-0.5 !text-[11px] {isKindActive && !isLocked ? '!border-emerald-500/20 !bg-emerald-500/10 !text-emerald-600 dark:!text-emerald-400' : ''}"
                 >
                   {isLocked ? 'locked' : isKindActive ? 'active' : 'disabled'}
-                </button>
+                </Button>
                 <span class="text-xs text-text-muted font-mono">#{idx + 1}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onclick={() => handleOpenEditConn(conn)}
-                  class="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg border border-border hover:bg-surface-2 text-text-main transition-colors cursor-pointer"
-                >
-                  <span class="material-symbols-outlined text-sm">edit</span>
+                <Button variant="outline" size="sm" icon="edit" onclick={() => handleOpenEditConn(conn)}>
                   Edit
-                </button>
-                <button
-                  type="button"
-                  onclick={() => handleDeleteConn(conn.id)}
-                  class="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg border border-red-500/20 text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
-                >
-                  <span class="material-symbols-outlined text-sm">delete</span>
+                </Button>
+                <Button variant="outline" size="sm" icon="delete" class="!border-red-500/20 !text-red-500 hover:!bg-red-500/10" onclick={() => handleDeleteConn(conn.id)}>
                   Delete
-                </button>
+                </Button>
               </div>
             </div>
           {/each}
           <div class="pt-2">
-            <button
-              type="button"
-              onclick={() => (showAddConnModal = true)}
-              class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary text-white hover:bg-primary/90 transition-colors cursor-pointer"
-            >
-              <span class="material-symbols-outlined text-sm">add</span>
+            <Button variant="primary" size="sm" icon="add" onclick={() => (showAddConnModal = true)}>
               Add
-            </button>
+            </Button>
           </div>
         </div>
       {/if}
-    </div>
+    </Card>
   {/if}
 
   <!-- 4. Models Card (for kinds that have models) -->
   {#if kind !== 'tts' && kind !== 'webSearch' && kind !== 'webFetch'}
-    <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-6">
+    <Card>
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-lg font-semibold text-text-main">Models — {kind.toUpperCase()}</h2>
       </div>
@@ -883,34 +861,32 @@
                 {/if}
               </div>
               <div class="flex items-center gap-1 ml-2">
-                <button
-                  type="button"
-                  onclick={() => handleTestModel(m.id)}
+                <IconButton
+                  icon="science"
+                  label="Test Model"
+                  size="sm"
                   disabled={testingModelId === m.id}
-                  class="p-1 hover:bg-surface-2 rounded text-text-muted hover:text-primary transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  onclick={() => handleTestModel(m.id)}
                   title={verdict?.error || (verdict?.ok ? `Test passed in ${verdict.latency ?? 0} ms` : 'Test Model')}
-                >
-                  <span class="material-symbols-outlined text-sm {testingModelId === m.id ? 'animate-spin' : ''}">science</span>
-                </button>
-                <button
-                  type="button"
+                  class={testingModelId === m.id ? 'animate-spin' : ''}
+                />
+                <IconButton
+                  icon={copiedModelId === m.id ? 'check' : 'content_copy'}
+                  label="Copy Model ID"
+                  size="sm"
                   onclick={() => handleCopyModel(m.id)}
-                  class="p-1 hover:bg-surface-2 rounded text-text-muted hover:text-primary transition-colors cursor-pointer"
-                  title="Copy Model ID"
-                >
-                  <span class="material-symbols-outlined text-sm">{copiedModelId === m.id ? 'check' : 'content_copy'}</span>
-                </button>
+                />
               </div>
             </div>
           {/each}
         </div>
       {/if}
-    </div>
+    </Card>
   {/if}
 
   <!-- 5. Config Card -->
   {#if configRows.length > 0 || provider.notice?.text}
-    <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-6">
+    <Card>
       <div class="flex items-center justify-between mb-3">
         <h2 class="text-lg font-semibold text-text-main">{kindTitle} Config</h2>
         {#if provider.notice?.apiKeyUrl || provider.website}
@@ -952,7 +928,7 @@
           </div>
         {/if}
       </div>
-    </div>
+    </Card>
   {/if}
 
   <!-- 6. Example Playground Card -->
@@ -961,7 +937,7 @@
   {:else if kind === 'stt'}
     <SttExampleCard providerId={provider.id} {apiKeys} {connections} />
   {:else}
-    <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-6">
+    <Card>
     <h2 class="text-lg font-semibold text-text-main mb-4">Example</h2>
     <div class="flex flex-col gap-2.5">
       <!-- Model selector (if media models exist) -->
@@ -969,14 +945,14 @@
         <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">Model</span>
           <div class="w-full min-w-0 flex-1">
-            <select
-              bind:value={selectedModelId}
-              class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main"
-            >
-              {#each mediaModels as m}
-                <option value={m.id}>{m.name || m.id}</option>
-              {/each}
-            </select>
+            <Combobox
+              value={selectedModelId}
+              ariaLabel="Model"
+              size="md"
+              class="w-full"
+              options={mediaModels.map((m: any) => ({ value: m.id, label: m.name || m.id }))}
+              onChange={(v) => (selectedModelId = v)}
+            />
           </div>
         </div>
       {/if}
@@ -1009,15 +985,20 @@
       <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">Connection</span>
         <div class="w-full min-w-0 flex-1">
-          <select
-            bind:value={selectedConnId}
-            class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main"
-          >
-            <option value="">Auto (by priority)</option>
-            {#each providerConns as conn}
-              <option value={conn.id}>{formatEmailLabel(conn.displayName || conn.name || conn.email || conn.id.slice(0, 8), $emailPrivacy)}</option>
-            {/each}
-          </select>
+          <Combobox
+            value={selectedConnId}
+            ariaLabel="Connection"
+            size="md"
+            class="w-full"
+            options={[
+              { value: '', label: 'Auto (by priority)' },
+              ...providerConns.map((conn) => ({
+                value: conn.id,
+                label: formatEmailLabel(conn.displayName || conn.name || conn.email || conn.id.slice(0, 8), $emailPrivacy),
+              })),
+            ]}
+            onChange={(v) => (selectedConnId = v)}
+          />
         </div>
       </div>
 
@@ -1026,18 +1007,19 @@
         <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">Prompt</span>
           <div class="w-full min-w-0 flex-1 relative">
-            <input
+            <Input
               bind:value={exampleInput}
-              class="w-full px-3 py-1.5 pr-7 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
+              ariaLabel="Prompt"
+              inputClass="font-mono {exampleInput ? 'pr-7' : ''}"
             />
             {#if exampleInput}
-              <button
-                type="button"
+              <IconButton
+                icon="close"
+                label="Clear input"
+                size="sm"
                 onclick={() => (exampleInput = '')}
-                class="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-primary transition-colors cursor-pointer"
-              >
-                <span class="material-symbols-outlined text-[14px]">close</span>
-              </button>
+                class="absolute right-2 top-1/2 -translate-y-1/2"
+              />
             {/if}
           </div>
         </div>
@@ -1045,18 +1027,19 @@
         <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">Input</span>
           <div class="w-full min-w-0 flex-1 relative">
-            <input
+            <Input
               bind:value={exampleInput}
-              class="w-full px-3 py-1.5 pr-7 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
+              ariaLabel="Input"
+              inputClass="font-mono {exampleInput ? 'pr-7' : ''}"
             />
             {#if exampleInput}
-              <button
-                type="button"
+              <IconButton
+                icon="close"
+                label="Clear input"
+                size="sm"
                 onclick={() => (exampleInput = '')}
-                class="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-primary transition-colors cursor-pointer"
-              >
-                <span class="material-symbols-outlined text-[14px]">close</span>
-              </button>
+                class="absolute right-2 top-1/2 -translate-y-1/2"
+              />
             {/if}
           </div>
         </div>
@@ -1064,20 +1047,22 @@
         <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">State</span>
           <div class="w-full min-w-0 flex-1">
-            <input
+            <Input
               bind:value={exampleInput}
+              ariaLabel="State"
               placeholder="Situation, support ticket, or text to evaluate"
-              class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
+              inputClass="font-mono"
             />
           </div>
         </div>
         <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">Question</span>
           <div class="w-full min-w-0 flex-1">
-            <input
+            <Input
               bind:value={exampleQuestion}
+              ariaLabel="Question"
               placeholder="Enter evaluation question or criteria"
-              class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
+              inputClass="font-mono"
             />
           </div>
         </div>
@@ -1085,88 +1070,78 @@
         <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">Query</span>
           <div class="w-full min-w-0 flex-1 relative">
-            <input
-              bind:value={exampleInput}
-              class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
-            />
+            <Input bind:value={exampleInput} ariaLabel="Query" inputClass="font-mono" />
           </div>
         </div>
         <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">Type</span>
           <div class="w-full min-w-0 flex-1">
-            <select
-              bind:value={searchType}
-              class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main"
-            >
-              <option value="web">web</option>
-              <option value="news">news</option>
-            </select>
+            <Select
+              value={searchType}
+              ariaLabel="Type"
+              size="md"
+              class="w-full"
+              options={[
+                { value: 'web', label: 'web' },
+                { value: 'news', label: 'news' },
+              ]}
+              onChange={(v) => (searchType = v as typeof searchType)}
+            />
           </div>
         </div>
         <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">Max results</span>
           <div class="w-full min-w-0 flex-1">
-            <input
+            <Input
               type="number"
               min="1"
               max="100"
+              ariaLabel="Max results"
               bind:value={maxResults}
-              class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
+              inputClass="font-mono"
             />
           </div>
         </div>
         <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">Country</span>
           <div class="w-full min-w-0 flex-1">
-            <input
-              type="text"
-              bind:value={country}
-              class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
-            />
+            <Input type="text" bind:value={country} ariaLabel="Country" inputClass="font-mono" />
           </div>
         </div>
         <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">Language</span>
           <div class="w-full min-w-0 flex-1">
-            <input
-              type="text"
-              bind:value={language}
-              class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
-            />
+            <Input type="text" bind:value={language} ariaLabel="Language" inputClass="font-mono" />
           </div>
         </div>
       {:else if kind === 'webFetch'}
         <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">URL</span>
           <div class="w-full min-w-0 flex-1">
-            <input
-              bind:value={exampleInput}
-              class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
-            />
+            <Input bind:value={exampleInput} ariaLabel="URL" inputClass="font-mono" />
           </div>
         </div>
         <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">Format</span>
           <div class="w-full min-w-0 flex-1">
-            <select
-              bind:value={fetchFormat}
-              class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main"
-            >
-              <option value="markdown">markdown</option>
-              <option value="text">text</option>
-              <option value="html">html</option>
-            </select>
+            <Select
+              value={fetchFormat}
+              ariaLabel="Format"
+              size="md"
+              class="w-full"
+              options={[
+                { value: 'markdown', label: 'markdown' },
+                { value: 'text', label: 'text' },
+                { value: 'html', label: 'html' },
+              ]}
+              onChange={(v) => (fetchFormat = v as typeof fetchFormat)}
+            />
           </div>
         </div>
         <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">Max chars</span>
           <div class="w-full min-w-0 flex-1">
-            <input
-              type="number"
-              min="0"
-              bind:value={fetchMaxChars}
-              class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
-            />
+            <Input type="number" min="0" ariaLabel="Max chars" bind:value={fetchMaxChars} inputClass="font-mono" />
           </div>
         </div>
       {/if}
@@ -1176,23 +1151,12 @@
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-1.5">
           <span class="text-xs font-semibold text-text-muted uppercase tracking-wider">Request</span>
           <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-            <button
-              type="button"
-              onclick={copyCurl}
-              class="inline-flex items-center gap-1 text-xs text-text-muted hover:text-primary transition-colors cursor-pointer mr-2"
-            >
-              <span class="material-symbols-outlined text-[14px]">content_copy</span>
+            <Button variant="ghost" size="sm" icon={copiedCurl ? 'check' : 'content_copy'} onclick={copyCurl} class="!h-auto !p-0 mr-2 text-text-muted hover:text-primary">
               {copiedCurl ? 'Copied' : 'Copy'}
-            </button>
-            <button
-              type="button"
-              onclick={handleTestExample}
-              disabled={isTestingExample}
-              class="flex w-full sm:w-auto items-center justify-center gap-1.5 px-3 py-1 rounded-lg bg-primary text-white text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-            >
-              <span class="material-symbols-outlined text-[14px]">play_arrow</span>
+            </Button>
+            <Button variant="primary" size="sm" icon="play_arrow" fullWidth class="sm:w-auto" onclick={handleTestExample} disabled={isTestingExample}>
               {isTestingExample ? 'Running...' : 'Run'}
-            </button>
+            </Button>
           </div>
         </div>
         <pre class="bg-sidebar rounded-lg px-3 py-2.5 text-xs font-mono text-text-main overflow-x-auto whitespace-pre-wrap break-all">{exampleCurl}</pre>
@@ -1208,120 +1172,59 @@
         <pre class="bg-sidebar rounded-lg px-3 py-2.5 text-xs font-mono text-text-main overflow-x-auto whitespace-pre-wrap break-all opacity-70">{exampleResponse || defaultResponse}</pre>
       </div>
     </div>
-    </div>
+    </Card>
   {/if}
 </div>
 
 <!-- Modal: Add Connection -->
-{#if showAddConnModal}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div
-      class="absolute inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity"
-      onclick={() => (showAddConnModal = false)}
-      role="presentation"
-    ></div>
-    <div class="relative w-full max-w-md bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-elev)] p-6 z-10 flex flex-col gap-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-semibold text-text-main">Add {provider.name} Connection</h3>
-        <button
-          type="button"
-          onclick={() => (showAddConnModal = false)}
-          class="p-1 rounded text-text-muted hover:text-text-main cursor-pointer"
-        >
-          <span class="material-symbols-outlined text-lg">close</span>
-        </button>
+<Modal isOpen={showAddConnModal} onClose={() => (showAddConnModal = false)} title="Add {provider.name} Connection" size="sm">
+  <div class="flex flex-col gap-4">
+    {#if newConnError}
+      <div class="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-500 text-xs">
+        {newConnError}
       </div>
-      {#if newConnError}
-        <div class="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-500 text-xs">
-          {newConnError}
-        </div>
-      {/if}
-      <div class="flex flex-col gap-1.5">
-        <label class="text-xs font-medium text-text-muted">API Key / Token</label>
-        <input
-          type="password"
-          bind:value={newConnKey}
-          placeholder="Enter API key"
-          class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-text-main focus:outline-none focus:border-brand-500 font-mono"
-        />
-      </div>
-      <div class="flex flex-col gap-1.5">
-        <label class="text-xs font-medium text-text-muted">Display Name (optional)</label>
-        <input
-          type="text"
-          bind:value={newConnName}
-          placeholder="e.g. Primary Account"
-          class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-text-main focus:outline-none focus:border-brand-500"
-        />
-      </div>
-      <div class="flex items-center justify-end gap-2 pt-2 border-t border-border">
-        <button
-          type="button"
-          onclick={() => (showAddConnModal = false)}
-          class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main border border-border cursor-pointer"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onclick={handleSaveNewConnection}
-          disabled={isSavingConn}
-          class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary text-white hover:bg-primary/90 transition-colors cursor-pointer disabled:opacity-50"
-        >
-          {isSavingConn ? 'Saving...' : 'Add Connection'}
-        </button>
-      </div>
-    </div>
+    {/if}
+    <Input
+      id="new-conn-key"
+      type="password"
+      label="API Key / Token"
+      bind:value={newConnKey}
+      placeholder="Enter API key"
+      inputClass="font-mono"
+    />
+    <Input
+      id="new-conn-name"
+      type="text"
+      label="Display Name (optional)"
+      bind:value={newConnName}
+      placeholder="e.g. Primary Account"
+    />
   </div>
-{/if}
+  {#snippet footer()}
+    <Button variant="secondary" size="sm" onclick={() => (showAddConnModal = false)}>
+      Cancel
+    </Button>
+    <Button variant="primary" size="sm" onclick={handleSaveNewConnection} disabled={isSavingConn}>
+      {isSavingConn ? 'Saving...' : 'Add Connection'}
+    </Button>
+  {/snippet}
+</Modal>
 
 <!-- Modal: Edit Connection -->
-{#if editingConn}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div
-      class="absolute inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity"
-      onclick={() => (editingConn = null)}
-      role="presentation"
-    ></div>
-    <div class="relative w-full max-w-md bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-elev)] p-6 z-10 flex flex-col gap-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-semibold text-text-main">Edit Connection</h3>
-        <button
-          type="button"
-          onclick={() => (editingConn = null)}
-          class="p-1 rounded text-text-muted hover:text-text-main cursor-pointer"
-        >
-          <span class="material-symbols-outlined text-lg">close</span>
-        </button>
-      </div>
-      <div class="flex flex-col gap-1.5">
-        <label class="text-xs font-medium text-text-muted">Display Name</label>
-        <input
-          type="text"
-          bind:value={editConnName}
-          class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-text-main focus:outline-none focus:border-brand-500"
-        />
-      </div>
-      <div class="flex items-center justify-between py-1">
-        <span class="text-xs font-medium text-text-muted">Active</span>
-        <input type="checkbox" bind:checked={isEditingActive} class="size-4 rounded text-brand-500 focus:ring-brand-500" />
-      </div>
-      <div class="flex items-center justify-end gap-2 pt-2 border-t border-border">
-        <button
-          type="button"
-          onclick={() => (editingConn = null)}
-          class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main border border-border cursor-pointer"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onclick={handleSaveEditedConn}
-          class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary text-white hover:bg-primary/90 transition-colors cursor-pointer"
-        >
-          Save
-        </button>
-      </div>
+<Modal isOpen={!!editingConn} onClose={() => (editingConn = null)} title="Edit Connection" size="sm">
+  <div class="flex flex-col gap-4">
+    <Input id="edit-conn-name" type="text" label="Display Name" bind:value={editConnName} />
+    <div class="flex items-center justify-between py-1">
+      <span class="text-xs font-medium text-text-muted">Active</span>
+      <Toggle checked={isEditingActive} label="Active" onChange={(v) => (isEditingActive = v)} />
     </div>
   </div>
-{/if}
+  {#snippet footer()}
+    <Button variant="secondary" size="sm" onclick={() => (editingConn = null)}>
+      Cancel
+    </Button>
+    <Button variant="primary" size="sm" onclick={handleSaveEditedConn}>
+      Save
+    </Button>
+  {/snippet}
+</Modal>

@@ -7,6 +7,9 @@
   // create-or-adopt the node, store the key, import the catalogue.
   import Modal from '../../lib/ui/Modal.svelte'
   import Button from '../../lib/ui/Button.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import SegmentedControl from '../../lib/ui/SegmentedControl.svelte'
   import { api, type ProviderNode } from '../../api/client'
   import {
     applyModelFilters,
@@ -413,26 +416,16 @@
                 This instance already has <strong>{link.prov}</strong> at <span class="font-mono">{existing.baseUrl}</span>,
                 but the link points at <span class="font-mono">{link.url}</span>.
               </p>
-              <div class="flex gap-2">
-                <button
-                  type="button"
-                  onclick={() => (endpointChoice = { ...endpointChoice, [link.prov]: 'stored' })}
-                  class="rounded-[8px] border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer {(endpointChoice[link.prov] ?? 'link') === 'stored'
-                    ? 'border-brand-500 bg-brand-500/10 text-brand-500'
-                    : 'border-border bg-surface-2 text-text-muted'}"
-                >
-                  Keep stored
-                </button>
-                <button
-                  type="button"
-                  onclick={() => (endpointChoice = { ...endpointChoice, [link.prov]: 'link' })}
-                  class="rounded-[8px] border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer {(endpointChoice[link.prov] ?? 'link') === 'link'
-                    ? 'border-brand-500 bg-brand-500/10 text-brand-500'
-                    : 'border-border bg-surface-2 text-text-muted'}"
-                >
-                  Use link
-                </button>
-              </div>
+              <SegmentedControl
+                value={endpointChoice[link.prov] ?? 'link'}
+                size="sm"
+                options={[
+                  { value: 'stored', label: 'Keep stored' },
+                  { value: 'link', label: 'Use link' },
+                ]}
+                ariaLabel="Endpoint choice for {link.prov}"
+                onChange={(v) => (endpointChoice = { ...endpointChoice, [link.prov]: v as 'stored' | 'link' })}
+              />
             </div>
           {/if}
 
@@ -440,61 +433,57 @@
             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <label class="flex flex-col gap-1">
                 <span class="text-xs text-text-muted">Base URL</span>
-                <input
+                <Input
+                  size="sm"
                   bind:value={form.baseURL}
                   placeholder="https://api.example.com/v1"
-                  class="rounded-[8px] border border-transparent bg-surface-2 px-2 py-1.5 font-mono text-xs text-text-main placeholder:text-text-muted/70 focus:border-brand-500/40 focus:outline-none"
+                  inputClass="font-mono"
                 />
               </label>
               <label class="flex flex-col gap-1">
                 <span class="text-xs text-text-muted">Prefix</span>
-                <input
-                  bind:value={form.prefix}
-                  class="rounded-[8px] border border-transparent bg-surface-2 px-2 py-1.5 font-mono text-xs text-text-main focus:border-brand-500/40 focus:outline-none"
-                />
+                <Input size="sm" bind:value={form.prefix} inputClass="font-mono" />
               </label>
               <label class="flex flex-col gap-1 sm:col-span-2">
                 <span class="text-xs text-text-muted">API key</span>
                 <div class="flex items-center gap-2">
-                  <input
+                  <Input
                     type={form.revealed ? 'text' : 'password'}
+                    size="sm"
+                    class="min-w-0 flex-1"
                     bind:value={form.apiKey}
-                    class="min-w-0 flex-1 rounded-[8px] border border-transparent bg-surface-2 px-2 py-1.5 font-mono text-xs text-text-main focus:border-brand-500/40 focus:outline-none"
+                    inputClass="font-mono"
                   />
-                  <button
-                    type="button"
+                  <IconButton
+                    icon={form.revealed ? 'visibility_off' : 'visibility'}
+                    label={form.revealed ? 'Hide key' : 'Show key'}
+                    size="sm"
                     onclick={() => (form.revealed = !form.revealed)}
-                    class="shrink-0 rounded p-1 text-text-muted hover:text-text-main"
-                    aria-label={form.revealed ? 'Hide key' : 'Show key'}
-                  >
-                    <span class="material-symbols-outlined text-[16px]">{form.revealed ? 'visibility_off' : 'visibility'}</span>
-                  </button>
+                    class="shrink-0"
+                  />
                 </div>
               </label>
               <label class="flex flex-col gap-1 sm:col-span-2">
                 <span class="text-xs text-text-muted">Connection name</span>
-                <input
-                  bind:value={form.name}
-                  class="rounded-[8px] border border-transparent bg-surface-2 px-2 py-1.5 text-xs text-text-main focus:border-brand-500/40 focus:outline-none"
-                />
+                <Input size="sm" bind:value={form.name} />
               </label>
             </div>
 
             <!-- Models -->
             <div class="mt-2 flex flex-col gap-1.5">
               <span class="text-xs text-text-muted">Models</span>
-              <div class="flex flex-wrap gap-2">
-                {#each [{ v: 'auto', l: 'Auto-fetch' }, { v: 'specified', l: 'Specified' }, { v: 'none', l: 'None' }] as opt (opt.v)}
-                  <button
-                    type="button"
-                    onclick={() => (form.modelMode = opt.v as typeof form.modelMode)}
-                    class="rounded-[8px] border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer {form.modelMode === opt.v
-                      ? 'border-brand-500 bg-brand-500/10 text-brand-500'
-                      : 'border-border bg-surface-2 text-text-muted hover:text-text-main'}"
-                  >
-                    {opt.l}
-                  </button>
-                {/each}
+              <div class="flex flex-wrap items-center gap-2">
+                <SegmentedControl
+                  value={form.modelMode}
+                  size="sm"
+                  options={[
+                    { value: 'auto', label: 'Auto-fetch' },
+                    { value: 'specified', label: 'Specified' },
+                    { value: 'none', label: 'None' },
+                  ]}
+                  ariaLabel="Models for {link.prov}"
+                  onChange={(v) => (form.modelMode = v as typeof form.modelMode)}
+                />
                 {#if !Array.isArray(link.models) && typeof link.models === 'object'}
                   <span class="self-center text-[11px] text-text-muted">
                     link asks for {Object.entries(link.models).map(([k, v]) => `${k}=${v}`).join(', ')}

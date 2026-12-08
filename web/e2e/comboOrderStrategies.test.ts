@@ -1,11 +1,16 @@
 /**
  * The four order-only combo strategies, driven through the real dashboard.
  *
- * The strategies are only reachable if the operator can pick one, and a
- * `<option>` is exactly the kind of visible change a green type-check does not
- * prove (AGENTS.md §6.H). This drives the built binary in Chromium, creates a
- * throwaway combo, asserts each option is present and selectable in the
- * per-combo strategy picker, and captures the card when asked.
+ * The strategies are only reachable if the operator can pick one, and an
+ * option in the strategy picker is exactly the kind of visible change a green
+ * type-check does not prove (AGENTS.md §6.H). This drives the built binary in
+ * Chromium, creates a throwaway combo, asserts each option is present and
+ * selectable in the per-combo strategy picker, and captures the card when
+ * asked.
+ *
+ * The picker is a `lib/ui/Combobox.svelte` (ui-reform-E3, a bits-ui wrapper),
+ * not a native `<select>`: it is driven here as a text input + listbox
+ * popover rather than through `selectOption`/`inputValue`.
  *
  * The `before` state is the base binary with CAPTURE_SCREENSHOTS=1 E2E_BASE=1;
  * the base run skips the assertions (the options don't exist there) and captures
@@ -27,9 +32,21 @@ const BASE = process.env.E2E_BASE === '1'
 let app: Dashboard
 let page: Page
 
-/** The combo card's strategy select (unnamed, first select inside the card). */
-function strategySelect(page: Page) {
-  return page.locator('select').first()
+/** The combo card's strategy picker trigger. */
+function strategyTrigger(page: Page) {
+  return page.getByRole('combobox', { name: 'Combo strategy' })
+}
+
+async function openStrategyOptions(page: Page) {
+  await strategyTrigger(page).click()
+  const listbox = page.getByRole('listbox')
+  await listbox.waitFor({ timeout: 10_000 })
+  return listbox
+}
+
+async function pickStrategy(page: Page, label: string) {
+  const listbox = await openStrategyOptions(page)
+  await listbox.getByRole('option', { name: label, exact: true }).click()
 }
 
 beforeAll(async () => {
@@ -53,36 +70,68 @@ afterAll(async () => {
 describe('order-only combo strategies', () => {
   test('the strategy picker offers lkgp, least-used, random, strict-random', async () => {
     if (BASE) return
-    const sel = strategySelect(page)
-    for (const value of ['lkgp', 'least-used', 'random', 'strict-random']) {
-      await expect(sel.locator(`option[value="${value}"]`).count()).resolves.toBe(1)
+    const listbox = await openStrategyOptions(page)
+    for (const label of [
+      'Last Known Good — last served first',
+      'Least Used — spread requests',
+      'Random — shuffle per request',
+      'Strict Random — shuffle deck',
+    ]) {
+      await expect(listbox.getByRole('option', { name: label, exact: true }).count()).resolves.toBe(1)
     }
+    await page.keyboard.press('Escape')
   })
 
   test('selecting lkgp binds the value', async () => {
     if (BASE) return
-    const sel = strategySelect(page)
-    await sel.selectOption('lkgp')
-    await expect(sel.inputValue()).resolves.toBe('lkgp')
-    await expect(sel.locator('option:checked').innerText()).resolves.toContain('Last Known Good')
+    await pickStrategy(page, 'Last Known Good — last served first')
+    await expect(strategyTrigger(page).inputValue()).resolves.toContain('Last Known Good')
     if (CAPTURE) {
       mkdirSync(SHOTS, { recursive: true })
-      await sel.locator('xpath=ancestor::div[contains(@class,"rounded-")][1]').screenshot({
-        path: join(SHOTS, '1627-combo-strategies-after.png'),
-      })
+      await strategyTrigger(page)
+        .locator('xpath=ancestor::div[contains(@class,"rounded-")][1]')
+        .screenshot({
+          path: join(SHOTS, '1627-combo-strategies-after.png'),
+        })
     }
   })
 
+  test('advanced routing is collapsed and saves the call budget when opened', async () => {
+    const advanced = page.locator('summary').filter({ hasText: 'Advanced routing' })
+    const budget = page.getByRole('spinbutton', { name: 'Requests per window for this combo' })
+
+    expect(await budget.isVisible()).toBe(false)
+    await advanced.press('Enter')
+    await budget.waitFor()
+    await budget.fill('12')
+    await budget.press('Tab')
+    await page.getByRole('spinbutton', { name: 'Budget window in minutes' }).waitFor()
+    await page.reload()
+    await advanced.waitFor()
+    expect(await budget.isVisible()).toBe(false)
+    await advanced.click()
+    expect(await budget.inputValue()).toBe('12')
+  }, 15_000)
+
   test('the original strategies are unchanged', async () => {
-    const sel = strategySelect(page)
-    for (const value of ['fallback', 'round-robin', 'sticky', 'capacity', 'cascade']) {
-      await expect(sel.locator(`option[value="${value}"]`).count()).resolves.toBe(1)
+    const listbox = await openStrategyOptions(page)
+    for (const label of [
+      'Fallback — try in order',
+      'Round Robin — rotate',
+      'Sticky — stay until the limit',
+      'Capacity — prefer free tiers',
+      'Cascade — cheapest first',
+    ]) {
+      await expect(listbox.getByRole('option', { name: label, exact: true }).count()).resolves.toBe(1)
     }
+    await page.keyboard.press('Escape')
     if (CAPTURE && BASE) {
       mkdirSync(SHOTS, { recursive: true })
-      await sel.locator('xpath=ancestor::div[contains(@class,"rounded-")][1]').screenshot({
-        path: join(SHOTS, '1627-combo-strategies-before.png'),
-      })
+      await strategyTrigger(page)
+        .locator('xpath=ancestor::div[contains(@class,"rounded-")][1]')
+        .screenshot({
+          path: join(SHOTS, '1627-combo-strategies-before.png'),
+        })
     }
   })
 })

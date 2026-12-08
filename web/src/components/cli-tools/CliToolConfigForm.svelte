@@ -14,7 +14,12 @@
     Wrench,
   } from 'lucide-svelte'
   import { copyToClipboard } from '../../lib/clipboard'
+  import Button from '../../lib/ui/Button.svelte'
   import PiModelsEditor from './PiModelsEditor.svelte'
+  import Combobox from '../../lib/ui/Combobox.svelte'
+  import Input from '../../lib/ui/Input.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
+  import SegmentedControl from '../../lib/ui/SegmentedControl.svelte'
   import {
     api,
     type APIKey,
@@ -300,7 +305,15 @@
 </datalist>
 
 <div class="space-y-4">
-  <!-- Tabs: Direct Config vs Manual -->
+  <!-- Tabs: Direct Config vs Manual. Not SegmentedControl: each option
+       renders a leading lucide-svelte icon plus its label, and
+       SegmentedControl's `option.label` is a plain string rendered as text,
+       with no slot for an icon beside it -- a genuine gap, not an assumed
+       one (confirmed by reading SegmentedControl.svelte's props). Kept as a
+       raw button pair (not role="tab": web/e2e/cliToolsPi.test.ts queries
+       these by `getByRole('button', { name: 'Manual Shell Setup' })`, so
+       changing the implicit role to tab would break that accessible-name
+       query against a real, currently-passing e2e contract). -->
   <div class="flex items-center justify-between border-b border-border/80 pb-2">
     <div class="flex items-center gap-1.5 bg-surface-2 p-1 rounded-lg border border-border">
       <button
@@ -352,13 +365,7 @@
         {/if}
         <span>{message.text}</span>
       </div>
-      <button
-        type="button"
-        onclick={() => (message = null)}
-        class="text-xs opacity-70 hover:opacity-100 cursor-pointer font-bold px-1"
-      >
-        ✕
-      </button>
+      <IconButton icon="close" label="Dismiss message" size="sm" onclick={() => (message = null)} />
     </div>
   {/if}
 
@@ -397,11 +404,12 @@
           <div class="text-xs font-bold text-text-main flex items-center justify-between">
             <span>Gateway Base URL</span>
           </div>
-          <input
+          <Input
             type="text"
+            size="sm"
             bind:value={baseUrl}
             placeholder={localOrigin}
-            class="w-full px-3 py-1.5 rounded-lg bg-surface-2 border border-border text-xs text-text-main font-mono focus:outline-none focus:border-brand-500"
+            inputClass="font-mono"
           />
         </div>
 
@@ -411,38 +419,41 @@
           </div>
           {#if apiKeys.length > 0}
             <div class="flex gap-1.5">
-              <select
-                bind:value={selectedApiKey}
-                class="w-full px-2.5 py-1.5 rounded-lg bg-surface-2 border border-border text-xs text-text-main font-mono focus:outline-none focus:border-brand-500"
-              >
-                {#if hasStoredApiKey}
-                  <option value="">(Keep saved token)</option>
-                {/if}
-                {#each apiKeys as k}
-                  <option value={k.key}>
-                    {k.name || 'Key'} ({k.key.slice(0, 10)}...)
-                  </option>
-                {/each}
-                <option value="__custom__">Custom key...</option>
-              </select>
+              <Combobox
+                value={selectedApiKey}
+                ariaLabel="API key"
+                size="sm"
+                options={[
+                  ...(hasStoredApiKey ? [{ value: '', label: '(Keep saved token)' }] : []),
+                  ...apiKeys.map((k) => ({
+                    value: k.key,
+                    label: `${k.name || 'Key'} (${k.key.slice(0, 10)}...)`,
+                  })),
+                  { value: '__custom__', label: 'Custom key...' },
+                ]}
+                onChange={(v) => (selectedApiKey = v)}
+              />
             </div>
             {#if selectedApiKey === '__custom__' || (!hasStoredApiKey && !selectedApiKey)}
-              <input
+              <Input
                 type="password"
+                size="sm"
                 bind:value={customApiKey}
                 placeholder="sk-9router-..."
-                class="w-full mt-1.5 px-3 py-1.5 rounded-lg bg-surface-2 border border-border text-xs text-text-main font-mono focus:outline-none focus:border-brand-500"
+                class="mt-1.5"
+                inputClass="font-mono"
               />
             {/if}
           {:else}
             {#if hasStoredApiKey}
               <div class="text-[11px] text-text-muted mb-1">Current token is saved in client config. Enter a new key to replace:</div>
             {/if}
-            <input
+            <Input
               type="password"
+              size="sm"
               bind:value={customApiKey}
               placeholder={hasStoredApiKey ? "Leave empty to keep saved token..." : "sk-9router-..."}
-              class="w-full px-3 py-1.5 rounded-lg bg-surface-2 border border-border text-xs text-text-main font-mono focus:outline-none focus:border-brand-500"
+              inputClass="font-mono"
             />
           {/if}
         </div>
@@ -465,12 +476,13 @@
               <span>Primary / Default Model</span>
               <span class="text-[10px] font-mono text-text-subtle">"model" key</span>
             </div>
-            <input
+            <Input
               type="text"
+              size="sm"
               list="cli-tool-models-datalist"
               bind:value={model}
               placeholder="e.g. sonnet, opus, or custom combo/model ID"
-              class="w-full px-3 py-1.5 rounded-lg bg-surface border border-border text-xs text-text-main font-mono focus:outline-none focus:border-brand-500"
+              inputClass="font-mono"
             />
           </div>
 
@@ -483,12 +495,13 @@
               </span>
               <span class="text-[10px] font-mono text-text-subtle">ANTHROPIC_DEFAULT_SONNET_MODEL</span>
             </div>
-            <input
+            <Input
               type="text"
+              size="sm"
               list="cli-tool-models-datalist"
               bind:value={tierSonnet}
               placeholder="e.g. claude-sonnet-5-5[1m], sonnet, or oc/deepseek-v4.1-flash-free"
-              class="w-full px-3 py-1.5 rounded-lg bg-surface border border-border text-xs text-text-main font-mono focus:outline-none focus:border-brand-500"
+              inputClass="font-mono"
             />
           </div>
 
@@ -501,12 +514,13 @@
               </span>
               <span class="text-[10px] font-mono text-text-subtle">ANTHROPIC_DEFAULT_OPUS_MODEL</span>
             </div>
-            <input
+            <Input
               type="text"
+              size="sm"
               list="cli-tool-models-datalist"
               bind:value={tierOpus}
               placeholder="e.g. claude-opus-5-5[1m], opus, or combo-opus"
-              class="w-full px-3 py-1.5 rounded-lg bg-surface border border-border text-xs text-text-main font-mono focus:outline-none focus:border-brand-500"
+              inputClass="font-mono"
             />
           </div>
 
@@ -519,12 +533,13 @@
               </span>
               <span class="text-[10px] font-mono text-text-subtle">ANTHROPIC_DEFAULT_HAIKU_MODEL</span>
             </div>
-            <input
+            <Input
               type="text"
+              size="sm"
               list="cli-tool-models-datalist"
               bind:value={tierHaiku}
               placeholder="e.g. claude-haiku-5-5, haiku, or oc/deepseek-v4.1-flash-free"
-              class="w-full px-3 py-1.5 rounded-lg bg-surface border border-border text-xs text-text-main font-mono focus:outline-none focus:border-brand-500"
+              inputClass="font-mono"
             />
           </div>
 
@@ -535,38 +550,31 @@
                 <span class="text-xs font-medium text-text-main">Auto-Compact Window Threshold</span>
                 <p class="text-[11px] text-text-muted">Compact context before token limit (e.g. 330k for DeepSeek, 200k for Claude)</p>
               </div>
-              <div class="flex items-center gap-1 bg-surface p-1 rounded-lg border border-border">
-                {#each ['default', '100000', '180000', '200000', '330000', 'custom'] as opt}
-                  <button
-                    type="button"
-                    class="px-2 py-0.5 text-[10px] font-medium rounded transition-colors {autoCompactWindow === opt
-                      ? 'bg-brand-500 text-white'
-                      : 'text-text-muted hover:text-text-main'}"
-                    onclick={() => (autoCompactWindow = opt)}
-                  >
-                    {opt === 'default'
-                      ? 'Default'
-                      : opt === '100000'
-                        ? '100k'
-                        : opt === '180000'
-                          ? '180k'
-                          : opt === '200000'
-                            ? '200k'
-                            : opt === '330000'
-                              ? '330k'
-                              : 'Custom'}
-                  </button>
-                {/each}
-              </div>
+              <SegmentedControl
+                value={autoCompactWindow}
+                size="sm"
+                ariaLabel="Auto-compact window threshold"
+                options={[
+                  { value: 'default', label: 'Default' },
+                  { value: '100000', label: '100k' },
+                  { value: '180000', label: '180k' },
+                  { value: '200000', label: '200k' },
+                  { value: '330000', label: '330k' },
+                  { value: 'custom', label: 'Custom' },
+                ]}
+                onChange={(v) => (autoCompactWindow = v)}
+              />
             </div>
 
             {#if autoCompactWindow === 'custom'}
               <div class="flex items-center gap-2 mt-1">
-                <input
+                <Input
                   type="number"
+                  size="sm"
                   bind:value={customCompactWindow}
                   placeholder="330000"
-                  class="w-48 px-3 py-1 rounded-lg bg-surface border border-border text-xs text-text-main font-mono focus:outline-none focus:border-brand-500"
+                  class="w-48"
+                  inputClass="font-mono"
                 />
                 <span class="text-xs text-text-muted">tokens</span>
               </div>
@@ -585,12 +593,13 @@
               {toolId === 'codex' ? 'config.toml' : 'settings file'}
             </span>
           </div>
-          <input
+          <Input
             type="text"
+            size="sm"
             list="cli-tool-models-datalist"
             bind:value={model}
             placeholder="e.g. codex-combo, gemini-2.5-pro, or gpt-4.5"
-            class="w-full px-3 py-1.5 rounded-lg bg-surface border border-border text-xs text-text-main font-mono focus:outline-none focus:border-brand-500"
+            inputClass="font-mono"
           />
           <p class="text-[11px] text-text-muted">
             Select a combo or model ID configured in 9Router. Writes to the client's official config file.
@@ -607,35 +616,26 @@
 
       <!-- Action Buttons -->
       <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-        <button
-          type="button"
+        <Button
+          variant="danger"
+          size="md"
           onclick={handleReset}
           disabled={resetting || applying}
-          class="w-full sm:w-auto flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-error/10 hover:bg-error/20 text-error border border-error/20 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+          loading={resetting}
+          class="w-full sm:w-auto !bg-error/10 hover:!bg-error/20 !text-error !border !border-error/20 !shadow-none"
         >
-          {#if resetting}
-            <Loader2 class="w-3.5 h-3.5 animate-spin" />
-            <span>Resetting...</span>
-          {:else}
+          {#if !resetting}
             <Trash2 class="w-3.5 h-3.5" />
-            <span>Disconnect / Reset</span>
           {/if}
-        </button>
+          {resetting ? 'Resetting...' : 'Disconnect / Reset'}
+        </Button>
 
-        <button
-          type="button"
-          onclick={handleApply}
-          disabled={applying || resetting}
-          class="w-full sm:w-auto flex items-center justify-center gap-1.5 px-5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-md transition cursor-pointer disabled:opacity-50"
-        >
-          {#if applying}
-            <Loader2 class="w-3.5 h-3.5 animate-spin" />
-            <span>Writing config...</span>
-          {:else}
+        <Button variant="primary" size="md" onclick={handleApply} disabled={applying || resetting} loading={applying} class="w-full sm:w-auto">
+          {#if !applying}
             <Save class="w-3.5 h-3.5" />
-            <span>Save & Apply Settings</span>
           {/if}
-        </button>
+          {applying ? 'Writing config...' : 'Save & Apply Settings'}
+        </Button>
       </div>
     </div>
   {:else}
@@ -645,15 +645,16 @@
         <div class="space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-text-main">One-Click Environment Setup</span>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
+              class="!h-auto !p-0 text-brand-500 hover:opacity-80"
               onclick={() => {
                 const lines = Object.entries(envVars || {})
                   .map(([k, v]) => `export ${k}="${k.includes('KEY') || k.includes('TOKEN') ? manualApiKey : v}"`)
                   .join('\n')
                 copyText(lines, 'all-env')
               }}
-              class="flex items-center gap-1 text-xs font-semibold text-brand-500 hover:opacity-80 cursor-pointer"
             >
               {#if copiedSnippetId === 'all-env'}
                 <Check class="w-3.5 h-3.5 text-success" />
@@ -662,25 +663,20 @@
                 <Copy class="w-3.5 h-3.5" />
                 <span>Copy Export Commands</span>
               {/if}
-            </button>
+            </Button>
           </div>
 
           <div class="p-3 rounded-xl bg-bg border border-border font-mono text-xs text-text-main space-y-1.5 select-all">
             {#each Object.entries(envVars) as [key, val]}
               <div class="flex items-center justify-between gap-2">
                 <span class="text-text-muted">export {key}="<span class="text-brand-400">{key.includes('KEY') || key.includes('TOKEN') ? manualApiKey : val}</span>"</span>
-                <button
-                  type="button"
-                  onclick={() => copyText(`export ${key}="${key.includes('KEY') || key.includes('TOKEN') ? manualApiKey : val}"`, key)}
-                  class="p-1 text-text-subtle hover:text-text-main cursor-pointer"
+                <IconButton
+                  icon={copiedSnippetId === key ? 'check' : 'content_copy'}
+                  label="Copy {key}"
+                  size="sm"
                   title="Copy single variable"
-                >
-                  {#if copiedSnippetId === key}
-                    <Check class="w-3 h-3 text-success" />
-                  {:else}
-                    <Copy class="w-3 h-3" />
-                  {/if}
-                </button>
+                  onclick={() => copyText(`export ${key}="${key.includes('KEY') || key.includes('TOKEN') ? manualApiKey : val}"`, key)}
+                />
               </div>
             {/each}
           </div>

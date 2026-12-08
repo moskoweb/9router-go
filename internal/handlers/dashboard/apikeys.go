@@ -44,6 +44,30 @@ func (h *DashboardHandler) HandleGetApiKeys(w http.ResponseWriter, r *http.Reque
 		log.Error("apikeys", "read model allowlists for the key list failed; reporting every key as restricted", "error", err)
 		allowlists = map[string][]string{}
 	}
+	// fase1-rbac: the combo and connection allowlists are siblings of the
+	// model one above — same batched read, same "absent == allow all"
+	// contract. A read failure here does not widen accessReadFailed's scope
+	// (that flag drives the model access field specifically): these two
+	// fields degrade independently to an empty list, which the dashboard
+	// reads as unrestricted. That is the SAME direction HandleGetApiKeyCombos/
+	// HandleGetApiKeyConnections take on a read error for one key, so the list
+	// and the per-key read cannot disagree about what a failure means — but it
+	// is the opposite of the model field's fail-closed-to-restricted contract,
+	// which exists only because that field also blends in a plan's rows
+	// (unionModelPatterns) and an unknown plan contribution cannot be reported
+	// as "no restriction" without silently dropping what the plan grants.
+	// Combos and connections carry no plan union, so there is nothing a
+	// failure could be hiding beyond the key's own rows.
+	comboAllowlists, comboErr := h.Repo.GetAllowedCombosForKeys(apiKeyIDs(keys))
+	if comboErr != nil {
+		log.Error("apikeys", "read combo allowlists for the key list failed; reporting every key as unrestricted", "error", comboErr)
+		comboAllowlists = map[string][]string{}
+	}
+	connectionAllowlists, connErr := h.Repo.GetAllowedConnectionsForKeys(apiKeyIDs(keys))
+	if connErr != nil {
+		log.Error("apikeys", "read connection allowlists for the key list failed; reporting every key as unrestricted", "error", connErr)
+		connectionAllowlists = map[string][]string{}
+	}
 	// The effective policy is the key's own rows unioned with its plan's, which
 	// is what the gate enforces. The plan half is one joined query for the whole
 	// page for the same reason the allowlist is.
@@ -118,6 +142,10 @@ func (h *DashboardHandler) HandleGetApiKeys(w http.ResponseWriter, r *http.Reque
 			// policy modal uses it to decide the spend read is worth paying,
 			// and the read endpoint then reports the plan-resolved ceiling.
 			"planId": stringOrEmpty(k.PlanID),
+			// fase1-rbac: combo and connection (account) allowlists, siblings
+			// of the model `access` field above. Empty means unrestricted.
+			"allowedCombos":      comboAllowlists[k.ID],
+			"allowedConnections": connectionAllowlists[k.ID],
 			// The context ceiling of one request. 0 means the model's own
 			// window applies.
 			"contextLimit": intOrZero(k.ContextLimit),
