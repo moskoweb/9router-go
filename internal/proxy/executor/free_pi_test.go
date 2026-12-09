@@ -119,6 +119,9 @@ func freePiTestRequest(t *testing.T, srv *httptest.Server, token string, connDat
 // --- P2: transport contract ----------------------------------------------
 
 func TestFreePiForward_SendsSessionHeadersAndLeavesBodyAlone(t *testing.T) {
+	const publishedVersion = "0.6.34"
+	versionStub(t, `{"min":"0.6.28","latest":"`+publishedVersion+`"}`)
+
 	var gotHeaders http.Header
 	var gotBody []byte
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -143,8 +146,8 @@ func TestFreePiForward_SendsSessionHeadersAndLeavesBodyAlone(t *testing.T) {
 	if got := gotHeaders.Get("x-session-id"); got == "" {
 		t.Error("x-session-id missing: upstream ties every completion to it")
 	}
-	if got := gotHeaders.Get("x-client-version"); got != providers.FreePiClientVersion {
-		t.Errorf("x-client-version = %q, want %q", got, providers.FreePiClientVersion)
+	if got := gotHeaders.Get("x-client-version"); got != publishedVersion {
+		t.Errorf("x-client-version = %q, want %q", got, publishedVersion)
 	}
 	if got := gotHeaders.Get("Content-Type"); got != "application/json" {
 		t.Errorf("Content-Type = %q", got)
