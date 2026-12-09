@@ -633,20 +633,22 @@
           inputClass="font-mono bg-bg"
         />
       </div>
-      <label class="flex items-center gap-1.5 rounded-lg border border-border bg-bg px-2.5 py-1.5 text-xs shrink-0">
-        <span class="text-text-subtle">Sort</span>
-        <Select
-          value={sortKey}
-          ariaLabel="Sort keys"
-          size="sm"
-          options={[
-            { value: 'newest', label: 'Newest' },
-            { value: 'name', label: 'Name' },
-            { value: 'requests', label: 'Requests' },
-          ]}
-          onChange={(v) => (sortKey = v as 'newest' | 'name' | 'requests')}
-        />
-      </label>
+      <div class="flex shrink-0 items-center gap-1.5 text-xs">
+        <span aria-hidden="true" class="hidden text-text-muted sm:inline">Sort</span>
+        <div class="w-28">
+          <Select
+            value={sortKey}
+            ariaLabel="Sort keys"
+            size="sm"
+            options={[
+              { value: 'newest', label: 'Newest' },
+              { value: 'name', label: 'Name' },
+              { value: 'requests', label: 'Requests' },
+            ]}
+            onChange={(v) => (sortKey = v as 'newest' | 'name' | 'requests')}
+          />
+        </div>
+      </div>
       {#if isFiltered}
         <Button variant="ghost" size="sm" onclick={() => {
             searchTerm = ''
