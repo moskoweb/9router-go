@@ -53,6 +53,8 @@ type ChatHandler struct {
 	Repo       *db.Repo
 	Client     *http.Client
 	TokenSaver *shared.TokenSaverConfig
+	// CatalogPath lets a manual refresh persist the same snapshot as the daily job.
+	CatalogPath string
 	// RateLimiter is the process-wide limiter the request path charges against.
 	// The handler holds it so the metering path can reconcile a TPM
 	// reservation once the real usage is known: the estimate is taken

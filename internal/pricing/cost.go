@@ -4,11 +4,16 @@ import "strings"
 
 // ModelPricing holds the per-million-token rates for a model, in $/1M.
 type ModelPricing struct {
-	InputPer1M         float64
-	OutputPer1M        float64
-	CachedPer1M        float64
-	ReasoningPer1M     float64
-	CacheCreationPer1M float64
+	InputPer1M           float64
+	OutputPer1M          float64
+	CachedPer1M          float64
+	ReasoningPer1M       float64
+	CacheCreationPer1M   float64
+	longContext          *CatalogContextRate
+	fromCatalog          bool
+	hasCachedRate        bool
+	hasReasoningRate     bool
+	hasCacheCreationRate bool
 }
 
 // TokenCounts is what the cost formula reads. PromptTokens is cache-INCLUSIVE:
@@ -80,12 +85,13 @@ func IsFreeModel(model string) bool {
 }
 
 // GetPricingForModel resolves the rates for a model, mirroring upstream's
-// four-step chain (open-sse/providers/pricing.js getPricingForModel):
+// server-side pricing precedence:
 //
 //  1. the provider's own table, so a gateway can price a model differently
 //  2. a free namespace, which must not fall through to a paid rate
-//  3. the canonical table, tried with and without the vendor prefix stripped
-//  4. the ordered pattern table
+//  3. the provider's synced catalog rate
+//  4. the canonical table, tried with and without the vendor prefix stripped
+//  5. the ordered pattern table
 //
 // It reports false when nothing prices the model. Upstream records a cost of 0
 // in that case rather than inventing a rate, and so does CalculateCost.
@@ -101,6 +107,10 @@ func GetPricingForModel(provider, model string) (ModelPricing, bool) {
 
 	if IsFreeModel(model) {
 		return zeroPricing, true
+	}
+
+	if p, ok := catalogModelPricing(provider, model); ok {
+		return p, true
 	}
 
 	base := model
@@ -203,6 +213,9 @@ func matchPricingPattern(pattern, model string) bool {
 // table falls back the way upstream does (cached → input, reasoning → output,
 // cache_creation → input).
 func CalculateCost(tokens TokenCounts, p ModelPricing) float64 {
+	if p.longContext != nil && tokens.PromptTokens > p.longContext.Threshold {
+		p = p.longContext.apply(p)
+	}
 	nonCachedInput := tokens.PromptTokens - tokens.CachedTokens - tokens.CacheCreationTokens
 	if nonCachedInput < 0 {
 		nonCachedInput = 0
@@ -211,7 +224,7 @@ func CalculateCost(tokens TokenCounts, p ModelPricing) float64 {
 	cost := float64(nonCachedInput) / 1_000_000 * p.InputPer1M
 	if tokens.CachedTokens > 0 {
 		rate := p.CachedPer1M
-		if rate == 0 {
+		if rate == 0 && !p.hasCachedRate {
 			rate = p.InputPer1M
 		}
 		cost += float64(tokens.CachedTokens) / 1_000_000 * rate
@@ -219,27 +232,30 @@ func CalculateCost(tokens TokenCounts, p ModelPricing) float64 {
 	cost += float64(tokens.CompletionTokens) / 1_000_000 * p.OutputPer1M
 	if tokens.ReasoningTokens > 0 {
 		rate := p.ReasoningPer1M
-		if rate == 0 {
+		if rate == 0 && !p.hasReasoningRate {
 			rate = p.OutputPer1M
 		}
 		cost += float64(tokens.ReasoningTokens) / 1_000_000 * rate
 	}
 	if tokens.CacheCreationTokens > 0 {
-		rate := p.CacheCreationPer1M
-		if rate == 0 {
-			rate = p.InputPer1M
-		}
-		hourly := tokens.CacheCreation1hTokens
-		if hourly > tokens.CacheCreationTokens {
-			hourly = tokens.CacheCreationTokens
-		}
-		if hourly > 0 {
-			// 2x input over 1.25x input is exactly 1.6x the 5-minute rate.
-			cost += float64(hourly) / 1_000_000 * rate * 8 / 5
-		}
-		cost += float64(tokens.CacheCreationTokens-hourly) / 1_000_000 * rate
+		cost += cacheCreationCost(tokens, p)
 	}
 	return cost
+}
+
+func cacheCreationCost(tokens TokenCounts, p ModelPricing) float64 {
+	rate := p.CacheCreationPer1M
+	if rate == 0 && !p.hasCacheCreationRate {
+		rate = p.InputPer1M
+	}
+	hourly := max(0, min(tokens.CacheCreation1hTokens, tokens.CacheCreationTokens))
+	// The legacy table implies a 1.25x five-minute base and a 2x hourly rate.
+	// Catalog cache-write rates are independent of the upstream hourly input multiplier.
+	hourlyRate := rate * 8 / 5
+	if p.fromCatalog {
+		hourlyRate = p.InputPer1M * 2
+	}
+	return (float64(tokens.CacheCreationTokens-hourly)*rate + float64(hourly)*hourlyRate) / 1_000_000
 }
 
 // EstimateCost resolves the rates for a model and prices a request against them.

@@ -23,7 +23,7 @@ func (h *ChatHandler) HandleCatalogSyncStatus(w http.ResponseWriter, r *http.Req
 
 // HandleCatalogSyncTrigger triggers a manual catalog sync (POST /api/models/catalog-sync).
 func (h *ChatHandler) HandleCatalogSyncTrigger(w http.ResponseWriter, r *http.Request) {
-	err := providers.SyncModelCatalog(r.Context(), h.Client, "")
+	err := providers.SyncModelCatalog(r.Context(), h.Client, h.CatalogPath)
 	if err != nil {
 		handlerutil.WriteJSONError(w, http.StatusServiceUnavailable, err.Error())
 		return

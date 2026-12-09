@@ -20,6 +20,7 @@ import (
 	"9router/proxy/internal/handlers/dashboard"
 	"9router/proxy/internal/headroom"
 	"9router/proxy/internal/minimaxcheckin"
+	"9router/proxy/internal/pricing"
 	"9router/proxy/internal/providers"
 	"9router/proxy/internal/proxy/executor"
 	"9router/proxy/internal/proxy/oauth"
@@ -118,6 +119,10 @@ func ProvideServer(p ServerParams) *http.Server {
 			log.Printf("[config] auto-update enabled=%v", autoUpdate)
 
 			catalogPath := filepath.Join(filepath.Dir(p.Config.DatabasePath), "model-catalog.json")
+			if p.ChatHandler != nil {
+				p.ChatHandler.CatalogPath = catalogPath
+			}
+			pricing.SetCatalogPriceLookup(providers.GetCatalogPricing)
 			providers.StartBackgroundCatalogSync(shutdown.Context(), nil, catalogPath)
 			// Per-model capability overrides: the same install pattern as the
 			// synced catalog, because internal/providers must stay DB-free.

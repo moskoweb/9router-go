@@ -13,7 +13,6 @@ import cliEndpoints from './endpoints/cli.ts'
 import authEndpoints from './endpoints/auth.ts'
 import jailbreakEndpoints from './endpoints/jailbreak.ts'
 import skillsEndpoints from './endpoints/skills.ts'
-import pricingEndpoints from './endpoints/pricing.ts'
 import translatorEndpoints from './endpoints/translator.ts'
 
 export type * from './types'
@@ -35,6 +34,5 @@ export const api = {
   ...authEndpoints,
   ...jailbreakEndpoints,
   ...skillsEndpoints,
-  ...pricingEndpoints,
   ...translatorEndpoints,
 }
