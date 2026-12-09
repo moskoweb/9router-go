@@ -16,6 +16,7 @@ import (
 	"9router/proxy/internal/atomicfile"
 
 	"9router/proxy/internal/log"
+	"9router/proxy/internal/pricing"
 )
 
 const (
@@ -48,6 +49,7 @@ type SyncedCatalog struct {
 	SyncedAt  string                                  `json:"syncedAt,omitempty"`
 	Models    map[string]SyncedModelModalities        `json:"models"`
 	Providers map[string]map[string]SyncedModelLimits `json:"providers"`
+	Prices    map[string]pricing.CatalogRate          `json:"prices,omitempty"`
 }
 
 // UnmarshalJSON accepts syncedAt as either an ISO string (this build's writer)
@@ -285,6 +287,7 @@ func LoadCatalogFromFile(filePath string) error {
 	syncStateMu.Lock()
 	syncState.LastSync = cat.SyncedAt
 	syncState.ModelCount = len(cat.Models)
+	syncState.ETag = ""
 	syncStateMu.Unlock()
 
 	return nil
@@ -362,6 +365,7 @@ func SyncModelCatalog(ctx context.Context, client *http.Client, filePath string)
 				Context int `json:"context"`
 				Output  int `json:"output"`
 			} `json:"limit"`
+			Cost *modelsDevCost `json:"cost"`
 		} `json:"models"`
 	}
 
@@ -374,12 +378,18 @@ func SyncModelCatalog(ctx context.Context, client *http.Client, filePath string)
 
 	modelsMap := make(map[string]SyncedModelModalities)
 	providersMap := make(map[string]map[string]SyncedModelLimits)
+	prices := make(map[string]pricing.CatalogRate)
+	modelCount := 0
 
 	for provID, provData := range rawData {
 		// Several upstream ids normalize to the same base (claude-opus-4-thinking:1024,
 		// :8192, :32768 …) and must not stack their modalities.
 		seen := make(map[string]bool, len(provData.Models))
 		for modelID, mData := range provData.Models {
+			modelCount++
+			if price, ok := mData.Cost.pricing(); ok {
+				prices[strings.ToLower(provID)+":"+strings.ToLower(modelID)] = price
+			}
 			base := catalogBaseID(modelID)
 			if seen[base] {
 				continue
@@ -423,11 +433,30 @@ func SyncModelCatalog(ctx context.Context, client *http.Client, filePath string)
 		}
 	}
 
+	catalogMu.RLock()
+	hadPrices := globalCatalog != nil && len(globalCatalog.Prices) > 0
+	catalogMu.RUnlock()
+	var catalogErr error
+	switch {
+	case modelCount == 0:
+		catalogErr = errors.New("models.dev returned an empty catalog")
+	case len(prices) == 0 && hadPrices:
+		catalogErr = errors.New("models.dev returned no usable prices")
+	}
+	if catalogErr != nil {
+		syncStateMu.Lock()
+		syncState.LastError = catalogErr.Error()
+		syncStateMu.Unlock()
+		return catalogErr
+	}
+	newEtag := resp.Header.Get("ETag")
 	nowStr := time.Now().UTC().Format(time.RFC3339)
 	synced := &SyncedCatalog{
+		ETag:      newEtag,
 		SyncedAt:  nowStr,
 		Models:    modelsMap,
 		Providers: providersMap,
+		Prices:    prices,
 	}
 
 	catalogMu.Lock()
@@ -435,7 +464,21 @@ func SyncModelCatalog(ctx context.Context, client *http.Client, filePath string)
 	catalogMu.Unlock()
 	InvalidateCapabilitiesCache()
 
-	newEtag := resp.Header.Get("ETag")
+	// Write to disk if filePath configured. The temp → sync → rename replace is
+	// what keeps a sync interrupted halfway from leaving a truncated catalog
+	// behind, which the next boot would fail to decode.
+	if filePath != "" {
+		outBytes, err := json.Marshal(synced, jsontext.WithIndent("  "))
+		if err == nil {
+			err = atomicfile.WriteFile(filePath, outBytes, 0o644)
+		}
+		if err != nil {
+			// Fetch again on the next sync so it can retry writing the snapshot.
+			newEtag = ""
+			log.Warn("catalog_sync", "write catalog file failed", "path", filePath, "error", err)
+		}
+	}
+
 	syncStateMu.Lock()
 	syncState.LastSync = nowStr
 	syncState.LastError = ""
@@ -443,20 +486,7 @@ func SyncModelCatalog(ctx context.Context, client *http.Client, filePath string)
 	syncState.ModelCount = len(modelsMap)
 	syncStateMu.Unlock()
 
-	// Write to disk if filePath configured. The temp → sync → rename replace is
-	// what keeps a sync interrupted halfway from leaving a truncated catalog
-	// behind, which the next boot would fail to decode.
-	if filePath != "" {
-		if outBytes, err := json.Marshal(synced, jsontext.WithIndent("  ")); err == nil {
-			if writeErr := atomicfile.WriteFile(filePath, outBytes, 0o644); writeErr != nil {
-				// The in-memory catalog is already live; a disk failure must not
-				// fail an otherwise successful sync.
-				log.Warn("catalog_sync", "write catalog file failed", "path", filePath, "error", writeErr)
-			}
-		}
-	}
-
-	log.Info("catalog_sync", "catalog synchronized successfully", "models", len(modelsMap), "providers", len(providersMap))
+	log.Info("catalog_sync", "catalog synchronized successfully", "models", len(modelsMap), "providers", len(providersMap), "prices", len(prices))
 	return nil
 }
 

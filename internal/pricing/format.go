@@ -51,17 +51,17 @@ func BuildOpenRouterPricing(provider, model string) *OpenRouterPricing {
 		Input:      p.InputPer1M,
 		Output:     p.OutputPer1M,
 	}
-	if p.CachedPer1M > 0 {
+	if p.CachedPer1M > 0 || p.hasCachedRate {
 		res.InputCacheRead = FormatPerTokenPrice(p.CachedPer1M)
 		c := p.CachedPer1M
 		res.Cached = &c
 	}
-	if p.CacheCreationPer1M > 0 {
+	if p.CacheCreationPer1M > 0 || p.hasCacheCreationRate {
 		res.InputCacheWrite = FormatPerTokenPrice(p.CacheCreationPer1M)
 		cc := p.CacheCreationPer1M
 		res.CacheCreation = &cc
 	}
-	if p.ReasoningPer1M > 0 {
+	if p.ReasoningPer1M > 0 || p.hasReasoningRate {
 		r := p.ReasoningPer1M
 		res.Reasoning = &r
 	}
