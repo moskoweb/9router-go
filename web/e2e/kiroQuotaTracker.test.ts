@@ -47,6 +47,8 @@ test('loads Kiro credits when filtering providers and when opening the next acco
   const { page, baseURL } = app
   await page.goto(`${baseURL}/dashboard/quota?provider=deepseek`)
   await page.getByText('e2e-deepseek', { exact: true }).waitFor()
+  await page.getByRole('combobox', { name: 'Accounts per page' }).click()
+  await page.getByRole('option', { name: 'Custom', exact: true }).click()
   const pageSize = page.getByRole('spinbutton', { name: 'Custom accounts per page' })
   await pageSize.fill('1')
   await pageSize.press('Enter')
