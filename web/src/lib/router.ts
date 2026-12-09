@@ -30,7 +30,6 @@ export type ActiveTab =
   | 'security'
   | 'plans'
   | 'jailbreak'
-  | 'pricing'
   | 'keys' // legacy alias for the endpoint tab; see ROUTE_TO_TAB below
 
 export const TAB_ROUTES: Record<ActiveTab, string> = {
@@ -62,7 +61,6 @@ export const TAB_ROUTES: Record<ActiveTab, string> = {
   security: '/dashboard/security',
   plans: '/dashboard/plans',
   jailbreak: '/dashboard/jailbreak',
-  pricing: '/dashboard/pricing',
   // Legacy alias: keys are managed on the endpoint tab (issue #199), so both
   // tabs resolve to the same route rather than leaving one unreachable.
   keys: '/dashboard/endpoint',
@@ -192,10 +190,6 @@ const ROUTE_TO_TAB: Record<string, ActiveTab> = {
   '/plans': 'plans',
   '/dashboard/jailbreak': 'jailbreak',
   '/jailbreak': 'jailbreak',
-
-  // pricing: per-model rate editor
-  '/dashboard/pricing': 'pricing',
-  '/pricing': 'pricing',
 }
 
 // The Usage page's sections. Cache Analytics and Compression Analytics joined
@@ -263,7 +257,6 @@ export function pathToTab(pathname: string): ActiveTab {
   if (normalized.includes('keys')) return 'endpoint'
   if (normalized.includes('security')) return 'security'
   if (normalized.includes('plans')) return 'plans'
-  if (normalized.includes('pricing')) return 'pricing'
   if (normalized.includes('profile') || normalized.includes('settings')) return 'settings'
   return 'endpoint'
 }

@@ -90,7 +90,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { kind: 'link', id: 'security', label: 'Security', icon: 'shield_lock' },
       { kind: 'link', id: 'jailbreak', label: 'Persona', icon: 'masks' },
       PLANS_LINK,
-      { kind: 'link', id: 'pricing', label: 'Pricing', icon: 'payments' },
     ],
   },
   {

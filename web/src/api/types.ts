@@ -1432,26 +1432,3 @@ export interface FeaturedSkill {
   why: string
   install: string
 }
-
-// Per-million-token rates for one model, mirroring the wire shape
-// internal/handlers/dashboard/pricing.go's pricingRate returns/accepts.
-// cached/reasoning/cacheCreation are omitted by the server (omitempty) when
-// zero, so a model with no cache or reasoning pricing simply lacks the key.
-export interface PricingRate {
-  input: number
-  output: number
-  cached?: number
-  reasoning?: number
-  cache_creation?: number
-}
-
-/** GET /api/pricing: every provider's models, defaults merged with overrides. */
-export type PricingCatalog = Record<string, Record<string, PricingRate>>
-
-/**
- * PATCH /api/pricing body: a partial override for one or more provider/model
- * rates. Only input/output/cached are actually persisted server-side (see
- * pricingRateFields in pricing.go); reasoning/cache_creation are accepted but
- * not yet stored.
- */
-export type PricingOverridePayload = Record<string, Record<string, Partial<PricingRate>>>

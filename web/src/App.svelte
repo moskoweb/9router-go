@@ -22,7 +22,6 @@
   import SkillsView from './components/SkillsView.svelte'
   import SecurityPanel from './components/security/SecurityPanel.svelte'
   import PlansView from './components/plans/PlansView.svelte'
-  import PricingView from './components/PricingView.svelte'
   import Sidebar from './components/Sidebar.svelte'
   import UpdateModal from './components/UpdateModal.svelte'
   import type { SystemVersionInfo } from './api/client'
@@ -385,7 +384,6 @@
     },
     plans: { title: 'Plans', description: 'Per-key quota plans and policy resolution' },
     jailbreak: { title: 'Persona', description: 'Per-model system-prompt injection and Gemini safety bypass' },
-    pricing: { title: 'Pricing', description: 'Per-model token rates — defaults and operator overrides' },
     keys: { title: 'Endpoint & Key', description: 'API endpoint and key configuration' },
   }
 
@@ -845,8 +843,6 @@
               {:catch}
                 {@render routeError()}
               {/await}
-            {:else if activeTab === 'pricing'}
-              <PricingView />
             {/if}
           {/if}
         </div>
