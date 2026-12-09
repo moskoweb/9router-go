@@ -75,7 +75,7 @@ func (cost *modelsDevCost) pricing() (pricing.CatalogRate, bool) {
 		if tier.Tier.Type != "context" || tier.Tier.Size <= 0 {
 			continue
 		}
-		if rates, ok := tier.modelsDevRates.pricing(); ok {
+		if rates, ok := tier.pricing(); ok {
 			price.LongContext = &pricing.CatalogContextRate{Threshold: tier.Tier.Size, CatalogRates: rates}
 			break
 		}

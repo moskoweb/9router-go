@@ -214,7 +214,7 @@ func matchPricingPattern(pattern, model string) bool {
 // cache_creation → input).
 func CalculateCost(tokens TokenCounts, p ModelPricing) float64 {
 	if p.longContext != nil && tokens.PromptTokens > p.longContext.Threshold {
-		p = p.longContext.CatalogRates.apply(p)
+		p = p.longContext.apply(p)
 	}
 	nonCachedInput := tokens.PromptTokens - tokens.CachedTokens - tokens.CacheCreationTokens
 	if nonCachedInput < 0 {

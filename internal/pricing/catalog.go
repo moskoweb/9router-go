@@ -35,7 +35,7 @@ func SetCatalogPriceLookup(lookup func(provider, model string) (CatalogRate, boo
 func catalogModelPricing(provider, model string) (ModelPricing, bool) {
 	if lookup := catalogPriceLookup.Load(); lookup != nil {
 		if rate, ok := (*lookup)(provider, model); ok {
-			return rate.CatalogRates.apply(ModelPricing{longContext: rate.LongContext, fromCatalog: true}), true
+			return rate.apply(ModelPricing{longContext: rate.LongContext, fromCatalog: true}), true
 		}
 	}
 	return ModelPricing{}, false
