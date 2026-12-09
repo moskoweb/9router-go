@@ -213,7 +213,7 @@
       {/if}
 
       {#if providerConnections.length > 0}
-        <div class="flex w-56 max-w-full items-center gap-2" title="Sort the displayed connections">
+        <div class="flex w-56 max-w-full items-center gap-2" title="Sort the displayed connections. Routing order is configured under Connection settings.">
           <Select
             value={displaySortMode}
             size="sm"

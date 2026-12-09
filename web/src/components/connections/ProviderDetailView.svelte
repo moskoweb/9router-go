@@ -182,12 +182,7 @@
   // need their Connect/OAuth + API Key buttons.
   let isNoAuth = $derived(selectedCatalogItem?.noAuth === true)
 
-  // Manual display-order control for this provider's connection list.
-  // 'priority' is the only axis the automatic rotation itself can act on;
-  // the quota axes below are a triage/visualization aid for the operator
-  // only — see the DISPLAY_SORT_OPTIONS doc comment further down for the
-  // exact wording shown in the UI about what this control does and does not
-  // affect.
+  // This order is a browser preference. Routing uses the provider's rotation settings.
   type DisplaySortMode = 'priority' | 'fiveHour:asc' | 'fiveHour:desc' | 'sevenDay:asc' | 'sevenDay:desc'
   const DISPLAY_SORT_OPTIONS: { value: DisplaySortMode; label: string }[] = [
     { value: 'priority', label: 'Priority (default)' },
@@ -196,7 +191,26 @@
     { value: 'sevenDay:asc', label: '7-day quota — closest to empty first' },
     { value: 'sevenDay:desc', label: '7-day quota — most remaining first' },
   ]
-  let displaySortMode = $state<DisplaySortMode>('priority')
+  let sortSelection = $state<{ provider: string; mode: DisplaySortMode } | null>(null)
+  let sortStorageKey = $derived(`connectionDisplaySort:${providerId}`)
+  let displaySortMode = $derived.by((): DisplaySortMode => {
+    if (sortSelection?.provider === providerId) return sortSelection.mode
+    try {
+      const saved = window.localStorage.getItem(sortStorageKey)
+      return DISPLAY_SORT_OPTIONS.find(({ value }) => value === saved)?.value ?? 'priority'
+    } catch {
+      return 'priority'
+    }
+  })
+
+  function changeDisplaySortMode(mode: DisplaySortMode) {
+    sortSelection = { provider: providerId, mode }
+    try {
+      window.localStorage.setItem(sortStorageKey, mode)
+    } catch {
+      // The selection still works for this visit if browser storage is unavailable.
+    }
+  }
   // Server-resolved id order for the active quota sort axis, re-fetched via
   // GET /api/providers/client?sort=... (internal/handlers/dashboard/connections.go
   // HandleGetProvidersClient / parseQuotaSortMode) whenever the mode or the
@@ -208,25 +222,25 @@
   $effect(() => {
     const mode = displaySortMode
     const pid = providerId
-    if (mode === 'priority') {
-      quotaSortedIds = null
-      return
-    }
-    quotaSortLoading = true
+    quotaSortedIds = null
+    quotaSortLoading = mode !== 'priority'
+    if (mode === 'priority') return
+    let current = true
     const params = new URLSearchParams({ provider: pid, sort: mode, pageSize: '500' })
     api
       .getProvidersClientPage(params.toString())
       .then((res) => {
-        if (pid !== providerId || mode !== displaySortMode) return // superseded
-        quotaSortedIds = (res.connections || []).map((c) => c.id)
+        if (current) quotaSortedIds = (res.connections || []).map((c) => c.id)
       })
       .catch(() => {
-        if (pid !== providerId || mode !== displaySortMode) return
-        quotaSortedIds = null
+        if (current) quotaSortedIds = null
       })
       .finally(() => {
-        if (pid === providerId && mode === displaySortMode) quotaSortLoading = false
+        if (current) quotaSortLoading = false
       })
+    return () => {
+      current = false
+    }
   })
 
   // Filtered connections for this provider. Default order is priority ASC;
@@ -3891,7 +3905,7 @@
     {emailPrivacy}
     displaySortModeOptions={DISPLAY_SORT_OPTIONS}
     {displaySortMode}
-    onDisplaySortModeChange={(v) => (displaySortMode = v)}
+    onDisplaySortModeChange={changeDisplaySortMode}
     {quotaSortLoading}
     {isAllSelected}
     onToggleSelectAll={toggleSelectAll}
