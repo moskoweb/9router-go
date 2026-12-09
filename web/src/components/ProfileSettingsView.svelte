@@ -963,11 +963,11 @@
     {/snippet}
 
     <Tabs.Root value="Display">
-      <Tabs.List aria-label="Settings sections" class="mb-5 flex flex-wrap gap-1 rounded-xl border border-border bg-surface-2 p-1 sm:w-fit">
+      <Tabs.List aria-label="Settings sections" class="mb-5 grid grid-cols-4 gap-1 rounded-xl border border-border bg-surface-2 p-1 sm:flex sm:w-fit">
         {#each settingsTabs as tab (tab)}
           <Tabs.Trigger
             value={tab}
-            class="min-h-9 flex-1 rounded-lg px-3 text-sm font-medium text-text-muted hover:text-text-main focus-visible:outline-2 focus-visible:outline-brand-500 data-[state=active]:bg-surface data-[state=active]:text-text-main data-[state=active]:shadow-sm"
+            class="min-h-9 rounded-lg px-1 text-sm font-medium text-text-muted hover:text-text-main focus-visible:outline-2 focus-visible:outline-brand-500 data-[state=active]:bg-surface data-[state=active]:text-text-main data-[state=active]:shadow-sm sm:px-3"
           >
             {tab}
           </Tabs.Trigger>

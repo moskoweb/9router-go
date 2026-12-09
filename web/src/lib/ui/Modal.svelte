@@ -113,7 +113,7 @@
             {#if icon}
               <span class="material-symbols-outlined text-[20px] text-brand-500" aria-hidden="true">{icon}</span>
             {/if}
-            {title}
+            <span class="line-clamp-2 min-w-0 [overflow-wrap:anywhere]" title={title}>{title}</span>
           </h2>
           {#if onClose}
             <IconButton icon="close" label="Close" onclick={onClose} />
@@ -121,7 +121,7 @@
         </header>
       {/if}
 
-      <div class="min-h-0 overflow-y-auto p-6 custom-scrollbar">
+      <div class="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 custom-scrollbar">
         {@render children?.()}
       </div>
 

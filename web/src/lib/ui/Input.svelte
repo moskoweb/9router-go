@@ -26,11 +26,7 @@
         to call .focus() on it directly (e.g. autofocusing a modal's search
         field). Same pattern as Button.svelte's own `el` prop. */
     el = $bindable(undefined),
-    /**
-     * Optional field id. Set it and the label points at the input, so clicking the
-     * label focuses the field and a screen reader announces the pair; without one
-     * the label is decoration.
-     */
+    /** Optional override for the generated id of an input with a visible label. */
     id = '',
     /**
      * Accessible name for a field with no visible `label` (e.g. a search box
@@ -99,6 +95,9 @@
     onkeydown?: (event: KeyboardEvent) => void
   } = $props()
 
+  const generatedId = $props.id()
+  const inputId = $derived(id || (label ? generatedId : undefined))
+
   // Height/padding/radius/type-size per size name. Horizontal padding and text
   // size follow Select/Combobox's scale (the sibling form primitives an Input
   // most often sits beside); height follows Button's scale exactly, sm included
@@ -124,7 +123,7 @@
 
 <div class="flex flex-col gap-1.5 {klass}">
   {#if label}
-    <label class="text-sm font-medium text-text-main" for={id || undefined}>
+    <label class="text-sm font-medium text-text-main" for={inputId}>
       {label}
       {#if required}<span class="text-red-500 ml-1">*</span>{/if}
     </label>
@@ -137,7 +136,7 @@
       </div>
     {/if}
     <input
-      id={id || undefined}
+      id={inputId}
       bind:this={el}
       {type}
       {placeholder}

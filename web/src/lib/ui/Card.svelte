@@ -44,10 +44,10 @@
     : ''} {paddings[padding]} {klass}"
 >
   {#if title || action}
-    <div class="flex items-center justify-between mb-4">
-      <div class="flex items-center gap-3">
+    <div class="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex min-w-0 items-center gap-3">
         {#if icon}
-          <div class="p-2 rounded-[10px] bg-bg text-text-muted">
+          <div class="shrink-0 rounded-[10px] bg-bg p-2 text-text-muted">
             {@render icon()}
           </div>
         {/if}
@@ -61,7 +61,7 @@
         </div>
       </div>
       {#if action}
-        <div>{@render action()}</div>
+        <div class="self-start sm:shrink-0 sm:self-auto">{@render action()}</div>
       {/if}
     </div>
   {/if}
