@@ -1,9 +1,11 @@
 <script lang="ts">
   import { api, type Plan, type PlanInput, type PlanPeriod } from '../../api/client'
-  import { Loader2, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-svelte'
+  import { Loader2, Plus, RefreshCw } from 'lucide-svelte'
   import Button from '../../lib/ui/Button.svelte'
   import Card from '../../lib/ui/Card.svelte'
+  import IconButton from '../../lib/ui/IconButton.svelte'
   import Input from '../../lib/ui/Input.svelte'
+  import Modal from '../../lib/ui/Modal.svelte'
   import Select from '../../lib/ui/Select.svelte'
   import Toggle from '../../lib/ui/Toggle.svelte'
 
@@ -25,6 +27,7 @@
   let isEditorOpen = $state(false)
   let editingId = $state<string | null>(null)
   let isSaving = $state(false)
+  let editorError: HTMLParagraphElement | undefined = $state()
   let formName = $state('')
   let formDescription = $state('')
   let formRpm = $state('0')
@@ -67,6 +70,10 @@
 
   $effect(() => {
     load()
+  })
+
+  $effect(() => {
+    editorError?.scrollIntoView({ block: 'nearest' })
   })
 
   function openCreate() {
@@ -219,7 +226,7 @@
     </div>
   </div>
 
-  {#if error}
+  {#if error && !isEditorOpen}
     <div
       class="rounded-[10px] border border-error/40 bg-error/10 px-4 py-3 text-sm text-error"
       role="alert"
@@ -244,21 +251,22 @@
     </Card>
   {:else}
     <Card padding="none" class="overflow-hidden">
-      <table class="w-full text-sm">
+      <table class="w-full table-fixed text-sm lg:table-auto">
         <thead class="bg-surface-2 text-text-muted">
           <tr>
             <th class="text-left font-medium px-4 py-2.5">Name</th>
-            <th class="text-left font-medium px-4 py-2.5">Rate limits</th>
-            <th class="text-left font-medium px-4 py-2.5">Budget</th>
-            <th class="text-left font-medium px-4 py-2.5">Models</th>
-            <th class="text-left font-medium px-4 py-2.5">Keys</th>
-            <th class="px-4 py-2.5"></th>
+            <th class="hidden text-left font-medium px-4 py-2.5 lg:table-cell">Rate limits</th>
+            <th class="hidden text-left font-medium px-4 py-2.5 lg:table-cell">Budget</th>
+            <th class="hidden text-left font-medium px-4 py-2.5 lg:table-cell">Models</th>
+            <th class="hidden text-left font-medium px-4 py-2.5 lg:table-cell">Keys</th>
+            <th class="w-24 px-4 py-2.5" aria-label="Actions"></th>
           </tr>
         </thead>
         <tbody>
           {#each plans as plan (plan.id)}
+            {@const modelSummary = plan.allowedModels?.length ? `${plan.allowedModels.length} pattern(s)` : 'all models'}
             <tr class="border-t border-border-subtle">
-              <td class="px-4 py-3">
+              <td class="px-4 py-3 [overflow-wrap:anywhere]">
                 <div class="font-medium text-text-main">{plan.name}</div>
                 {#if plan.description}
                   <div class="text-xs text-text-subtle mt-0.5">{plan.description}</div>
@@ -270,28 +278,26 @@
                     hard cutoff
                   </span>
                 {/if}
+                <dl class="mt-2 space-y-1 text-xs text-text-muted lg:hidden">
+                  <div><dt class="mr-1 inline">Rate limits</dt><dd class="inline font-medium text-text-main">{describeLimits(plan)}</dd></div>
+                  <div><dt class="mr-1 inline">Budget</dt><dd class="inline font-medium text-text-main">{usd(plan.limitMicros)}{#if plan.limitTokens} · {plan.limitTokens} tok{/if} · {plan.period}</dd></div>
+                  <div><dt class="mr-1 inline">Models</dt><dd class="inline font-medium text-text-main">{modelSummary}</dd></div>
+                  <div><dt class="mr-1 inline">Keys</dt><dd class="inline font-medium text-text-main">{keyCounts[plan.id] ?? 0}</dd></div>
+                </dl>
               </td>
-              <td class="px-4 py-3 text-text-muted">{describeLimits(plan)}</td>
-              <td class="px-4 py-3 text-text-muted">
+              <td class="hidden px-4 py-3 text-text-muted lg:table-cell">{describeLimits(plan)}</td>
+              <td class="hidden px-4 py-3 text-text-muted lg:table-cell">
                 {usd(plan.limitMicros)}{#if plan.limitTokens} · {plan.limitTokens} tok{/if}
                 <div class="text-xs text-text-subtle">{plan.period}</div>
               </td>
-              <td class="px-4 py-3 text-text-muted">
-                {plan.allowedModels?.length
-                  ? `${plan.allowedModels.length} pattern(s)`
-                  : 'all models'}
+              <td class="hidden px-4 py-3 text-text-muted lg:table-cell">
+                {modelSummary}
               </td>
-              <td class="px-4 py-3 text-text-muted">{keyCounts[plan.id] ?? 0}</td>
-              <td class="px-4 py-3">
+              <td class="hidden px-4 py-3 text-text-muted lg:table-cell">{keyCounts[plan.id] ?? 0}</td>
+              <td class="px-2 py-3 align-top lg:align-middle">
                 <div class="flex items-center justify-end gap-1">
-                  <Button variant="ghost" size="sm" onclick={() => openEdit(plan)} title="Edit plan" class="!h-auto !p-1.5">
-                    <Pencil size={15} />
-                    <span class="sr-only">Edit plan</span>
-                  </Button>
-                  <Button variant="ghost" size="sm" onclick={() => remove(plan)} title="Delete plan" class="!h-auto !p-1.5 hover:!text-error hover:!bg-error/10">
-                    <Trash2 size={15} />
-                    <span class="sr-only">Delete plan</span>
-                  </Button>
+                  <IconButton icon="edit" label="Edit plan" onclick={() => openEdit(plan)} />
+                  <IconButton icon="delete" label="Delete plan" variant="danger" onclick={() => remove(plan)} />
                 </div>
               </td>
             </tr>
@@ -301,25 +307,9 @@
     </Card>
   {/if}
 
-  {#if isEditorOpen}
-    <Card>
-    <form
-      onsubmit={(e) => {
-        e.preventDefault()
-        save(e)
-      }}
-      class="space-y-4"
-    >
-      <div class="flex items-center justify-between">
-        <h2 class="text-lg font-semibold text-text-main">
-          {editingPlan ? `Edit ${editingPlan.name}` : 'New plan'}
-        </h2>
-        <Button variant="ghost" size="sm" onclick={() => (isEditorOpen = false)} title="Close" class="!h-auto !p-1.5">
-          <X size={16} />
-          <span class="sr-only">Close</span>
-        </Button>
-      </div>
-
+  <Modal isOpen={isEditorOpen} title={editingPlan ? `Edit ${editingPlan.name}` : 'New plan'} size="xl"
+    closeOnOverlay={false} onClose={isSaving ? undefined : () => (isEditorOpen = false)}>
+    <form onsubmit={save} class="space-y-4">
       <div class="grid gap-4 sm:grid-cols-2">
         <Input label="Name" bind:value={formName} placeholder="Pro" />
         <label class="flex flex-col gap-1">
@@ -381,8 +371,11 @@
         ></textarea>
       </label>
 
+      {#if error}
+        <p bind:this={editorError} class="rounded-[10px] border border-error/40 bg-error/10 px-4 py-3 text-sm text-error" role="alert">{error}</p>
+      {/if}
       <div class="flex items-center justify-end gap-2">
-        <Button variant="outline" size="md" onclick={() => (isEditorOpen = false)}>
+        <Button variant="outline" size="md" onclick={() => (isEditorOpen = false)} disabled={isSaving}>
           Cancel
         </Button>
         <Button variant="primary" size="md" type="submit" disabled={isSaving}>
@@ -391,6 +384,5 @@
         </Button>
       </div>
     </form>
-    </Card>
-  {/if}
+  </Modal>
 </div>

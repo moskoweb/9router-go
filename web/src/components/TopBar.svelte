@@ -242,10 +242,10 @@
 </script>
 
 <header
-  class="h-16 bg-vibrancy backdrop-blur-xl border-b border-border-subtle px-4 lg:px-8 flex items-center justify-between gap-4 flex-shrink-0 z-20 transition-colors"
+  class="min-h-16 bg-vibrancy backdrop-blur-xl border-b border-border-subtle px-4 py-2 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 flex-shrink-0 z-20 transition-colors"
 >
   <!-- Left: Mobile menu toggle + Dynamic Title & Description -->
-  <div class="flex items-center gap-3 min-w-0 flex-1">
+  <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
     {#if onMenuClick}
       <IconButton icon="menu" label="Toggle menu" expanded={mobileMenuOpen} onclick={onMenuClick} class="lg:hidden" />
     {/if}
@@ -258,12 +258,14 @@
           </Button>
         </div>
         <div class="flex items-center gap-2 min-w-0">
-          <span class="hidden sm:inline material-symbols-outlined text-text-muted text-base">chevron_right</span>
+          <span class="hidden shrink-0 sm:inline-flex" aria-hidden="true">
+            <span class="material-symbols-outlined text-text-muted text-base">chevron_right</span>
+          </span>
           <div class="flex items-center gap-2 min-w-0">
             <span class="hidden shrink-0 sm:inline-flex">
               <ProviderIcon id={selectedProvider.id} size="sm" />
             </span>
-            <h1 class="text-base lg:text-2xl font-semibold text-text-main tracking-tight truncate">
+            <h1 class="min-w-0 text-base lg:text-2xl font-semibold text-text-main tracking-tight leading-tight [overflow-wrap:anywhere] lg:truncate">
               {selectedProvider.name}
             </h1>
           </div>
@@ -271,11 +273,11 @@
       </div>
     {:else}
       <div class="flex items-center gap-2.5 min-w-0">
-        <span class="hidden sm:block material-symbols-outlined text-primary text-xl lg:text-2xl flex-shrink-0">
-          {currentMeta.icon}
+        <span class="hidden shrink-0 sm:inline-flex" aria-hidden="true">
+          <span class="material-symbols-outlined text-primary text-xl lg:text-2xl">{currentMeta.icon}</span>
         </span>
         <div class="min-w-0">
-          <h1 class="text-base lg:text-lg font-semibold text-text-main truncate leading-tight tracking-tight">
+          <h1 class="text-base lg:text-lg font-semibold text-text-main leading-tight tracking-tight [overflow-wrap:anywhere] lg:truncate">
             {displayTitle}
           </h1>
           {#if displayDescription}

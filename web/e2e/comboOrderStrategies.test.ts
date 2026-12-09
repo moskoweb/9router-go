@@ -24,6 +24,7 @@ import type { Page } from '@playwright/test'
 import { startDashboard, type Dashboard } from './harness'
 
 const PORT = 20492
+const SLOW = 15_000
 const REPO_ROOT = resolve(import.meta.dirname, '..', '..')
 const SHOTS = join(REPO_ROOT, 'docs', 'screenshots')
 const CAPTURE = process.env.CAPTURE_SCREENSHOTS === '1'
@@ -54,13 +55,10 @@ beforeAll(async () => {
   page = app.page
   // Create a throwaway combo so the strategy picker renders.
   await page.goto(`${app.baseURL}/dashboard/combos`)
-  await page.waitForTimeout(1000)
   await page.getByRole('button', { name: /Create Combo/ }).first().click()
-  await page.waitForTimeout(500)
   await page.locator('input[placeholder="my-combo"]').fill('e2e-strategies')
-  await page.waitForTimeout(300)
   await page.getByRole('button', { name: 'Create', exact: true }).click()
-  await page.waitForTimeout(1500)
+  await strategyTrigger(page).waitFor({ timeout: SLOW })
 }, 120_000)
 
 afterAll(async () => {
@@ -80,7 +78,7 @@ describe('order-only combo strategies', () => {
       await expect(listbox.getByRole('option', { name: label, exact: true }).count()).resolves.toBe(1)
     }
     await page.keyboard.press('Escape')
-  })
+  }, SLOW)
 
   test('selecting lkgp binds the value', async () => {
     if (BASE) return
@@ -94,7 +92,7 @@ describe('order-only combo strategies', () => {
           path: join(SHOTS, '1627-combo-strategies-after.png'),
         })
     }
-  })
+  }, SLOW)
 
   test('advanced routing is collapsed and saves the call budget when opened', async () => {
     const advanced = page.locator('summary').filter({ hasText: 'Advanced routing' })
@@ -111,7 +109,7 @@ describe('order-only combo strategies', () => {
     expect(await budget.isVisible()).toBe(false)
     await advanced.click()
     expect(await budget.inputValue()).toBe('12')
-  }, 15_000)
+  }, SLOW)
 
   test('the original strategies are unchanged', async () => {
     const listbox = await openStrategyOptions(page)
@@ -133,5 +131,5 @@ describe('order-only combo strategies', () => {
           path: join(SHOTS, '1627-combo-strategies-before.png'),
         })
     }
-  })
+  }, SLOW)
 })

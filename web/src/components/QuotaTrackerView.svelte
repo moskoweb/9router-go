@@ -159,6 +159,7 @@
   let page = $state(1)
   let pageSize = $state(CONNECTIONS_PAGE_SIZE)
   let customPageSizeInput = $state(String(CONNECTIONS_PAGE_SIZE))
+  let showCustomPageSize = $state(false)
   let pagination = $state<Pagination>({
     page: 1,
     pageSize: CONNECTIONS_PAGE_SIZE,
@@ -964,7 +965,6 @@
   let hasVisibleConnections = $derived(sortedConnections.length > 0)
   let emptyState = $derived(getConnectionsEmptyMessage(totals, providerFilter, accountFilter))
   let connectionsPageSummary = $derived(getConnectionsPaginationSummary(pagination))
-  let isCustomPageSize = $derived(!ACCOUNT_PAGE_SIZE_OPTIONS.includes(pageSize))
   let selectedProviderLabel = $derived(
     providerFilter === 'all' ? 'All providers' : providerLabel(providerFilter),
   )
@@ -1142,6 +1142,7 @@
   function handlePageSizeChange(nextPageSize: number): void {
     page = 1
     pageSize = nextPageSize
+    showCustomPageSize = false
     customPageSizeInput = String(nextPageSize)
   }
 
@@ -1179,105 +1180,95 @@
        verb moves into one menu. Email masking, expiring-first ordering, both
        bulk toggles, auto-refresh and refresh were six more controls in this
        row, which is what made it wrap onto a second line (issue #224). -->
-  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-    <div class="flex flex-wrap items-center gap-1.5">
-      <!-- Provider filter dropdown -->
-      <!-- Not Button.svelte: the trigger's left glyph is an <img> (the
-           provider's own icon) for every option but "all", and Button only
-           renders a Material Symbols glyph string. The height was its own
-           invented scale (h-11 sm:h-8, matching neither Button's sm
-           h-10 sm:h-7 nor its md h-9) — realigned onto Button's documented
-           sm mobile-tap-target scale (see Button.svelte's sizes comment)
-           since every other interactive control in this row already uses it. -->
-      <div class="relative" bind:this={providerDropdownRoot}>
-        <button
-          type="button"
-          onclick={() => (providerMenuOpen = !providerMenuOpen)}
-          class="flex h-10 sm:h-7 items-center justify-between gap-1 rounded-lg border border-border-subtle bg-surface-2 px-2 text-xs text-text-main transition-colors hover:bg-surface-3"
-          aria-haspopup="menu"
-          aria-expanded={providerMenuOpen}
-          title="Filter quota providers"
+  <div role="group" aria-label="Quota filters" class="flex flex-wrap items-center gap-2 rounded-xl border border-border-subtle bg-surface px-3 py-2">
+    <!-- Provider filter dropdown -->
+    <!-- The trigger displays the selected provider's logo. -->
+    <div class="relative min-w-24 flex-1 max-[359px]:basis-full sm:flex-none" bind:this={providerDropdownRoot}>
+      <button
+        type="button"
+        onclick={() => (providerMenuOpen = !providerMenuOpen)}
+        class="flex h-7 w-full items-center justify-between gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-text-main shadow-sm transition-colors hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
+        aria-haspopup="menu"
+        aria-expanded={providerMenuOpen}
+        title="Filter quota providers"
+      >
+        <span class="flex min-w-0 items-center gap-1.5">
+          {#if providerFilter !== 'all'}
+            <img
+              src={getIconPath(providerFilter)}
+              alt={providerFilter}
+              class="size-[18px] rounded object-contain"
+              onerror={(e) => {
+                ;(e.currentTarget as HTMLImageElement).style.display = 'none'
+              }}
+            />
+          {/if}
+          <span class="truncate">{selectedProviderLabel}</span>
+        </span>
+        <span aria-hidden="true" class="material-symbols-outlined text-[14px] text-text-muted">expand_more</span>
+      </button>
+
+      {#if providerMenuOpen}
+        <div
+          use:portal
+          bind:this={providerDropdownPanel}
+          role="menu"
+          aria-label="Filter quota providers"
+          tabindex="-1"
+          style={providerPanelStyle}
+          class="fixed z-50 w-max rounded-xl border border-border bg-surface p-1.5 shadow-[var(--shadow-elev)]"
         >
-          <span class="flex min-w-0 items-center gap-1.5">
-            {#if providerFilter === 'all'}
-              <span class="material-symbols-outlined text-[14px] text-text-muted">apps</span>
-            {:else}
-              <img
-                src={getIconPath(providerFilter)}
-                alt={providerFilter}
-                class="size-[18px] rounded object-contain"
-                onerror={(e) => {
-                  ;(e.currentTarget as HTMLImageElement).style.display = 'none'
-                }}
-              />
-            {/if}
-            <span class="hidden truncate lg:inline">{selectedProviderLabel}</span>
-          </span>
-          <span class="material-symbols-outlined text-[14px] text-text-muted">expand_more</span>
-        </button>
-
-        {#if providerMenuOpen}
-          <div
-            use:portal
-            bind:this={providerDropdownPanel}
-            role="menu"
-            aria-label="Filter quota providers"
-            tabindex="-1"
-            style={providerPanelStyle}
-            class="fixed z-50 w-max rounded-xl border border-border bg-surface p-1.5 shadow-[var(--shadow-elev)]"
+          <!-- Not MenuItem: every option but "all" renders the provider's own
+               <img> icon (getIconPath), and MenuItem's `icon` prop only
+               accepts a Material Symbols glyph name, not an image source. -->
+          <button
+            type="button"
+            onclick={() => selectProviderFilter('all')}
+            class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors {providerFilter ===
+            'all'
+              ? 'bg-brand-500/10 text-brand-500'
+              : 'text-text-main hover:bg-surface-2'}"
           >
-            <!-- Not MenuItem: every option but "all" renders the provider's own
-                 <img> icon (getIconPath), and MenuItem's `icon` prop only
-                 accepts a Material Symbols glyph name, not an image source. -->
-            <button
-              type="button"
-              onclick={() => selectProviderFilter('all')}
-              class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors {providerFilter ===
-              'all'
-                ? 'bg-brand-500/10 text-brand-500'
-                : 'text-text-main hover:bg-surface-2'}"
-            >
-              <span class="material-symbols-outlined text-[22px]">apps</span>
-              <span class="font-medium">All providers</span>
-              {#if providerFilter === 'all'}
-                <span class="material-symbols-outlined ml-auto text-[20px]">check</span>
-              {/if}
-            </button>
-            <div class="my-1 h-px bg-border-subtle"></div>
-            <div class="max-h-72 overflow-y-auto pr-1">
-              {#each providerOptions as prov (prov)}
-                <button
-                  type="button"
-                  onclick={() => selectProviderFilter(prov)}
-                  class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors {providerFilter ===
-                  prov
-                    ? 'bg-brand-500/10 text-brand-500'
-                    : 'text-text-main hover:bg-surface-2'}"
-                >
-                  <img
-                    src={getIconPath(prov)}
-                    alt={prov}
-                    class="size-6 rounded-md object-contain"
-                    onerror={(e) => {
-                      ;(e.currentTarget as HTMLImageElement).style.display = 'none'
-                    }}
-                  />
-                  <span class="font-medium">{providerLabel(prov)}</span>
-                  {#if providerFilter === prov}
-                    <span class="material-symbols-outlined ml-auto text-[20px]">check</span>
-                  {/if}
-                </button>
-              {/each}
-            </div>
+            <span class="material-symbols-outlined text-[22px]">apps</span>
+            <span class="font-medium">All providers</span>
+            {#if providerFilter === 'all'}
+              <span class="material-symbols-outlined ml-auto text-[20px]">check</span>
+            {/if}
+          </button>
+          <div class="my-1 h-px bg-border-subtle"></div>
+          <div class="max-h-72 overflow-y-auto pr-1">
+            {#each providerOptions as prov (prov)}
+              <button
+                type="button"
+                onclick={() => selectProviderFilter(prov)}
+                class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors {providerFilter ===
+                prov
+                  ? 'bg-brand-500/10 text-brand-500'
+                  : 'text-text-main hover:bg-surface-2'}"
+              >
+                <img
+                  src={getIconPath(prov)}
+                  alt={prov}
+                  class="size-6 rounded-md object-contain"
+                  onerror={(e) => {
+                    ;(e.currentTarget as HTMLImageElement).style.display = 'none'
+                  }}
+                />
+                <span class="font-medium">{providerLabel(prov)}</span>
+                {#if providerFilter === prov}
+                  <span class="material-symbols-outlined ml-auto text-[20px]">check</span>
+                {/if}
+              </button>
+            {/each}
           </div>
-        {/if}
-      </div>
+        </div>
+      {/if}
+    </div>
 
-      <!-- Account status filter -->
+    <div class="w-32 shrink-0">
       <Select
         value={accountFilter}
         size="sm"
-        class="w-auto"
         ariaLabel="Filter accounts by status"
         options={ACCOUNT_FILTER_OPTIONS}
         onChange={(v) => {
@@ -1285,20 +1276,22 @@
           handleAccountFilterChange()
         }}
       />
+    </div>
 
-      <!-- Codex quota sort -->
-      {#if providerFilter === 'codex'}
+    {#if providerFilter === 'codex'}
+      <div class="w-40 max-w-full sm:w-48">
         <Select
           value={quotaSortMode}
           size="sm"
-          class="w-auto"
           ariaLabel="Sort Codex quotas by remaining"
           options={QUOTA_SORT_OPTIONS}
           onChange={(v) => (quotaSortMode = v as typeof quotaSortMode)}
         />
-      {/if}
+      </div>
+    {/if}
 
-      <Menu label="Quota tracker actions" triggerIcon="tune" minWidth="17rem">
+    <div class="ml-auto">
+      <Menu label="Quota tracker actions" triggerIcon="tune" hideLabel iconOnly compact minWidth="17rem">
         <MenuItem
           label={$emailPrivacy ? 'Show full emails' : 'Mask emails'}
           icon={$emailPrivacy ? 'visibility' : 'visibility_off'}
@@ -1417,7 +1410,7 @@
                 <ClaudeCacheTtl />
               </div>
             {/if}
-            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div class="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
               {#each group.connections as conn (conn.id)}
         {@const isActive = isActiveConn(conn)}
         {@const quota = quotaData[conn.id]}
@@ -1780,74 +1773,72 @@
       {/each}
     </div>
 
-    <!-- Pagination footer -->
-    <!-- Pagination footer buttons are size="sm": they sit beside the
-         page-size Select and the Prev/Next IconButtons, both already sm, in
-         the same dense footer row — not a different context from the modal
-         footers below, which stay at Button's md default because a modal's
-         Save/Redeem/Close is the page-level action for that dialog, the same
-         split ProxyPoolsView.svelte documents for its own list-row vs.
-         modal-footer buttons. -->
-    <div class="rounded-xl border border-border-subtle bg-surface-2/60 px-3 py-2">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="rounded-xl border border-border-subtle bg-surface px-3 py-2">
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <span class="text-xs text-text-muted">{connectionsPageSummary}</span>
         <div class="flex flex-wrap items-center gap-2">
-          <Select
-            value={isCustomPageSize ? 'custom' : String(pageSize)}
-            size="sm"
-            class="w-auto"
-            ariaLabel="Accounts per page"
-            options={[
-              ...ACCOUNT_PAGE_SIZE_OPTIONS.map((option) => ({ value: String(option), label: `${option} / page` })),
-              { value: 'custom', label: 'Custom' },
-            ]}
-            onChange={(nextValue) => {
-              if (nextValue === 'custom') return
-              const nextPageSize = Number.parseInt(nextValue, 10)
-              if (Number.isFinite(nextPageSize)) handlePageSizeChange(nextPageSize)
-            }}
-          />
-          <Input
-            type="number"
-            size="sm"
-            min="1"
-            max={String(ACCOUNT_PAGE_SIZE_MAX)}
-            inputmode="numeric"
-            bind:value={customPageSizeInput}
-            onblur={commitCustomPageSize}
-            onkeydown={handleCustomPageSizeKeydown}
-            class="w-20"
-            ariaLabel="Custom accounts per page"
-            placeholder="Custom"
-          />
-          <span class="text-xs text-text-muted">
-            Page {pagination.page} / {pagination.totalPages}
-          </span>
+          <div class="w-28">
+            <Select
+              value={showCustomPageSize ? 'custom' : String(pageSize)}
+              size="sm"
+              ariaLabel="Accounts per page"
+              options={[
+                ...ACCOUNT_PAGE_SIZE_OPTIONS.map((option) => ({ value: String(option), label: `${option} / page` })),
+                { value: 'custom', label: 'Custom' },
+              ]}
+              onChange={(nextValue) => {
+                if (nextValue === 'custom') {
+                  showCustomPageSize = true
+                  return
+                }
+                const nextPageSize = Number.parseInt(nextValue, 10)
+                if (Number.isFinite(nextPageSize)) handlePageSizeChange(nextPageSize)
+              }}
+            />
+          </div>
+          {#if showCustomPageSize}
+            <Input
+              type="number"
+              size="sm"
+              min="1"
+              max={String(ACCOUNT_PAGE_SIZE_MAX)}
+              inputmode="numeric"
+              bind:value={customPageSizeInput}
+              onblur={commitCustomPageSize}
+              onkeydown={handleCustomPageSizeKeydown}
+              class="w-20"
+              ariaLabel="Custom accounts per page"
+              placeholder="Custom"
+            />
+          {/if}
         </div>
-        <div class="flex items-center gap-1.5">
-          <Button variant="outline" size="sm" onclick={() => (page = 1)} disabled={pagination.page <= 1 || connectionsLoading || refreshingAll}>
-            First Page
-          </Button>
-          <IconButton
-            icon="chevron_left"
-            label="Previous accounts page"
-            size="sm"
-            variant="outline"
-            disabled={pagination.page <= 1 || connectionsLoading || refreshingAll}
-            onclick={() => (page = Math.max(1, page - 1))}
-          />
-          <IconButton
-            icon="chevron_right"
-            label="Next accounts page"
-            size="sm"
-            variant="outline"
-            disabled={pagination.page >= pagination.totalPages || connectionsLoading || refreshingAll}
-            onclick={() => (page = Math.min(pagination.totalPages, page + 1))}
-          />
-          <Button variant="outline" size="sm" onclick={() => (page = pagination.totalPages)} disabled={pagination.page >= pagination.totalPages || connectionsLoading || refreshingAll}>
-            Last Page
-          </Button>
-        </div>
+        {#if pagination.totalPages > 1}
+          <div class="flex items-center gap-1.5">
+            <span class="mr-1 text-xs text-text-muted">Page {pagination.page} / {pagination.totalPages}</span>
+            <Button variant="outline" size="sm" onclick={() => (page = 1)} disabled={pagination.page <= 1 || connectionsLoading || refreshingAll}>
+              First Page
+            </Button>
+            <IconButton
+              icon="chevron_left"
+              label="Previous accounts page"
+              size="sm"
+              variant="outline"
+              disabled={pagination.page <= 1 || connectionsLoading || refreshingAll}
+              onclick={() => (page = Math.max(1, page - 1))}
+            />
+            <IconButton
+              icon="chevron_right"
+              label="Next accounts page"
+              size="sm"
+              variant="outline"
+              disabled={pagination.page >= pagination.totalPages || connectionsLoading || refreshingAll}
+              onclick={() => (page = Math.min(pagination.totalPages, page + 1))}
+            />
+            <Button variant="outline" size="sm" onclick={() => (page = pagination.totalPages)} disabled={pagination.page >= pagination.totalPages || connectionsLoading || refreshingAll}>
+              Last Page
+            </Button>
+          </div>
+        {/if}
       </div>
     </div>
   {/if}

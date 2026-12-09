@@ -1282,9 +1282,9 @@
       {/if}
     <!-- Pre-enable security gate banner (upstream isLoginUnsafe) -->
     {#if isLoginUnsafe && !tunnelEnabled && !tailscaleEnabled}
-      <div class="mt-4 flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs">
-        <AlertTriangle class="w-4 h-4 shrink-0 text-amber-500" />
-        <p class="flex-1 leading-relaxed">{unsafeReason}</p>
+      <div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+        <AlertTriangle class="h-4 w-4 text-amber-500" aria-hidden="true" />
+        <p class="leading-relaxed">{unsafeReason}</p>
         <a
           href="/dashboard/profile"
           onclick={(e) => {
@@ -1293,7 +1293,7 @@
               navigate('settings')
             }
           }}
-          class="font-semibold underline hover:opacity-80 shrink-0"
+          class="col-start-2 justify-self-start font-semibold underline hover:opacity-80 sm:col-start-3"
         >
           Open settings
         </a>

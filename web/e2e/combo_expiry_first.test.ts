@@ -118,5 +118,5 @@ describe('expiry-first combo strategy', () => {
       ).resolves.toBe(1)
     }
     await page.keyboard.press('Escape')
-  })
+  }, 15_000)
 })

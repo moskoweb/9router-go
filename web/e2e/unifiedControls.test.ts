@@ -48,6 +48,21 @@ afterAll(async () => {
 })
 
 describe('top bar', () => {
+  test('shows the full page title and keeps header actions reachable at 320px', async () => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    try {
+      await page.goto(`${app.baseURL}/dashboard/translator-workbench`)
+      const heading = page.getByRole('heading', { name: 'Translator Workbench', exact: true, level: 1 })
+      await heading.waitFor()
+      expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await page.getByRole('button', { name: 'Account and display options' }).click()
+      await page.getByRole('menuitem', { name: 'Change Log' }).waitFor()
+    } finally {
+      await page.goto(`${app.baseURL}/dashboard/endpoint`)
+      await page.setViewportSize({ width: 1440, height: 900 })
+    }
+  }, SLOW)
+
   test(
     'every former standalone control is behind the one menu',
     async () => {
@@ -102,6 +117,45 @@ describe('top bar', () => {
     },
     SLOW,
   )
+})
+
+describe('plans on mobile', () => {
+  test('keeps plan actions on screen and opens the editor from its row', async () => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    try {
+      const settings = await page.request.put(`${app.baseURL}/api/settings`, {
+        data: { navVisibility: { hidden: [], order: [] } },
+      })
+      expect(settings.ok()).toBe(true)
+      const planName = `Browser audit ${'Plan'.repeat(20)}`
+      const plan = await page.request.post(`${app.baseURL}/api/plans`, {
+        data: { name: planName, period: 'monthly' },
+      })
+      expect(plan.ok()).toBe(true)
+      await page.goto(`${app.baseURL}/dashboard/plans`)
+      const row = page.getByRole('row').filter({ hasText: planName })
+      const edit = row.getByRole('button', { name: 'Edit plan' })
+      await edit.waitFor()
+      expect(await edit.evaluate((el) => el.getBoundingClientRect().right <= innerWidth)).toBe(true)
+      await edit.click()
+      const dialog = page.getByRole('dialog', { name: `Edit ${planName}` })
+      await dialog.waitFor()
+      const heading = dialog.getByRole('heading', { name: `Edit ${planName}` })
+      expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      const name = dialog.getByRole('textbox', { name: 'Name', exact: true })
+      await name.fill('', { timeout: 5_000 })
+      await name.press('Enter')
+      const error = dialog.getByText('Name is required')
+      await error.waitFor()
+      const box = (await error.boundingBox())!
+      expect(box.y + box.height).toBeLessThanOrEqual(568)
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+      expect(await edit.evaluate((el) => el === document.activeElement)).toBe(true)
+    } finally {
+      await page.setViewportSize({ width: 1440, height: 900 })
+    }
+  }, SLOW)
 })
 
 describe('quota tracker header', () => {

@@ -130,4 +130,39 @@ describe('antigravity quota card', () => {
     await cardFor('e2e-antigravity').getByText('Reset time unknown').first().waitFor({ timeout: SLOW })
     expect(await cardFor('e2e-antigravity').locator('[data-plan-badge]').count()).toBe(0)
   }, SLOW)
+
+  test('keeps filters on one desktop row and only shows page controls when needed', async () => {
+    const filters = page.getByRole('group', { name: 'Quota filters' })
+    const provider = filters.getByRole('button', { name: /All providers/ })
+    const status = filters.getByRole('combobox', { name: 'Filter accounts by status' })
+    const actions = filters.getByRole('button', { name: 'Quota tracker actions' })
+    await status.waitFor()
+    const positions = await Promise.all([provider, status, actions].map((control) => control.boundingBox()))
+    const centers = positions.map((box) => box ? box.y + box.height / 2 : Infinity)
+    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(4)
+
+    const pageSize = page.getByRole('combobox', { name: 'Accounts per page' })
+    const custom = page.getByRole('spinbutton', { name: 'Custom accounts per page' })
+    const next = page.getByRole('button', { name: 'Next accounts page' })
+    await pageSize.waitFor()
+    expect(await custom.isVisible()).toBe(false)
+    expect(await next.isVisible()).toBe(false)
+    await seed(page, app.baseURL, 'antigravity', 'e2e-pagination-account')
+    await page.reload()
+    await pageSize.click()
+    await page.getByRole('option', { name: 'Custom' }).click()
+    await custom.fill('1')
+    await custom.press('Enter')
+    await next.waitFor()
+    await next.click()
+    await page.getByText('Page 2 / 2', { exact: true }).waitFor()
+
+    await page.setViewportSize({ width: 320, height: 800 })
+    try {
+      expect(await page.locator('main').evaluate((main) => main.scrollWidth - main.clientWidth)).toBe(0)
+    } finally {
+      await page.setViewportSize({ width: 1440, height: 900 })
+    }
+  }, SLOW)
+
 })

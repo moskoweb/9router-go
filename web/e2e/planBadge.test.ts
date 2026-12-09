@@ -51,6 +51,7 @@ beforeAll(async () => {
   page = app.page
   const codexId = await seed(page, app.baseURL, 'codex', 'e2e-codex')
   const claudeId = await seed(page, app.baseURL, 'claude', 'e2e-claude')
+  const codexExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 
   // The usage payload the card reads. `toResponse` spreads `extra` into the
   // top level, and the tracker reads the subscription block off the raw
@@ -69,7 +70,7 @@ beforeAll(async () => {
           : { session: { used: 10, total: 100, remaining: 90, resetAt: null, unlimited: false } },
         subscription: isClaude
           ? { plan: 'Max 20x' }
-          : { plan: codexPlan, expiresAt: '2026-12-09T15:04:05Z' },
+          : { plan: codexPlan, expiresAt: codexExpiresAt },
       }),
     })
   })
