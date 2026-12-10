@@ -10,6 +10,7 @@
   // unchanged.
   import Modal from '../../lib/ui/Modal.svelte'
   import Button from '../../lib/ui/Button.svelte'
+  import { CODEX_REDIRECT_URI } from '../../lib/oauth-handoff'
 
   interface Props {
     isOpen: boolean
@@ -370,7 +371,7 @@
             bind:value={callbackInput}
             placeholder={providerId === 'freebuff'
               ? 'https://freebuff.com/onboard?auth_code=... or paste authToken'
-              : `${dashboardCallback()}?code=...&state=...`}
+              : `${providerId === 'codex' ? CODEX_REDIRECT_URI : dashboardCallback()}?code=...&state=...`}
             class="w-full px-2.5 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:border-primary font-mono"
           />
           <p class="text-xs text-text-muted mt-1">
@@ -378,6 +379,8 @@
               ? 'If the browser lands on /onboard, finish onboarding in the Freebuff tab, then paste the URL above or click Check & Connect.'
               : isClineOAuth
                 ? 'Log in via the Cline tab that opened — the connection completes automatically. If it fails, copy the redirect URL (containing code=...) here and click Connect.'
+                : providerId === 'codex' && oauthAuthUrl
+                  ? 'If localhost:1455 does not open after sign-in, copy the full URL from that tab into this field and click Connect.'
                 : oauthAuthUrl
                   ? 'Complete the login in the browser tab — the connection completes automatically. If it fails, copy the full URL from the browser here.'
                   : 'Paste the access token here, then click Connect.'}
