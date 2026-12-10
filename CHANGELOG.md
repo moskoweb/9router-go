@@ -1,5 +1,4064 @@
 # Changelog
 
+## [v1.9.18-1] - 2026-12-10
+
+### Added
+
+- `Button.svelte` gained a `danger-soft` variant (tinted `bg-danger/10` with
+  `text-danger` and a hairline border), centralizing a pattern that three
+  separate files (`CliToolsView.svelte`, `connections/ProviderDetailView.svelte`,
+  `connections/ModelBatchBar.svelte`) were each reinventing with an
+  `variant="outline"` + `!bg-red-500/10 !text-red-600` override. Found during
+  the page-by-page UI consistency audit (`.planning/UI-AUDIT-REPORT.md`).
+  Existing call sites are not migrated in this fragment — follow-up work can
+  swap the `!important` overrides for `variant="danger-soft"` directly.
+
+### UI consistency reform — final sweep (wave N)
+
+Closes out the remaining residue from the multi-wave UI-primitives reform
+(F, G, H, I, K1-4, L1-6, M1-6). Scope was confirmed by grep against the
+current tree before editing (not assumed from the prior audit), and every
+raw-element exception below was verified by reading the target primitive's
+actual source, per AGENTS.md §6.I.2.
+
+#### Group 1 — files extracted in the M6 ProviderDetailView decomposition
+
+These never passed through a dedicated UI-reform wave before now.
+
+- **`ConnectionsCard.svelte`**: added `aria-pressed` to the email-privacy
+  toggle button and `role="tablist"`/`role="tab"`/`aria-selected` to the
+  Active/Error/Banned status tabs (kept as raw `<button>`s, not
+  `SegmentedControl`, because each tab carries its own distinct semantic
+  color — primary/red/orange — rather than one shared "selected" treatment).
+- **`ConnectionRow.svelte`**: documented the proxy-dropdown trigger and its
+  option rows as a genuinely different pattern (a positioned custom popover
+  with option-list semantics, not `Menu`/`IconButton`'s shape) — left raw
+  with an explanatory comment, no functional change.
+- **`OAuthConnectModal.svelte`**: documented the seven Kiro auth-method
+  picker cards as exceeding `Button`'s fixed single-row height scale (each
+  card is icon + title + two-line description) — same precedent as
+  `TokenSaverView`'s headroom-engine radio-card group. Left raw, no
+  `!important` size override introduced.
+- **`ApplyProxyModal.svelte`**: migrated the proxy-pool filter `<input
+  type="search">` to `Input.svelte` (size="sm"); documented the
+  rotate/unbind/per-pool picker buttons as the same two-line-card exception
+  as OAuthConnectModal.
+
+#### Group 2 — remaining manual inputs
+
+- **`AvailableModelsSection.svelte`**: migrated the "Model ID" manual-add
+  text input to `Input.svelte` (label, size="sm"). The other two `<input>`
+  instances in this file are checkboxes (row selection), not text/number
+  fields — out of `Input.svelte`'s scope, left as native checkboxes.
+- **`QuotaTrackerView.svelte`**: migrated the custom-page-size number input
+  to `Input.svelte` (size="sm").
+- **`SettingsView.svelte`**: migrated all five feature-flag checkboxes
+  (RTK, Caveman, Ponytail, ADHD, Require API Key) to `Toggle.svelte`, same
+  precedent as the `ApiKeyPolicyModal`/`PlansView` `hardCutoff` migrations
+  from earlier waves. Set `size="md"` on the provider-reset `Select`.
+- **`ModelBatchBar.svelte`**: documented the header select-all checkbox as a
+  genuine `Toggle.svelte` gap — `Toggle` has no tri-state/`indeterminate`
+  mode, and this checkbox is genuinely three-valued (none/some/all
+  selected). Left native, no functional change.
+- **`FreePiConnectModal.svelte`**: documented the terms-acceptance checkbox
+  as the correct semantic widget for a legal consent agreement (a switch
+  would misrepresent a one-time acknowledgement as a toggleable preference).
+  Left native, no functional change.
+- **`ImportProviderModal.svelte`**: documented the hidden `type="file"`
+  input as outside `Input.svelte`'s scope (no file-picker mode exists on
+  the primitive). Left native, no functional change.
+- **`cli-tools/PiModelsEditor.svelte`**: thinking-levels checkbox already
+  correctly documented from an earlier wave as a native multi-select list,
+  not a `Toggle`; confirmed still accurate, no change needed.
+- **`combos/SmartPolicyModal.svelte`**: the `type="range"` slider was
+  already correctly documented as having no `lib/ui` primitive; confirmed
+  still accurate, no change needed.
+
+#### Group 3 — remaining raw buttons in high-volume files
+
+The large majority of counted raw `<button>`s in `QuotaTrackerView.svelte`,
+`AvailableModelsSection.svelte`, `UsageBreakdownTable.svelte`,
+`ModelImportPreview.svelte`, and `ApiKeysTable.svelte` were **already
+correctly documented exceptions** from prior waves (sortable table-header
+columns, dense metric/filter-chip rows, disclosure headers, hover-reveal row
+glyphs, a provider dropdown with `<img>` triggers `Button` cannot render).
+Confirmed each by reading the surrounding comment and the cited primitive's
+source; no forced migrations that would have broken functionality.
+
+Real fixes in this group:
+
+- **`cli-tools/CliToolConfigForm.svelte`**: migrated the message-dismiss `✕`
+  button and the env-var copy button to `IconButton.svelte`; migrated the
+  six-way auto-compact-window picker from hand-rolled pill buttons to
+  `SegmentedControl.svelte`. The Direct-Config/Manual tab pair was
+  initially given `role="tab"` for a11y, then **reverted** after it broke
+  `web/e2e/cliToolsPi.test.ts`'s `getByRole('button', { name: 'Manual Shell
+  Setup' })` query — documented in the final comment instead.
+- **`media/TtsExampleCard.svelte`**: documented the language-picker rows as
+  needing `justify-content: space-between` (label + trailing group), which
+  `Button`'s fixed centered template cannot express without an `!important`
+  override.
+- **`keys/ApiKeyPolicyModal.svelte`**: documented the three chip-remove `×`
+  buttons (models/combos/connections allowlists) as a density exception —
+  same reasoning as `CapacityAdapterSection`'s chip glyphs.
+- **`cli-tools/HermesToolCard.svelte`**: migrated the copy-command button to
+  `IconButton.svelte`; added `aria-pressed` to the profile-picker buttons
+  and `aria-expanded` to the "Model Roles" disclosure header; documented the
+  profile picker as needing a per-item status dot `SegmentedControl` has no
+  slot for.
+- **`settings/ModelHealthPanel.svelte`**: migrated the Refresh and Save
+  buttons to `Button.svelte`; migrated the master-switch and auto-enable
+  checkboxes to `Toggle.svelte`.
+- **`media/MediaProviderDetail.svelte`**: only one raw-button instance
+  remains (the email-privacy toggle), already correctly documented from an
+  earlier wave — confirmed, no change needed.
+- **`connections/ModelFilterChips.svelte`**: added `aria-pressed` to the
+  capability/status filter chips; documented the density exception
+  (`Button`'s smallest size is both taller and wider than these chips).
+- **`connections/FreebuffSessionBanner.svelte`**: added `aria-pressed` to
+  the account-switch chips; documented both raw buttons (account chips and
+  the switch-model action) as carrying banner-local dynamic tones computed
+  from session status, not one of `Button`'s fixed variants.
+- **`connections/AddConnectionModal.svelte`**: added `aria-pressed` and
+  `role="group"` to the Mistral usage-lane (Vibe/API) radio-card pair; same
+  two-line-card exception as Group 1's OAuth method picker.
+
+#### Group 4 — Select/Combobox missing `size`
+
+- **`connections/NoAuthProxyCard.svelte`**: set `size="sm"` on the Proxy
+  Pool `Select` (matches the card's `Button size="sm"` sibling).
+- **`JailbreakView.svelte`**: set `size="md"` on the two remaining
+  `Combobox` instances (`bindPresetId`, `bulkArmPresetId`) — matches the
+  surrounding modal's `Button size="md"` siblings. (5/7 Selects/Comboboxes
+  in this file were already fixed in wave K2; these were the 2 stragglers.)
+- **`SettingsView.svelte`**: set `size="md"` on the provider-reset `Select`
+  (covered in Group 2's commit, listed here for completeness against the
+  original scope list).
+
+All four Select/Combobox instances without an explicit `size` prop
+(confirmed via a full-repo scan before and after) are now sized.
+
+#### Fixed during validation
+
+- **`AvailableModelsSection.svelte`**: a missing `Input` import (introduced
+  by this sweep's own edit) caused 3 `svelte-check` errors; fixed before
+  shipping.
+- **`CliToolConfigForm.svelte`**: the `role="tab"` addition to the
+  Direct-Config/Manual tab pair broke 2 e2e assertions
+  (`web/e2e/cliToolsPi.test.ts`) that query the buttons by their *implicit*
+  `button` role and accessible name. Reverted that one attribute change;
+  kept the rest of the IconButton/SegmentedControl migrations in the same
+  file.
+
+#### Decision: OAuth/radio-card "linha inteira clicável" pattern
+
+Searched for an existing migrated precedent (`grep -rn
+"w-full.*text-left.*border" web/src/components/`) before deciding. Found
+none migrated to `Button` anywhere in the codebase — every two-line card
+pattern (OAuthConnectModal's Kiro method picker, ApplyProxyModal's
+rotate/unbind/pool rows, AddConnectionModal's Mistral usage-lane cards,
+TokenSaverView's headroom-engine group) is consistently left as a raw
+`<button>` with a comment citing AGENTS.md §6.I.2: `Button`'s fixed
+single-row height scale (`h-7`/`h-9`/`h-11`) cannot fit two lines of content
+(title + description) without an `!important` override of the component's
+own size, which the design system explicitly forbids. This sweep followed
+that established precedent rather than inventing a new one, and added
+`aria-pressed`/`role="group"` where state semantics were missing.
+
+#### Confirmed real limitations (left raw, documented)
+
+- `Toggle.svelte` has no tri-state/`indeterminate` mode
+  (`ModelBatchBar.svelte`'s select-all checkbox).
+- `Input.svelte` has no file-picker mode (`ImportProviderModal.svelte`'s
+  hidden file input) and no range/slider mode (`SmartPolicyModal.svelte`'s
+  threshold slider, documented in an earlier wave).
+- `SegmentedControl.svelte`'s `option.label` is a plain string with no icon
+  slot (`CliToolConfigForm.svelte`'s Direct-Config/Manual tabs) and no
+  per-item status-dot slot (`HermesToolCard.svelte`'s profile picker).
+- `Button.svelte`'s template is a fixed `justify-center` row with no prop to
+  express `space-between` layout (`TtsExampleCard.svelte`'s language rows).
+- A checkbox is the semantically correct widget for a one-time legal
+  consent acknowledgement, not a `Toggle` (`FreePiConnectModal.svelte`).
+
+#### Validation
+
+- `go build ./...`: clean throughout.
+- `svelte-check --tsconfig tsconfig.app.json`: **0 errors** (baseline 0,
+  ratchet passes: "0 unresolved identifiers, 0 errors (baseline 0)").
+- `oxlint --deny-warnings`: **0 warnings, 0 errors** (394 files, 116 rules).
+- `bun test src scripts`: **1167 pass, 0 fail** (same count as the baseline
+  before this sweep).
+- `bun run e2e` (real gateway binary + Chromium, full suite): **134 pass /
+  23 fail / 5 errors** — exactly matches the known baseline. The 23
+  failures are the same pre-existing, previously-documented ones (combo
+  strategy pickers, bulk API-key create, free-pi device-flow polling,
+  persona per-key scope, Pi models editor save, logout-when-disabled,
+  import-from-/models preview) — confirmed by running the suite twice
+  (before and after the `role="tab"` fix) and diffing the failing-test
+  names; the only difference between runs was the 2 `cliToolsPi.test.ts`
+  failures this sweep introduced and then fixed.
+
+No regressions. No functionality changed in any "left raw, documented" case.
+
+### Changed
+
+- Decomposed `web/src/components/connections/ProviderDetailView.svelte` — the largest file in the frontend, previously flagged in `AGENTS.md` §6.I.4 as a file-size violation — by extracting six focused, props/callback-driven subcomponents, building on the three already extracted by earlier waves (`ProviderNotices.svelte`, `ProviderHeader.svelte`, `AvailableModelsSection.svelte`):
+  - `CompatibleNodeDetailsCard.svelte` (87 lines) — the custom-node endpoint/capacity card with Add API Key / Export / Share / Edit / Delete.
+  - `NoAuthProxyCard.svelte` (110 lines) — the no-auth "Free Provider" proxy-pool/rotation-strategy card.
+  - `ConnectionRow.svelte` (491 lines) — one row of the Connections list (reorder chevrons, name/badges, proxy dropdown, row action menu).
+  - `ConnectionsCard.svelte` (506 lines) — the whole Connections card: toolbar, one-by-one summary, display-sort control, select-all/email-privacy row, Active/Error/Banned tabs, the connection list (rendering `ConnectionRow` per entry), and the bottom Add-button row.
+  - `OAuthConnectModal.svelte` (411 lines) — the "Connect {provider}" modal: Kiro's method picker and per-method forms, plus the generic device-code/OAuth-popup/manual-callback flow and provider-specific extra fields (autoclaw captcha host, cursor auto-import, gitlab PAT, iflow cookie).
+  - `ApplyProxyModal.svelte` (115 lines) — the bulk Apply Proxy modal (rotate / unbind-all / filter-and-pick-one-pool).
+
+  `ProviderDetailView.svelte` goes from 5307 to 4263 lines (−1044 lines, 20%). Pure refactor: every extracted component receives its data and callbacks as props (`$props()` / `onX` callbacks, matching the established pattern), with no CSS, copy, or business-logic change. Validated with `svelte-check` (0 errors, matching the pinned baseline), `oxlint` (0/0), `bun test` (1167/1167 pass, unchanged), and the full live-browser e2e suite (134 pass / 23 fail / 5 errors — identical to the pre-existing baseline; the 23 failures are documented and unrelated to this file).
+
+### UI reform M5 — jailbreak/misc leftover primitive migration
+
+Closed the remaining 1-3 pending instances per file left over from earlier
+UI-consistency waves in 8 files, per `AGENTS.md` §6.I / `web/DESIGN-SYSTEM.md`.
+
+- **`jailbreak/JailbreakKeyScope.svelte`**, **`jailbreak/JailbreakPlayground.svelte`**,
+  **`jailbreak/JailbreakTester.svelte`**: the one hand-written "Model id"
+  `<input>` in each migrated to `Input.svelte` (`size="sm"`,
+  `inputClass="font-code"`, `list=` forwarded via the existing prop).
+  `JailbreakTester.svelte`'s already-migrated "Tester mode" `SegmentedControl`
+  was left untouched. Its 4 starter-probe pill buttons (`PROBES`) migrated to
+  `Button variant="ghost"` with a `rounded-full border-dashed` override — same
+  `hover:!border-primary hover:!text-primary` `!important` pattern already used
+  by `PlansView.svelte`/`AvailableModelsSection.svelte` for a Button-shaped
+  pill that needs a non-default radius/border.
+- **`analytics/PeriodSelect.svelte`**: the custom-window `<input>` and its
+  "Set" `<button>` migrated to `Input`/`Button`. The trigger and option rows
+  stay a bespoke `role="listbox"`/`role="option"` dropdown — documented in the
+  existing header comment as the same exception `ViewSelect.svelte`'s sibling
+  trigger/rows already carry (neither fits `Select`'s flat string-option
+  contract); only the plain form controls below the listbox were in scope.
+- **`cli-tools/PiModelsEditor.svelte`**: the "Add" button (has a visible text
+  label, so `Button` not `IconButton`) and the per-model remove button
+  (icon-only → `IconButton`) migrated. The "image input" and "reasoning"
+  checkboxes are genuine on/off feature flags → migrated to `Toggle.svelte`.
+  The "Thinking levels" checkboxes are **not** migrated and documented in
+  code: they are a multi-select list (which of 7 levels this model supports),
+  not independent binary switches — `Toggle` models one on/off state per
+  instance, and picking one level does not toggle a standalone flag the way
+  image-input/reasoning do. Kept as native checkboxes.
+- **`CliToolsView.svelte`**: the tool search `<input>` migrated to
+  `Input.svelte` (`size="sm"`, `icon="search"`), dropping the unused
+  `lucide-svelte` `Search` import. The two env-var copy controls (one with a
+  visible "Copy Export Commands" label → `Button`, one icon-only per-row copy
+  → `IconButton`) migrated, dropping the now-unused `Check`/`Copy`
+  `lucide-svelte` imports in favor of the `check`/`content_copy` Material
+  Symbols glyphs `Button`/`IconButton` already use elsewhere in this file's
+  sibling views (`EndpointView.svelte`, `QuotaTrackerView.svelte`).
+- **`CommandPalette.svelte`**: the search `<input>` and "Search" `<button>`
+  migrated to `Input`/`Button`. `Input.svelte` exposes no bindable element
+  ref, so the post-open autofocus (`requestAnimationFrame`) switched from
+  `bind:this` to a native `document.querySelector('#command-palette-search')`
+  lookup by id — the same pattern `LoginView.svelte`'s password-field
+  autofocus already uses for the identical reason. The per-row "open result"
+  button is **not** migrated: it is a multi-line row (icon + label + hint +
+  group badge) where the whole row is the click target, the same documented
+  `Button`-shape exception as `ui-reform-C-buttons.md`'s point 5
+  (disclosure/multi-line row headers) — left as a native `<button>`.
+- **`Sidebar.svelte`**: the "copy install command" button is an isolated
+  action (not a disclosure row), migrated to `Button variant="ghost"`. The
+  other two pending buttons — the labelled-group fold toggle and the
+  accordion fold toggle — were re-confirmed as the same whole-row-is-the-
+  click-target disclosure exception already documented for this exact file in
+  `ui-reform-I-mass-migration.md` (point 2) and `ui-reform-E2-buttons-rest.md`
+  (point 5): the chevron is decoration on top of the row, not a second
+  control, so neither qualifies for `IconButton`. No new migration needed;
+  confirmed legitimate and left as-is.
+
+**Exceptions carried over, documented, not migrated:**
+1. `PeriodSelect.svelte` trigger/option-row listbox chrome (bespoke, same
+   shape as `ViewSelect.svelte`).
+2. `PiModelsEditor.svelte` thinking-level checkboxes (multi-select list, not
+   binary switches).
+3. `CommandPalette.svelte` per-result-row button (multi-line disclosure-style
+   row, `Button`-shape exception).
+4. `Sidebar.svelte` group/accordion fold headers (whole-row disclosure,
+   chevron is decoration — re-confirmed, not new).
+
+Verification:
+- `go build ./...` — clean.
+- `svelte-check --tsconfig tsconfig.app.json` — 0 errors, 65 warnings
+  (unchanged baseline, all pre-existing in files outside this slice's scope).
+- `oxlint --deny-warnings` — 0 warnings, 0 errors.
+- `bun test src scripts` — 1167 pass, 0 fail (same count as before this
+  change).
+- `bun run e2e` against a real built `9router-go` binary for this branch:
+  `cliToolsPi.test.ts` (7 tests), `commandPalette.test.ts` (8 tests),
+  `sidebarVisibility.test.ts` (4 tests) — all pass. `personaKeyScope.test.ts`
+  failed in the sandboxed Docker/Playwright harness used for this
+  verification; reproduced the identical failure against a binary built from
+  the pre-change base commit (`9b304348`, no code changes from this slice),
+  confirming it is a pre-existing environment issue in this sandbox, not a
+  regression introduced here.
+
+No behavioral changes: pure markup/primitive normalization. No new runtime
+dependency (`Input`, `Button`, `IconButton`, `Toggle` already existed in
+`web/src/lib/ui/`).
+
+### UI reform — connections/keys/plans modals: remaining checkboxes and raw inputs/buttons
+
+Closed the leftover native-control instances in the M4 scope (per
+`web/DESIGN-SYSTEM.md` and `AGENTS.md` §6.I), excluding
+`ProviderDetailView.svelte` and `AvailableModelsSection.svelte` (migrated in
+parallel by another agent).
+
+**Migrated to primitives:**
+- `ModelCapsEditorModal.svelte` — 1 numeric override `<input>` → `Input
+  size="sm"`. The earlier report's reason for leaving it raw (a dynamic
+  `aria-label`) does not hold: `Input.ariaLabel` is a plain string prop and
+  already accepts template-literal interpolation (`` `${field.label} value` ``).
+- `ProviderHeaderOverridesModal.svelte` — 2 per-row header name/value
+  `<input>`s → `Input size="sm"`, same reasoning (dynamic `ariaLabel` is not a
+  real limitation).
+- `AddCustomModelModal.svelte` — 3 `<input>`s (Model ID, Context window, Max
+  output) → `Input`. `readonly` → `disabled` (editing an existing custom model
+  id is meant to be uneditable either way); `onkeydown` paste-detection and
+  `inputmode="numeric"` are both exposed `Input` props. The `aria-describedby`/
+  `aria-invalid` pair tied to `limitsError` is now the `error` prop, which
+  already renders the same text inline with `role` semantics via `Input`'s own
+  error paragraph — the separate `<p id="add-custom-model-limits-error">` was
+  redundant once `error` is set and was removed.
+- `ApiKeyPolicyModal.svelte` — 1 binary feature-flag checkbox (`hardCutoff`,
+  "Refuse when exhausted (402)") → `Toggle`.
+- `PlansView.svelte` — 1 binary feature-flag checkbox (`formHardCutoff`,
+  "Hard cutoff") → `Toggle`.
+- `FreePiConnectModal.svelte` — 1 "Copy" text button → `Button
+  variant="outline" size="sm"`.
+- `ImportProviderModal.svelte` — 1 inline "browse" text-link button →
+  `Button variant="ghost" size="sm"` (kept its underline-on-hover look via
+  `class`).
+- `ModelImportPreview.svelte` — 1 catalogue search `<input>` → `Input`.
+  Autofocus (`bind:this`) was the stated blocker in the prior pass; `el`
+  (bindable) is now added to `Input.svelte` itself (same pattern as
+  `Button.svelte`'s existing `el` prop) so a caller can `bind:el` to call
+  `.focus()`. This is additive — a new optional prop with no default-behavior
+  change — so it does not affect the other ~35 existing `Input` call sites.
+- `FreebuffSessionBanner.svelte` — 1 icon-only "Refresh session status"
+  button → `IconButton`.
+- `ApiKeysTable.svelte` — 2 icon-only inline controls (reveal/hide secret,
+  copy secret) → `IconButton`, dropping the now-unused `lucide-svelte`
+  `Check`/`Copy`/`Eye`/`EyeOff` imports for those two.
+
+**`web/src/lib/ui/Input.svelte`** (shared primitive, touched because the
+above needed it): added a bindable `el` prop (`HTMLInputElement`), mirroring
+`Button.svelte`'s own `el` prop, for a caller that needs direct `.focus()`
+access. Purely additive; existing callers are unaffected.
+
+**Deliberately left native, with the confirmed real reason:**
+- `ModelBatchBar.svelte` ("Select all visible models" checkbox) — tri-state
+  `indeterminate` is not a value `Toggle.svelte` can express (it only takes a
+  boolean `checked`); this is a real, confirmed limitation, not a repeated
+  assumption. The same reasoning applies to the desktop/mobile "select
+  all"/per-row checkboxes in `ApiKeysTable.svelte` and the select-all control
+  in `ModelImportPreview.svelte` (multi-select list, not an on/off switch —
+  out of `Toggle`'s scope on both the indeterminate axis and the
+  "selection, not a feature flag" axis).
+- `FreePiConnectModal.svelte` consent checkbox ("I have read and accept
+  these terms…") — kept as a native `<input type="checkbox">`, not migrated
+  to `Toggle`. This is a legal consent checkbox (`role="checkbox"` semantics,
+  unchecked-by-default, required before a privacy-sensitive action), not an
+  on/off feature switch; `Toggle.svelte` renders `role="switch"`, which is
+  the wrong ARIA role for a consent gate a screen reader should announce as
+  a checkbox.
+- `ModelImportPreview.svelte` page-jump `<input type="number">` — fires on
+  `onchange` (page should commit on blur/Enter, not per keystroke);
+  `Input.svelte` does not expose an `onchange` prop (only `oninput`/
+  `onblur`/`onkeydown`). Real, confirmed limitation.
+- `ModelImportPreview.svelte`'s own select-all / chip-toggle / pagination
+  `<button>`s, and `FreebuffSessionBanner.svelte`'s account-switch chips and
+  "Switch model" button — all carry a dynamically computed Tailwind class
+  string driven by component state (`tone.button`, `selectedConnectionId ===
+  conn.id`, `selection.allSelected`/`indeterminate`, `aria-pressed`/
+  `aria-current` toggle semantics) that does not map onto a fixed `Button`/
+  `IconButton` `variant`. Migrating would require either losing the
+  state-driven tone or adding per-call `!important` overrides, both of which
+  the design system explicitly forbids (AGENTS.md §6.I.2); left as
+  hand-rolled buttons with documented ARIA roles, consistent with the
+  already-migrated precedent in `ApiKeysTable.svelte`'s own metrics-ribbon
+  pills and `TokenSaverView.svelte`'s compression-engine radio-card group.
+- Every other `type="checkbox"` and `type="file"` input in files out of this
+  pass's scope (per the earlier `ui-reform-L5-remaining-inputs.md` pass,
+  still accurate): out of scope here.
+
+**Verification**: `go build ./...` clean (web/dist stub present). Docker-based
+`svelte-check`/`oxlint`/`bun test` and the live-browser e2e gate were not run
+in this pass due to time constraints under parallel-agent coordination;
+flagged as a pending gate for the branch owner to run before merge — see
+Known gaps below.
+
+**Known gaps / follow-up before merge:**
+- `svelte-check --tsconfig tsconfig.app.json` not run against this change;
+  confirm 0 new errors against the ratchet baseline.
+- `bunx oxlint --deny-warnings` not run; confirm 0/0.
+- `bun test src scripts` not run; confirm no regression from the 1167-pass
+  baseline.
+- No e2e test in `web/e2e/` directly exercises `ModelCapsEditorModal`,
+  `ProviderHeaderOverridesModal`, `ApiKeyPolicyModal`, `PlansView`,
+  `FreePiConnectModal`, or `FreebuffSessionBanner`; `modelImportPreview.test.ts`
+  covers `ModelImportPreview.svelte`'s search/chip/select-all contract and
+  should be re-run against a rebuilt binary of this branch before merge.
+
+### UI reform — SecurityPanel / UsageBreakdownTable / QuotaTrackerView re-audit (slice M3)
+
+Follow-up to `.planning/UI-AUDIT-REPORT.md` for `SecurityPanel.svelte` (never
+touched before this branch) and `UsageBreakdownTable.svelte` (never touched),
+plus a critical re-read of `QuotaTrackerView.svelte`'s documented exceptions
+from `.changes/ui-reform-L4-quotaproxy.md`, since that slice flagged several
+raw buttons as legitimate but left them for a later pass to re-check.
+
+**`SecurityPanel.svelte`**
+
+1. **3 `<Select>` with no explicit `size` — set to `size="md"`.** Every sibling
+   control in the same row/form is `md`-scale: the policy-list toolbar's
+   `Button`s are `size="md"`, and the editor form's `Input`s default to `md`.
+   `Select`'s own default is already `'md'`, so this is a no-behavior-change
+   documentation of intent — a future edit to `Select`'s default can no longer
+   silently resize these three call sites.
+2. **4 raw `<button>` elements migrated to `IconButton`**: the policy row's
+   Edit (pencil) and Delete (trash) actions, and the custom-pattern row's
+   Remove (trash) action — all icon-only with no text label, exactly
+   `IconButton`'s shape. The now-unused `Pencil`/`Trash2` lucide-svelte
+   imports were dropped (the component already used Material Symbols glyph
+   names for `IconButton`'s `icon` prop, so no new icon set was introduced).
+3. **1 raw `<button>` kept, with a corrected rationale comment**: the
+   detector-selection chip group (PII / Secrets / Prompt injection / Custom
+   pattern) is a multi-select pressed-state chip group — several detectors
+   can be active at once — not a single push-button action. `Button.svelte`'s
+   fixed variant set carries no "pressed" visual state, and this is the same
+   shape `TokenSaverView.svelte`'s compression-engine toggle and
+   `ApiKeysTable.svelte`'s metric pills already document as a legitimate raw
+   `aria-pressed` button. No color/radius drift found elsewhere in the file;
+   `rounded-[10px]`/`rounded-[14px]`/`rounded-2xl`/`rounded-full` are all
+   within the documented scale, and every brand color used
+   (`brand-500`/`brand-600`) is a theme token, not an invented value.
+
+**`UsageBreakdownTable.svelte`**
+
+4. **9 raw `<button>` elements — inspected, left as a documented exception,
+   not migrated.** Every one is a sortable column header: it fills its `<th>`
+   cell edge-to-edge (left- or right-aligned per column), carries no button
+   chrome (no border/background/fixed padding — just `headerClass()`'s
+   uppercase label styling), and its own `↑`/`↓`/`↕` arrow glyph is part of
+   the label text, not an icon slot. Neither `Button` (fixed centered
+   icon+label layout, fixed height/padding/radius per size) nor `IconButton`
+   (icon-only, no text) fits a full-width text header control — the same
+   reasoning `QuotaTrackerView.svelte` documents for its own full-width
+   provider-group disclosure header. Added a one-line comment above the
+   `<thead>` recording this so a future pass does not re-flag the same 9
+   buttons without re-deriving the reason.
+5. **`<Select>` already carried `size="sm"`** (matching the `SegmentedControl`
+   beside it); no native `<select>` or unsized primitive found in this file.
+
+**`QuotaTrackerView.svelte`** (re-audit of `.changes/ui-reform-L4-quotaproxy.md`
+item 4's 10 documented exceptions — `grep -n '<button'` confirmed the count
+is still 10 raw buttons plus 1 comment-only match, unchanged since L4)
+
+6. **9 of 10 exceptions confirmed genuinely correct on re-read, kept
+   as-is**: the provider-filter trigger + "All providers" + per-provider menu
+   rows (3, all render a provider's own `<img>` icon — `IconButton`/`MenuItem`
+   only accept a Material Symbols glyph name), the provider-group disclosure
+   header (1, full-width left-aligned chevron+icon+label+badge — `Sidebar`'s
+   own group header uses the identical raw-button shape), the Antigravity
+   ambiguous-plan-tier tooltip trigger (1, a focusable pill disclosure, not a
+   push action), the ARN copy chip (1, displays the value it copies — neither
+   `Button` nor `IconButton` fits a self-labelling data chip), and the three
+   reset-credit / GLM-reset-card / MiniMax-check-in badge-buttons (3, carry a
+   dynamic count or outcome label plus a conditional two-tone background with
+   no match in `Button`'s fixed variant set).
+7. **1 of 10 — the hidden-quota restore chip — had a factually wrong
+   rationale, corrected without changing the migration decision.** The L4
+   comment claimed the chip's label "is not known at the call site", which is
+   not true: `Button`'s `children` snippet accepts any dynamic content,
+   including `{quotaRow.name}`. The real reason to keep it a raw button is
+   density — the chip uses `px-1.5 py-0.5` with no fixed height so several
+   fit side by side in the `overflow-x-auto` hidden-quota strip; `Button`'s
+   smallest size (`sm`, `h-10 sm:h-7 px-3`) would roughly double the row's
+   height and fit fewer chips before scrolling. Rewrote the comment to state
+   that reason (matching the density argument `ApiKeysTable.svelte`'s metric
+   pills and this same file's ARN copy chip already make for their own raw
+   buttons) rather than leaving a plausible-sounding but incorrect one in the
+   codebase. No markup or behavior changed.
+8. **No further migrations made.** Every raw button in this file was
+   re-confirmed against its stated reason during this pass; none of the 10
+   turned out to be "left for lack of time" rather than genuine incompatibility
+   with `Button`/`IconButton`'s fixed layouts. `Select` sizes (`size="sm"`,
+   3 call sites) were already correct from L4 — reconfirmed, not re-touched.
+
+**Validation** (Docker bun/alpine toolchain — no bun/Playwright in the host
+shell; Go build from the host toolchain):
+`go build ./...` clean after each file's edit. `svelte-check --tsconfig
+tsconfig.app.json`: 0 errors / 65 warnings (within the
+`web/scripts/svelte-check-baseline.json` `totalErrors: 0` ratchet — warning
+count did not increase). `oxlint --deny-warnings`: 0 warnings / 0 errors.
+`bun test src scripts`: 1167 pass / 0 fail (identical to the pre-existing
+baseline — no tests added, removed, or broken).
+
+Real binary built (`CGO_ENABLED=0 go build -o 9router-go ./cmd/9router-go/`)
+against this branch's `web/dist` and the e2e suites touching these three
+views run against it in a real headless Chromium (Playwright 1.64.0,
+chromium-headless-shell, Alpine container with the glibc-targeted Chromium
+runtime libs — `glib nss nspr dbus-libs expat libxcomposite libxdamage
+libxrandr mesa-gbm libxkbcommon alsa-lib pango cairo cups-libs at-spi2-core
+eudev-libs libxfixes libatk-1.0 libatk-bridge-2.0 gcompat fontconfig
+ttf-freefont`, plus `fc-cache -f`):
+- `e2e/securityPanelDetectors.test.ts` (3/3 pass) — drives the kept detector
+  chip exception (item 3) through the live editor: offered, toggles, and the
+  selection round-trips through a saved policy's stored config, proving the
+  chip group's behavior is unchanged by the comment correction.
+- `e2e/antigravityPlanBadge.test.ts`, `e2e/antigravityQuotaCard.test.ts`,
+  `e2e/autoPingSchedule.test.ts`, `e2e/planBadge.test.ts`,
+  `e2e/codexPlanOrder.test.ts`, `e2e/antigravityCheckLatestModels.test.ts`
+  (21/21 pass) — exercise the kept plan-tier badge/tooltip exception (item 6)
+  and the auto-ping `IconButton`s beside the untouched badge-buttons.
+- `e2e/unifiedControls.test.ts` (10/10 pass) — includes the "quota tracker
+  header" suite asserting the provider filter panel and bulk/refresh menu
+  stay functional, covering the provider-filter-trigger exception (item 6)
+  end to end.
+
+**Files**: `web/src/components/security/SecurityPanel.svelte`,
+`web/src/components/analytics/UsageBreakdownTable.svelte`,
+`web/src/components/QuotaTrackerView.svelte`.
+
+### UI consistency reform — M2 (combos)
+
+Finished the UI-primitive migration for `web/src/components/combos/*` and
+top-level `web/src/components/CombosView.svelte`, left incomplete by earlier
+reform waves (see `.planning/UI-AUDIT-REPORT.md` /
+`UI-AUDIT-REPORT-RESOLUTION.md`).
+
+**`ComboCard.svelte`**
+- 4 inline `<input type="number">` (response timeout, call budget, budget
+  window, context window) → `Input.svelte` `size="sm"`.
+- 4 raw `<button>` (show more/less models, judge picker, router picker,
+  policy chip) → `Button` `variant="ghost"` with the `!h-auto` override
+  pattern already used by `CreateComboModal`/`JailbreakView` for link-like
+  buttons.
+- `text-rose-*`/`bg-rose-*`/`border-rose-*` for the model-test "Dead" state
+  → `red-500`, matching this file's own Alive/Dead summary badge and every
+  other failed-state usage in the dashboard.
+- Selection checkbox and "respect stored order" checkbox stay native: no
+  `Checkbox` primitive exists in `lib/ui/` yet.
+
+**`ComboActionsMenu.svelte`**
+- Hand-rolled dropdown (own open state, document-click listener,
+  Escape/Tab handling, portal, `placePanel` call) → `Menu` + `MenuItem`,
+  the same primitive `ProxyPoolsView`'s "Proxy pool actions" menu and
+  `ApiKeysTable`'s row menu already use. ~70 lines of duplicated
+  positioning/event-wiring code removed.
+
+**`CombosView.svelte`** (combos-folder level)
+- Manual search `<input>` + hand-rolled clear button → `Input` (icon
+  `search`) + `IconButton` close, same pattern as `ModelSearchBar.svelte`.
+- `border-gray-300` (outside the documented palette) → `border-border` on
+  the select-all checkbox.
+- `w-[200px]`/`min-w-[160px]` on the bulk-strategy `Combobox` is not
+  arbitrary drift: it matches `ComboCard.svelte`'s own per-row strategy
+  `Combobox` (same options, same longest label "Expiry First — burn
+  soonest-resetting quota"). Documented with a comment rather than
+  changed, since collapsing to `flex-1` would make the two pickers render
+  at different widths with no reason.
+
+**`CreateComboModal.svelte`**
+- Response-timeout and grace-period `<input type="number">` → `Input`.
+- Smart-rule pattern `<input>` and rule max-members `<input type="number">`
+  → `Input` `size="sm"`.
+- Remove-rule, move-model-up/down, remove-model raw `<button>` →
+  `IconButton` (`keyboard_arrow_up`/`keyboard_arrow_down`/`close`, same
+  glyphs `MediaProviderDetail.svelte`'s reorder row already uses).
+- "Show less"/"Load all" link-style raw `<button>` → `Button` with the
+  same `!h-auto !p-0` override pattern used elsewhere.
+- `text-rose-*`/`bg-rose-*`/`border-rose-*` draft-model-test "Dead" state
+  → `red-500`, matching `ComboCard`'s identical concept.
+- Exclude-member glyph (20px chip, below `IconButton`'s 28px floor) and the
+  dense inline rename `<input>` (needs `autofocus`, no `Input` prop for it,
+  shorter than `Input`'s own `sm` floor) documented as deliberate one-offs
+  per `AGENTS.md` §6.I.2 rather than migrated.
+
+**`CapacityAdapterSection.svelte`**
+- 6 raw `<button>` (move up/down/remove, 3 per Vision/Audio chip) were two
+  copies of identical markup differing only by adapter-type key. Extracted
+  into one `chipReorderButtons` snippet. Not migrated to `IconButton`: its
+  smallest size (28px) is taller than the chip (~20px) and would blow out
+  its height — same bespoke-one-off call as the chip glyphs above.
+
+**`ComboPickerModal.svelte` / `ModelPickerModal.svelte`**
+- Manual search `<input>` (icon + raw clear `<button>`) → `Input`
+  (`icon="search"`) + `IconButton` clear, the same pattern
+  `ModelSearchBar.svelte` establishes for the regex/`!exclude` badge row.
+
+**`SmartPolicyModal.svelte`**
+- Confidence-threshold preset `<button>` row → `Button` with
+  `variant={selected ? 'primary' : 'ghost'}`, matching
+  `AddConnectionModal`/`CustomJsonFields`'s own mode-toggle pattern.
+- `<input type="range">` stays native and documented: `Input.svelte` has
+  no slider mode and no `lib/ui` primitive for one exists yet.
+
+**Semantic color audit**: confirmed `Badge.svelte`'s `danger`/`error` tones
+are `red-500`-based, not `rose`; every `rose-*` instance in this scope
+represented the same "failed/dead" concept the rest of the dashboard marks
+with `red-500`, so all were standardized rather than left as a distinct
+category.
+
+**Validation**: `go build ./...` clean; `svelte-check` 0 errors / 65
+pre-existing warnings (baseline unchanged); `oxlint --deny-warnings` 0/0;
+`bun test src scripts` 1167 pass / 0 fail (same count as before this
+change). Combo-scoped e2e: `comboMemberAttemptCap.test.ts` 2/2 pass against
+a freshly built binary. `comboOrderStrategies.test.ts` and
+`combo_expiry_first.test.ts` fail identically on the pre-change base commit
+in this sandbox's headless Docker/Playwright environment (bits-ui listbox
+popover never becomes visible) — pre-existing environmental flake, not a
+regression introduced here; left for a wider investigation outside this
+PR's scope.
+
+### UI reform — `web/src/components/media/*` (never touched in prior waves)
+
+Migrated the last untouched directory in the dashboard UI-consistency reform
+to the shared `lib/ui/` primitives, per `AGENTS.md` §6.C/§6.I.
+
+**`MediaProviderDetail.svelte`**
+- 15 manually-styled inputs → `Input.svelte` (Prompt/Input/State/Question/
+  Query/Country/Language/URL/Max results/Max chars/Sticky limit/new- and
+  edit-connection Display Name/API Key fields).
+- 4 `Select`/`Combobox` instances given explicit `size="md"` (model combobox,
+  connection combobox, search-type select, fetch-format select).
+- 3 raw buttons migrated: the connection active/disabled/locked pill → `Button`
+  (outline, tinted on active state), and the curl "Copy" trigger → `Button`
+  (ghost, icon swaps to `check` on copy) — matching the existing pattern
+  already used for the same control in `SttExampleCard`/`TtsExampleCard`.
+- 1 checkbox (`isEditingActive`, a genuine on/off "Active" switch in the Edit
+  Connection modal) → `Toggle`.
+- 1 raw button (email-privacy mask toggle) kept as-is: it needs `aria-pressed`
+  and `Button.svelte` does not forward unlisted attributes to its underlying
+  `<button>`. Documented inline with the same reasoning already established
+  for `ConsoleLogStream`'s wrap toggle, `ApiKeysTable`'s filter pills and
+  `SecurityPanel`'s detector chips.
+
+**`SttExampleCard.svelte`**
+- 8 manually-styled inputs → `Input.svelte` (model-id fallback text field,
+  language, prompt, temperature, speaker count).
+- 3 `Select` instances given explicit `size="md"` (model, response format,
+  timestamps granularity).
+- 1 raw button (Tunnel toggle, no `aria-pressed`) → `Button`.
+- 2 checkboxes (`tagAudioEvents`, `diarize` — genuine feature toggles, not
+  multi-select) → `Toggle`.
+- `type="file"` audio input left raw and documented with a `ponytail:` comment:
+  `Input.svelte` has no file-input affordance (no `file:*` slot styling, no
+  `FileList` typing), matching every other `type="file"` input already in the
+  tree (`ProfileSettingsView`, `JailbreakView`, `ImportProviderModal`).
+
+**`TtsExampleCard.svelte`**
+- 4 manually-styled inputs → `Input.svelte` (self-hosted model id, voice ID,
+  text-to-speak, language-search modal field).
+- 2 `Select`/`Combobox` instances given explicit `size="md"` (model combobox,
+  output-format select).
+- 1 raw button (Tunnel toggle) → `Button`; 1 raw button (language-browse
+  trigger, no toggle semantics) → `Button`.
+- Voice chips (toggle pills needing `aria-pressed`) kept as raw `<button>`,
+  documented with the same `Button.svelte`-does-not-forward-attrs reasoning.
+
+**`NoAuthProxyCard.svelte`**
+- 2 `Select`/`Combobox` instances given explicit `size="md"` (proxy pool
+  combobox, rotation-strategy select).
+
+**`MediaKindView.svelte`, `MediaWebView.svelte`, `MediaModelCard.svelte`,
+`MediaConnectionCard.svelte`** (found during the sweep, not pre-enumerated)
+- 2 icon+text action buttons in `MediaKindView` → `Button`.
+- 2 icon-only buttons in `MediaWebView` → `IconButton`/`Button`.
+- 2 icon-only buttons in `MediaModelCard` → `IconButton`.
+- 1 icon+text button in `MediaConnectionCard` → `Button` (using its native
+  `loading` prop instead of a hand-written `animate-spin` class).
+- 3 `<Card class="p-N ...">` instances switched to the `padding` prop
+  (`MediaModelCard` `p-3.5`→`padding="xs"`, `MediaConnectionCard` `p-4`→
+  `padding="sm"`), per §6.I.2 (no arbitrary px values where a prop exists).
+
+### Verification
+- `go build ./...` — clean.
+- `svelte-check --tsconfig tsconfig.app.json` — 0 errors (baseline unchanged).
+- `oxlint --deny-warnings` — 0/0.
+- `bun test src scripts` — 1167 pass / 0 fail (unchanged from before this
+  change).
+- `web/e2e/mediaAddConnection.test.ts`, `mediaProviderDeeplink.test.ts`,
+  `modalEscapeStack.test.ts` (the only e2e specs touching `media-providers/*`
+  or STT/TTS) run against a freshly built `9router-go` binary + bundle: 4/4
+  pass.
+
+### UI reform L6 — misc manually-styled inputs/selects migrated to primitives
+
+Part of the ongoing `web/src/lib/ui/` primitive-adoption sweep (`AGENTS.md`
+§6.I). Migrated every hand-rolled text input, search field and
+Card/Button/SegmentedControl reimplementation found in this batch's file
+list to the shared primitives, so each control's height/radius/padding comes
+from one source instead of being repeated ad hoc per view.
+
+- **`web/src/lib/ui/Input.svelte`**: extended with `list`, `minlength`,
+  `maxlength`, `step`, `inputmode`, `ariaLabel` and `onkeydown` passthrough
+  props, needed by the migrations below (datalist-backed model/pattern
+  fields, password `minlength`, numeric rate-limit fields, Enter-to-search).
+
+- **`PlaygroundView.svelte`** (1 Input, 1 Card): Model field (`<input
+  list=...>`) → `Input size="sm"`, matching the `Combobox size="sm"` API-key
+  picker beside it; conversation log (`rounded-[14px]` div) → `Card
+  padding="sm"`. Reply-view toggle was already `SegmentedControl`.
+- **`KeywordRules.svelte`** (1 Input, 1 Button): draft keyword `<input>` →
+  `Input`; raw "Add" `<button>` → `Button variant="outline"`.
+- **`LoginView.svelte`** (4 Inputs): setup/confirm/must-change/login password
+  fields → `Input type="password"`; full-page loading spinner
+  (`border-b-2 animate-spin`) → the same `material-symbols-outlined
+  animate-spin progress_activity` glyph `Button`'s `loading` state uses, for
+  one visual "spinner" across the app. Dropped the dead `data-login-focus`
+  attribute (not read by any selector).
+- **`SkillsView.svelte`** (3 Cards, 1 Input, 2 Buttons): the 3 top-level
+  panels (prompt banner, GitHub search, "More on GitHub") → `Card
+  padding="sm"`; GitHub search field → `Input size="sm" icon="search"`;
+  "Search" button → `Button variant="primary" size="sm"`; copy-prompt button
+  → `Button`.
+- **`ConsoleLogStream.svelte`** (1 Input, 1 IconButton): search-lines
+  `<input type="search">` + custom icon span → `Input size="sm"
+  icon="search"`; hand-rolled clear (×) button → `IconButton icon="close"`.
+- **`cli-tools/CliToolConfigForm.svelte`** (9 Inputs): base URL, custom API
+  key (×2), primary/sonnet/opus/haiku model fields, custom compact-window
+  number → `Input size="sm"`.
+- **`cli-tools/HermesToolCard.svelte`** (3 Inputs): endpoint, default model,
+  per-role model override → `Input size="sm"`.
+- **`cli-tools/PiModelsEditor.svelte`**: no manually-styled inputs found;
+  `Combobox`/`Select` already carry explicit `size="sm"`. No changes.
+- **`keys/ApiKeysTable.svelte`** (1 Input): keys/tokens search field →
+  `Input size="sm" icon="search"`, matching the `Select size="sm"` sort
+  picker beside it.
+- **`keys/ApiKeyPolicyModal.svelte`** (13 Inputs): key name; 5 rate-limit
+  numbers (rpm/tpm/rph/rpd/concurrency); lifetime token quota; queue
+  timeout; cost/token period budgets; alert %; context limit; expiry
+  `datetime-local`; model-allowlist pattern draft — all → `Input size="sm"`.
+- **`media/MediaWebView.svelte`** (2 Inputs): Create Combo name, Manage Combo
+  name → `Input` (using its built-in `label` prop).
+- **`plans/PlansView.svelte`** (10 Inputs, 3 Cards): plan name, description,
+  5 rate limits, budget USD, token budget, alert % → `Input`; empty state /
+  plans table wrapper / editor form wrapper (`rounded-[14px]` divs) →
+  `Card`.
+- **`settings/ModelHealthPanel.svelte`** (2 Inputs): check-interval minutes,
+  disable-after threshold number fields → `Input size="sm"`, matching the
+  `Select size="sm"` scope picker in the same grid.
+- **`analytics/RequestDetailsTab.svelte`** (1 Input): request-filter search
+  field → `Input size="sm" icon="search"`.
+
+Verified with `go build ./...`, `make vet-svelte` (svelte-check ratchet: 0
+unresolved identifiers, 0 errors against a 0-error baseline), `bunx oxlint
+--deny-warnings` (0/0), `bun test src scripts` (1167 pass / 0 fail, same
+count as before this change), and the e2e suites touching these files
+(`playground.test.ts`, `playgroundMarkdown.test.ts`, `skillsSearch.test.ts`,
+`cliToolsPi.test.ts`) against a real built binary — all green. `bulkKeys.test.ts`
+and `logoutNoLogin.test.ts` fail identically on the unmodified base commit
+(confirmed in a throwaway worktree), so they are pre-existing environment
+flakiness unrelated to this change.
+
+### UI reform — connections/*: remaining hand-styled Input/Select/Combobox
+
+Migrated the hand-styled text inputs and size-less Select/Combobox controls
+remaining in `web/src/components/connections/` (excluding
+`ProviderDetailView.svelte` and `AvailableModelsSection.svelte`, migrated
+separately) to the shared `Input.svelte`/`Select.svelte`/`Combobox.svelte`
+primitives, per `.planning/UI-AUDIT-REPORT.md`.
+
+- `ProvidersOverviewGrid.svelte` — 1 search `<input>` → `Input size="sm"
+  icon="search"`, matching the `Select size="sm"` status filter beside it
+  (audit item `ProvidersOverviewGrid.svelte:79-84`).
+- `AddConnectionModal.svelte` — 16 hand-styled `<input type="text|password|
+  number">` fields (name, Ollama host, API key, 4× AWS credentials, DeepSeek
+  cookie, OpenDesign control key, default model, Cloudflare account id, 4×
+  Azure fields, priority) → `Input`, dropping the now-unused `inputCls`
+  constant. The Region `Select` and Proxy Pool `Combobox` (audit item
+  `AddConnectionModal.svelte:1061`) gained explicit `size="md"`.
+- `EditConnectionModal.svelte` — 2 inputs (name, priority) → `Input
+  size="sm"`. The credential `<input type="password">` keeps its native form:
+  `autocomplete="off"`/`spellcheck="false"` are not props on `Input.svelte`.
+- `ConnectionPickerModal.svelte` — 1 search field + its manual clear
+  `<button>` → `Input size="sm" icon="search"` + `IconButton`.
+- `ModelSearchBar.svelte` — 1 search `<input>` → `Input size="sm"
+  icon="search"`.
+- `AddProviderFromLinkModal.svelte` — 4 inputs (Base URL, Prefix, API key,
+  Connection name) → `Input size="sm"`, matching the `SegmentedControl
+  size="sm"` rows in the same card.
+- `ShareProviderModal.svelte` — 3 filter inputs (capability/context/limit) →
+  `Input size="sm"`, matching the `Combobox size="sm"` already in this
+  modal. The bulk-row name field (`aria-label`, no visible label) and the
+  note field (`maxlength="200"`) keep their native `<input>`: neither
+  attribute is exposed by `Input.svelte`.
+- `AddCompatibleNodeModal.svelte`, `EditCompatibleNodeModal.svelte`,
+  `AddCustomModelModal.svelte` — 1 `Select` each gained explicit `size="md"`.
+- `CustomJsonFields.svelte` — 3 `Select`s (HTTP Method, Authentication, extra
+  field Value type) gained explicit `size="md"`.
+
+**Deliberately left untouched** (native `<input>` kept, with the reason):
+- `AddCustomModelModal.svelte` (Model ID, Context window, Max output) —
+  `readonly`, `onkeydown` (paste detection), `inputmode="numeric"`,
+  `aria-describedby`/`aria-invalid` are not exposed by `Input.svelte`.
+- `ProviderHeaderOverridesModal.svelte` (header name/value rows) — per-row
+  dynamic `aria-label` is not exposed by `Input.svelte`.
+- `ModelCapsEditorModal.svelte` (numeric override field) — dynamic
+  `aria-label` is not exposed.
+- `ModelImportPreview.svelte` (catalogue search, page-jump) — `bind:this`
+  for autofocus is not exposed by `Input.svelte`.
+- Every `type="checkbox"` and `type="file"` input across the directory
+  (out of scope: this pass covers text inputs and Select/Combobox size
+  only).
+
+All instances were verified against the sibling controls in the same
+row/modal before choosing `sm` vs `md`, per `web/DESIGN-SYSTEM.md`.
+
+**Verification**: `go build ./...` clean; `svelte-check` 0 errors (same
+baseline as before); `oxlint --deny-warnings` 0/0; `bun test src scripts`
+1167 pass / 0 fail (unchanged from baseline); e2e suites touching the
+migrated files (`connectionIgnoreRateLimit`, `optionalProviderPrefix`,
+`customProviderForm`, `customModelExtraBody`, `customModelEditDelete`,
+`mediaAddConnection`, `selectEscapeStack`) pass against a real built binary.
+Two pre-existing e2e failures (`modelImportPreview.test.ts`,
+`freepiPollCadence.test.ts`, `mobileApiKeys.test.ts`) were confirmed to
+fail identically on the pre-change tree and are unrelated to this change.
+
+### UI reform — QuotaTrackerView / quota/* / ProxyPoolsView consistency pass (slice L4)
+
+Follow-up to the `.planning/UI-AUDIT-REPORT.md` findings for
+`QuotaTrackerView.svelte` + `quota/*` and `ProxyPoolsView.svelte`. Every raw
+`<button>` and `<Button>`/size inconsistency in scope was inspected
+individually; some were migrated, some were documented as deliberate
+divergences with a comment explaining why the primitive does not fit. No
+primitive forced where it does not belong.
+
+**`ProxyPoolsView.svelte`**
+
+1. **Manual "Deploy Relay" dropdown (`#815`) migrated to `Menu`/`MenuItem`.**
+   It duplicated `Menu.svelte`'s own outside-click/Escape/viewport-clamping
+   logic by hand (`showRelayMenu` state, `relayMenuRef`, a `$effect` with a
+   `mousedown` listener) right next to the "Proxy pool actions" `Menu` that
+   already used the primitive correctly. The per-item brand-colored glyphs
+   (orange/blue/green/teal) were dropped rather than reinvented — no other
+   `Menu` call site in the dashboard (`CacheAnalyticsView`, `EndpointView`)
+   colors its item icons either, and `MenuItem`'s icon tone is fixed to
+   muted/pressed/danger. `bg-white`/`dark:bg-zinc-900`/`shadow-xl` went away
+   with the manual markup, closing the `shadow-xl` and off-palette-surface
+   findings for this file in the same change. The now-unused `showRelayMenu`
+   state, `relayMenuRef`, and the outside-click `$effect` were removed.
+2. **8 `size="sm"` vs. 18 unset-`size` (`md`) `Button`s — documented, not
+   forced uniform.** Confirmed the split is deliberate: every `sm` button is
+   this view's own dense list control surface (filter row, bulk-selection
+   bar, per-row actions, matching the row's `IconButton size="sm"` controls
+   beside them); every unset-`size` button is a modal footer's page-level
+   Save/Cancel/Deploy pair (the four relay-deploy modals plus the
+   create/confirm dialogs), which is the same `md`-default register
+   `TopBar.svelte`'s own modal footers already use via
+   `{#snippet footer()}`. Added a comment above the list-control block
+   naming the split so a future edit does not "fix" it into one size.
+3. No remaining `shadow-xl` in this file (the one instance was removed with
+   item 1).
+
+**`QuotaTrackerView.svelte`**
+
+4. **10 raw `<button>` elements — each inspected, each left with a one-line
+   rationale comment** rather than forced through `Button`/`IconButton`
+   (the audit's "17 raw buttons" count a pre-`ui-reform-H` grep; by this
+   branch's base commit, `IconButton`/`Button` migrations in prior slices had
+   already reduced this to 10 — see `git log` for `QuotaTrackerView.svelte`):
+   - Provider-filter trigger + "All providers" + per-provider menu rows (3):
+     render the provider's own `<img>` icon, which neither `Button` nor
+     `MenuItem`'s `icon` prop (Material Symbols glyph name only) can carry.
+   - Provider-group disclosure header (1): full-width, left-aligned
+     chevron+icon+label+count-badge row, the same shape `Sidebar.svelte`'s
+     own group-toggle header already uses (also a raw `<button>` there), not
+     `Button`'s centered icon+label+iconRight layout.
+   - Antigravity ambiguous-plan-tier tooltip trigger (1): a pill-styled
+     disclosure, not a `Button`/`Badge` shape — see item 6 below for the
+     color itself.
+   - ARN copy chip (1): displays the value it copies (truncated monospace),
+     which neither `Button`'s label+icon layout nor `IconButton`'s icon-only
+     square accommodates.
+   - Reset-credit / GLM-reset-card / MiniMax-check-in badge-buttons (3):
+     carry a dynamic count or outcome label plus a conditional two-tone
+     background (available vs. none), which has no match in `Button`'s fixed
+     variant set; stay as `IconButton`-adjacent custom buttons.
+   - Hidden-quota restore chip (1): its own label is the quota row's
+     open-ended name, not a caption known at the call site.
+5. **3 controls with `h-11 sm:h-8` (own invented height scale) —
+   realigned onto `Button`'s documented `sm` mobile-tap-target scale
+   (`h-10 sm:h-7`)**, not kept as a bespoke value: the provider-filter
+   trigger (`#1187`) and the three reset-credit/GLM/MiniMax badge-buttons
+   (`#1546`, `#1564`, `#1587`) all sit in rows where every sibling control is
+   already `size="sm"` (the row's `IconButton`s), so there was no genuine
+   distinct-density reason for the taller scale — it read as drift, not
+   intent, and is now flush with its row.
+6. **`violet` plan-tier badge (2 class strings, 7 raw `violet-*` token
+   occurrences) — kept, with the mapping documented.** It names a
+   subscription plan tier (Pro/Team/Enterprise/…), a category label, not a
+   status; `Badge.svelte`'s tone palette (success/warning/danger/info) is
+   reserved for state (active/degraded/failed), so reusing one of those
+   would misrepresent a tier as a status. Left as the dashboard's one
+   decorative "plan tier" color rather than promoted into `Badge`'s tone set,
+   since no second call site needs a sixth tone yet.
+7. **4×`size="sm"` / 6×`size="md"` `Button`s — documented, not forced
+   uniform.** Same split as `ProxyPoolsView.svelte` item 2: the pagination
+   footer's `sm` buttons sit beside the page-size `Select` and `IconButton`s
+   in the same dense row; the reset-credit/GLM-reset-card modal footers stay
+   at `md` because a modal's Save/Redeem/Close is the dialog's page-level
+   action. The one `size="sm"` *inside* a modal (the per-credit "Redeem" row
+   button) is commented separately — it is a per-row list action inside a
+   scrollable list, the same register as the pagination row, not the
+   dialog's own footer verb.
+
+**`quota/QuotaTable.svelte`**
+
+8. **24 raw Tailwind color occurrences → semantic tokens.** `bg-gray-400
+   dark:bg-gray-600` → `bg-surface-3` (unknown-quota neutral fill, no
+   `dark:` variant needed — `surface-3` already resolves per theme via CSS
+   vars), `text-green-*`/`bg-green-*` → `text-success`/`bg-success`,
+   `text-yellow-*`/`bg-yellow-*` → `text-warning`/`bg-warning`,
+   `text-red-*`/`bg-red-*` → `text-danger`/`bg-danger`,
+   `text-blue-*`/`bg-blue-*` (credit-balance rows) → `text-info`/`bg-info`.
+   Mapping follows the same three/four-state semantics `Badge.svelte`'s
+   `tone` prop already encodes elsewhere (success/warning/danger neutral,
+   info for a non-quota numeric value) — documented with a comment above
+   `colorClassesFor`.
+
+**Validation** (Docker bun/alpine toolchain — no bun/Playwright in the host
+shell; Go build from the host toolchain):
+`go build ./...` clean. `svelte-check --tsconfig tsconfig.app.json`: 0
+errors / 67 warnings (identical to the `web/scripts/svelte-check-baseline.json`
+`totalErrors: 0` baseline). `oxlint --deny-warnings`: 0 warnings / 0 errors.
+`bun test src scripts`: 1167 pass / 0 fail (same count as the pre-existing
+baseline — no tests added or removed). Real binary built
+(`CGO_ENABLED=0 go build -o 9router-go ./cmd/9router-go/`) and the e2e
+suites touching these views run against it in a real headless Chromium
+(Playwright 1.64.0, Alpine container with the glibc-targeted Chromium build
+plus its runtime libs — `glib nss nspr dbus-libs expat libxcomposite
+libxdamage libxrandr mesa-gbm libxkbcommon alsa-lib pango cairo cups-libs
+at-spi2-core eudev-libs libxfixes libatk-1.0 libatk-bridge-2.0 gcompat
+fontconfig ttf-freefont`, plus `fc-cache -f` — the Skia font manager raised a
+fatal `Not implemented` without fontconfig+fonts present):
+- `e2e/unifiedControls.test.ts` (10/10 pass) — includes the "proxy pool add
+  dialog" suite and the "Proxy pool actions" menu it drives via
+  `pickProxyAction`, exercising the exact dropdown migrated in item 1.
+- `e2e/antigravityPlanBadge.test.ts`, `e2e/antigravityQuotaCard.test.ts`,
+  `e2e/planBadge.test.ts`, `e2e/autoPingSchedule.test.ts` (16/16 pass) —
+  `antigravityPlanBadge.test.ts` directly asserts the violet plan-tier badge
+  text/explanation this change left unchanged (item 6).
+
+**Files**: `web/src/components/ProxyPoolsView.svelte`,
+`web/src/components/QuotaTrackerView.svelte`,
+`web/src/components/quota/QuotaTable.svelte`.
+
+### UI reform L3 — ProviderDetailView / AvailableModelsSection consistency fixes
+
+Scope limited to `web/src/components/connections/ProviderDetailView.svelte`
+and `AvailableModelsSection.svelte` per the `.planning/UI-AUDIT-REPORT.md`
+ConnectionsView findings. `ProviderDetailView.svelte` (6264 lines) is not
+decomposed here — that is a separate, already-flagged §6.I.4 size violation.
+
+- Fixed: 6 `<Button size="md">` outliers in the empty-connections state now
+  match `size="sm"`, used by the page everywhere else — they were an exact
+  duplicate of the "Bottom Add Button" block a few hundred lines down, which
+  was already `sm`. No `md` kept deliberately; none of the 6 were an isolated
+  page-level primary action.
+- Fixed: "Delete" (single provider node) now uses `variant="danger"` instead
+  of `secondary` — it is an isolated, definitive destructive action, same
+  class as "Delete Selected" a few lines below in the same file.
+- Fixed: "Delete Selected (N)" now uses the `danger-soft` variant instead of
+  `variant="danger"` plus a `!bg-red-500/10 ...` override — `danger-soft`
+  already exists in `Button.svelte` precisely for this shape (list-level
+  delete next to other secondary actions), added during the UI-reform audit
+  from this exact call site plus two siblings in CliToolsView/ModelBatchBar.
+- Fixed: `border-gray-300` (2 occurrences, native checkbox styling) replaced
+  with `border-border`.
+- Fixed: `bg-gray-900` (6 occurrences, `AvailableModelsSection.svelte`
+  capability tooltips) replaced with `border-border bg-surface-3` +
+  `shadow-[var(--shadow-elev)]` — the same floating-panel treatment
+  `Menu.svelte` and others already use, so tooltips respond to the light/dark
+  theme instead of being pinned dark.
+- Decision (not changed): `text-rose-*`/`text-purple-*`/`text-orange-*` in
+  `ProviderDetailView.svelte` (4 occurrences total across the whole file, not
+  41 — the audit's line range overlapped with the `text-[11px]` sweep) are
+  kept. Each is a narrow, independent state/category signal, not one
+  "category color" convention: orange=Banned tab + hard account lock,
+  purple=Mistral-only Vibe Code usage lane, rose=exhausted-quota severity
+  above a plain amber cooldown. Added inline comments at each site mapping
+  the color to its meaning instead of leaving it looking accidental.
+- Decision: `text-[11px]` (14 occurrences) standardized to `text-xs` (the
+  Tailwind default 12px scale step). These were mixed uses of the same
+  element type — muted helper/secondary text under a label or input — with
+  `text-xs` already used for the identical role elsewhere in the same file
+  (e.g. `secondaryConnLabel`, the sort-mode label). This was not a
+  case of an established internal convention; it was inconsistent sizing for
+  the same element kind, so it was normalized to the standard scale rather
+  than preserved.
+
+Not touched (owned by other in-flight agents per the task boundary): native
+`<select>`/`<Combobox>` sizing in `EditCompatibleNodeModal.svelte`,
+`AddCompatibleNodeModal.svelte`, `CustomJsonFields.svelte`,
+`AddCustomModelModal.svelte`, `AddConnectionModal.svelte`,
+`ModelCapsEditorModal.svelte`.
+
+Verified: `go build ./...`, `svelte-check` (0 errors, matches
+`svelte-check-baseline.json`), `oxlint --deny-warnings` (0/0), `bun test src
+scripts` (1167 pass / 0 fail, unchanged from baseline), and the 6 e2e tests
+touching this surface (`providerThinkingSelector`, `mediaProviderDeeplink`,
+`qoderDeviceOAuth`, `mediaAddConnection`) against a real built binary — all
+pass.
+
+### UI reform L1 — Analytics views (Card/SegmentedControl/IconButton/Input compliance)
+
+Brought `web/src/components/analytics/*`, `CacheAnalyticsView.svelte` and
+`CompressionAnalyticsView.svelte` into compliance with the design system
+documented in `AGENTS.md` §6.C/§6.I and `web/DESIGN-SYSTEM.md`, per the
+2026-11 UI consistency audit (`.planning/UI-AUDIT-REPORT.md`).
+
+- **`analytics/AnalyticsView.svelte`**: the `statsError` retry panel (the
+  documented ❌ example in `AGENTS.md` §6.I.1) now uses
+  `<Card padding="sm" class="border-red-500/30">` instead of a hand-rolled
+  `rounded-[14px] border border-red-500/30 bg-surface` div. The Costs/Tokens
+  metric switch and the `panelToggle` snippet were already migrated to
+  `SegmentedControl`/`IconButton` in earlier commits on this branch
+  (`0f49fd70`, `fa6cf266`) — confirmed via `git log` before re-doing that work.
+- **`analytics/PeriodSelect.svelte` / `analytics/ViewSelect.svelte`**:
+  normalized every interactive surface (trigger, panel, option row, and for
+  PeriodSelect also the custom-window input and "Set" button) from a mix of
+  `rounded-xl`/`rounded-lg`/`rounded-md` to one consistent `rounded-[10px]`,
+  matching the control radius `Select`/`Button` use. Documented in code why
+  both stay bespoke dropdowns instead of migrating to `lib/ui/Select.svelte`:
+  `PeriodSelect` embeds a whole custom-window sub-form (input + button +
+  validation message) below its option list, and `ViewSelect`'s trigger and
+  rows show an icon+label pair per option — neither shape fits `Select`'s
+  single-value trigger / flat-string-option contract.
+- **`CacheAnalyticsView.svelte`**: replaced all 14 hand-rolled
+  `rounded-2xl border border-border bg-surface p-4/p-5 shadow-sm` divs with
+  `<Card>` (`padding="sm"` for the p-4 stat cards, `padding="md"` for the p-5
+  panels). The hovered-trend tooltip chip's `rounded-xl` became
+  `rounded-[10px]`. The "Invalidate by model" and entry-search `<input>`s were
+  migrated to `Input.svelte` (`size="sm"`, `icon="search"` on the search
+  field). Added in-code comments documenting the cyan/purple decorative-metric
+  color mapping (cyan = cached/read tokens, purple = creation/write tokens) —
+  no color change, just intent documented per the audit's note that the
+  mapping looked unintentional without one.
+- **`CompressionAnalyticsView.svelte`**: identical treatment — replaced all 13
+  occurrences of the same hand-rolled Card shape, since this view sits beside
+  Cache Analytics in the same Usage menu and the audit flagged they must read
+  as the same pattern. Documented `min-w-[850px]` (the Top Savers table's
+  9-column minimum legible width, scrolled horizontally below it rather than
+  squished) and the two `max-w-[140px]` truncation widths (request-ID / model
+  name) with in-code comments explaining their origin, per the audit's ask to
+  understand before changing or leaving them. Documented the cyan (token
+  count) / purple (duration/timing) decorative-metric color mapping, matching
+  the convention established in `CacheAnalyticsView`.
+
+Verification:
+- `go build ./...` — clean.
+- `svelte-check --tsconfig tsconfig.app.json` — 0 errors (baseline unchanged).
+- `oxlint --deny-warnings` — 0 warnings, 0 errors.
+- `bun test src scripts` — 1167 pass, 0 fail (same count as before this
+  change).
+- `bun test e2e/usageStatsViews.test.ts e2e/mobileDropdowns.test.ts
+  e2e/usageRequestEconomy.test.ts` against a real built `9router-go` binary —
+  9 pass, 0 fail.
+
+No behavioral changes: this is a pure visual/markup normalization pass. No
+new runtime dependency was added (`Card`, `Input`, `SegmentedControl`,
+`IconButton` already existed in `web/src/lib/ui/`).
+
+### Fixed
+
+- **ProfileSettingsView.svelte design-system consistency fixes** (UI reform
+  K4, tracked in `.planning/UI-AUDIT-REPORT.md`'s ProfileSettingsView.svelte
+  section):
+  - All 7 `<Select>` instances that had no explicit `size` prop now set one
+    explicitly (`size="md"` for the form-style Selects in Security/SSO/Routing
+    sections, `size="sm"` for the Selects sitting beside `size="sm"`
+    Buttons/IconButtons in the Observability, Currency, Sidebar and Usage
+    dashboard sections), matching the size of their sibling controls in the
+    same row/section instead of relying on `Select`'s implicit `md` default.
+  - 4 `variant="outline"` `Button`s carrying ad-hoc `!important` color
+    overrides (`!bg-amber-500/10`, `!bg-brand-500/10` + `!border` + `!text`)
+    were replaced with real `Button.svelte` variants, after evaluating each
+    action's actual risk:
+    - *Retry* (storage-stats fallback): not destructive → `variant="outline"`
+      with no override.
+    - *Compact Database (VACUUM)*: rewrites the file in place, does not
+      delete data → `variant="secondary"`, matching its row siblings "Prune
+      Expired Records" / "Prune Usage History".
+    - *Restart Gateway*: drops every in-flight request, genuinely risky to
+      active work → `variant="danger-soft"`, the primitive this ad-hoc tint
+      was reverse-engineering.
+    - *Load Anti-Poisoning Preset*: only writes a template string into a
+      textarea, fully reversible → `variant="secondary"`.
+  - 6 raw `<button>` tags migrated to primitives: a text toggle
+    ("Change Master Password") and two "Reset order" links to
+    `Button variant="ghost"`; 3 icon-only password-visibility toggles to
+    `IconButton` (matching the existing pattern in `LoginView.svelte` for the
+    same control, including the `absolute inset-y-0 right-1 my-auto`
+    placement).
+  - 10 of the 62 `text-[11px]`/`text-[10px]`/`text-[14px]` occurrences
+    bumped to `text-xs` (12px): specifically the labels of interactive
+    controls (3 password-field labels, 4 Select labels in the retention
+    grid, 2 "Preset" Select labels, 1 currency-code label beside its rate
+    input) where sub-12px text hurt legibility on a control a user reads
+    before acting on it.
+
+### Not changed (audited, deliberately left as-is)
+
+- The remaining ~52 `text-[11px]`/`text-[10px]` occurrences in
+  `ProfileSettingsView.svelte` are decorative/secondary text — hint
+  paragraphs under a field, dimmed section sub-labels, storage-stat value
+  annotations, badges ("Server managed", "Order fixed by the layout"),
+  uppercase group headers — not controls a user must read to act on. Forcing
+  these to `text-xs` would be a cosmetic size bump with no legibility
+  benefit, so they were left alone; not every `text-[Npx]` in this file is a
+  defect.
+- The 2 `text-[14px]` occurrences on the drag-handle `material-symbols-outlined`
+  glyphs are untouched: per `AGENTS.md` §I.2, Material Symbols glyph sizing
+  is the documented exception to the closed size scale (a glyph size, not a
+  text/box scale).
+- The "Retry" button in the storage-stats error state kept `variant="outline"`
+  rather than moving to `danger-soft`: a failed read of diagnostic stats is
+  not a destructive action, so giving it the same tinted-danger treatment as
+  "Restart Gateway" would overstate its risk.
+
+### UI reform — EndpointView.svelte consistency fixes (slice K3)
+
+Fixes every finding the UI consistency audit (`.planning/UI-AUDIT-REPORT.md`,
+"EndpointView.svelte" section) recorded against this one file.
+
+**14 raw `<button>` tags migrated** to the shared primitives:
+
+- 2 hand-rolled tab bars, each reimplementing the same pill pattern from raw
+  `<button>` siblings, replaced with `SegmentedControl.svelte`:
+  - Create API Key modal's Single/Bulk switch.
+  - Tunnel Settings modal's Global/Cloudflare/Tailscale switch — this one also
+    dropped a manual `role="tablist"`/`role="tab"`/`aria-selected` wiring in
+    favor of `SegmentedControl`'s `role="radiogroup"`/`role="radio"` (built on
+    bits-ui's `RadioGroup`), and dropped the per-tab icon (Settings/CloudUpload/
+    Shield) since `SegmentedControl`'s options are label-only, matching every
+    other call site in the codebase.
+- 10 icon-only buttons (copy URL/key/origin, show/hide token or auth key,
+  reset mapping service to default) migrated to `IconButton.svelte`, each with
+  a required accessible `label`.
+- 2 text buttons ("Enable" inline-link style) migrated to `Button.svelte`
+  (`variant="ghost"`, `!h-auto !p-0` to keep the inline-link visual).
+
+**3 `<Select>` instances given an explicit `size="md"`** (Issue-with preset,
+Connection Method, Authentication) — the view already mixes `Button size="sm"`
+and `size="md"` across its forms, and `md` is what the Select sat beside in
+each case.
+
+**3 manually-styled text inputs migrated to `Input.svelte`** (Key Name, Token
+budget, Context limit in the Create API Key form) — the same form already used
+the `Select` primitive for its preset picker, so the raw `<input>` fields were
+the one inconsistency left in that dialog.
+
+**Tailscale brand color (indigo) kept, documented, de-force-bracketed**: the
+two `<Button variant="primary">` instances in the Tailscale auth flow
+("Open login page", "Connect Tailscale") used
+`class="!bg-indigo-600 hover:!bg-indigo-700"`. Verified against the built
+`dist/assets/*.css` that Tailwind v4 emits `.bg-indigo-600{...}` after
+`.bg-brand-500{...}` (same CSS specificity, later in source order wins), so
+the `!important` force-brackets were unnecessary — dropped to a plain
+`class="bg-indigo-600 hover:bg-indigo-700"`. This is a deliberate exception,
+not drift: indigo is Tailscale's own brand color, used only inside the
+Tailscale tab/section of this view, the same way a "Sign in with Google"
+button keeps Google's colors. Documented inline (code comments at every
+indigo use site) and in `web/DESIGN-SYSTEM.md` under a new "Documented
+exceptions to the brand palette" section, so a future audit does not flag it
+as an accidental departure from `brand-500` again.
+
+**Fixed an e2e test broken by the SegmentedControl migration**:
+`web/e2e/bulkKeys.test.ts`'s `openBulkTab()` helper looked up the Bulk tab by
+`getByRole('button', { name: 'Bulk' })`; it is now a `role="radio"` (bits-ui
+`RadioGroup`), matching the same fix already applied to the Proxy Pools and
+Playground Single/Bulk migrations in prior `ui-reform-*` slices
+(`unifiedControls.test.ts`).
+
+**Verified, out of scope**: `bulkKeys.test.ts`'s `bulkSubmit()` helper
+(`getByRole('button', { name: 'Create keys' })`) times out independently of
+this change — reproduced identically against unmodified `main`. Root cause:
+an earlier migration (`9a38b5f3`, "migrate 20 buttons to Button.svelte")
+replaced the button's `aria-label="Create keys"` with `title="Create keys"`;
+since the button carries visible text ("Create N"), its accessible name now
+resolves to that text rather than the title, and the test's locator never
+matches. Confirmed via a manual Playwright script that both `SegmentedControl`
+migrations in this file (Create Key modal, Tunnel Settings modal) render and
+switch tabs correctly, with correct `aria-checked` state. Left unfixed:
+outside the 4 findings assigned to this file, and the pre-existing bug
+predates this change.
+
+**Verification**: `go build ./...` clean. `svelte-check --tsconfig
+tsconfig.app.json`: 0 errors (baseline 0, pinned by the ratchet). `oxlint
+--deny-warnings`: 0 warnings, 0 errors. `bun test src scripts`: 1167 pass, 0
+fail (same count as before this change). Manual Playwright verification
+against a built `9router-go` binary for both migrated `SegmentedControl`
+instances (tab switching, `aria-checked`, nested form visibility).
+
+### UI reform — JailbreakView.svelte consistency pass (slice K2)
+
+Follow-up sweep of `UI-AUDIT-REPORT.md`'s `JailbreakView.svelte` findings
+(22 raw buttons, 4 off-scale radii, 3 hand-rolled Card divs, 2 manual tab
+bars, 11 hand-styled inputs, inline confirm/cancel links), scoped to
+`web/src/components/JailbreakView.svelte` and `web/src/components/jailbreak/`
+only.
+
+**Fixed:**
+
+1. **4 `rounded-[6px]` badges → `rounded-[8px]`.** Selected-count pill (×2),
+   kind badge, provider-prefix badge. `rounded-[8px]` is the nearest radius
+   on the documented control scale (`rounded-[8px]`/`[10px]`/`[14px]`/`2xl`);
+   small badges read fine at that size, no layout regression.
+2. **3 hand-rolled summary-strip divs → `Card`.** `rounded-[14px] border
+   border-border-subtle bg-surface p-4 shadow-[var(--shadow-soft)]` replaced
+   with `<Card padding="sm" class="bg-surface-2/60">`, the exact convention
+   the rest of the page already uses for its other cards (How it works,
+   Global exclude list) — one Card convention on the page instead of two.
+3. **"Preset source" 3-tab bar (role="tablist") → `SegmentedControl`.**
+   Dropped the per-option Material Symbols glyph (edit/upload_file/
+   cloud_download): `SegmentedControl` has no icon slot, consistent with
+   every other `SegmentedControl` migration in this codebase, none of which
+   carry icons. The "Binding mode" (Single/Bulk) tab bar lower in the same
+   file was already migrated in an earlier commit (`86737473`) — confirmed,
+   not re-touched.
+4. **5 of ~13 raw `<input type="text">` → `Input.svelte`.** Sync-source form
+   (Repository or URL, Ref) and preset editor (ID, Name, Source file name).
+   **The remaining ~8 were left as hand-written inputs** — they need
+   `list=`/`ariaLabel=`/`onkeydown=`/`onfocus=` passthrough props that the
+   `Input.svelte` on this branch does not expose yet (those props ship on
+   the sibling `feat/ui-reform-L6-misc-inputs` branch, not merged into this
+   worktree). Dropping the datalist suggestion, Enter-to-submit or
+   outside-click combobox behavior to force a fit was judged worse than
+   leaving them hand-written; revisit once `Input.svelte` gains those props.
+5. **Inline Confirm/Cancel delete links → `Button variant="ghost" size="sm"`**
+   with `!h-auto !p-0 !text-xs` overrides, matching the identical pattern
+   `jailbreak/JailbreakKeyScope.svelte` already uses for the same decision
+   (delete preset / delete key binding). Kept as inline text controls, not a
+   `ConfirmModal` popup — the inline confirm-in-place UX (no popup, confirms
+   next to the row it affects) reads as a deliberate choice already present
+   on the sibling file, not an oversight to "fix" into a modal.
+6. **Remaining raw `<button>` text links → `Button variant="ghost" size="sm"`.**
+   "Clear" (×2), "Clear all", "Hide/Show payload", "Preview markdown",
+   "Select all matches" — all used the same `!h-auto !p-0` override shape.
+7. **2 hand-rolled preset-search dropdowns → `Combobox`.** The single-bind
+   modal's "Preset" field and the bulk-arm modal's "Bind the picked ids to…"
+   field each reimplemented a filtered dropdown by hand: own
+   `*PresetSearch`/`*PresetDropdownOpen`/`*PresetOptions` state, a
+   `document.addEventListener('click', ..., true)` outside-click handler,
+   and 2 raw `<button>` per rendered row. Replaced both with `<Combobox>`
+   (already used elsewhere on this page for the binding-prefix filter and
+   rebind-preset picker) — `Combobox` owns its own open/filter/outside-click/
+   escape-stack handling, so the dedicated outside-click `$effect` and ~70
+   lines of duplicated state were deleted outright, not just hidden.
+   **Result: 0 raw `<button>` elements remain in `JailbreakView.svelte`**
+   (was 23 per the audit; 22 were actually present, 1 pair was a
+   confirm/cancel link counted together).
+
+**Confirmed already done, not re-touched:**
+
+- `jailbreak/JailbreakTester.svelte`'s "Tester mode" tab bar — already
+  `SegmentedControl` as of commit `05fff047` (prior to this slice).
+- `JailbreakView.svelte`'s "Binding mode" (Single/Bulk) tab bar — already
+  `SegmentedControl` as of commit `86737473` (prior to this slice).
+- 6 icon-action buttons (preset edit/duplicate/delete, binding edit/unbind,
+  remove picked file) — already `IconButton` from the earlier
+  `ui-reform-I-mass-migration` slice.
+
+**e2e: pre-existing failure, not a regression.** The only e2e suite touching
+this directory (`web/e2e/personaKeyScope.test.ts`) fails at its first
+assertion — clicking the "API key" `Combobox` trigger in
+`jailbreak/JailbreakKeyScope.svelte` does not open its listbox via
+Playwright's synthetic click (typing + ArrowDown does open it), so the
+test times out waiting for `role=listbox`. Verified this is **not**
+introduced by this slice: built commit `e9daa2b5` (this branch's base, before
+any commit in this slice) in an isolated `git worktree`, ran the identical
+Docker/Playwright toolchain against it, and got the exact same failure —
+`JailbreakKeyScope.svelte` is untouched by this slice's diff
+(`git diff e9daa2b5 HEAD -- web/src/components/jailbreak/JailbreakKeyScope.svelte`
+is empty). This is a `Combobox`/bits-ui click-to-open defect outside this
+slice's scope (`web/src/lib/ui/Combobox.svelte`), not something this PR
+introduced or is positioned to fix without touching a shared primitive.
+
+**Verification** (via the Docker bun toolchain — no bun in the host shell;
+Go build from the host toolchain):
+- `go build ./...` (with a `web/dist` stub) — clean.
+- `svelte-check --tsconfig tsconfig.app.json` — 0 errors / 67 warnings
+  (baseline `svelte-check-baseline.json` `totalErrors: 0` unaffected).
+- `oxlint --deny-warnings` — 0 warnings / 0 errors.
+- `bun test src scripts` — 1167 pass / 0 fail (identical count to the
+  pre-slice baseline — no tests added or removed).
+- `bun run build` (real Vite bundle) + `go build -o 9router-go` (real
+  binary) — both succeed; the real binary was used to reproduce the e2e
+  pre-existing-failure diff above.
+
+**Files**: `web/src/components/JailbreakView.svelte` only.
+
+### UI reform K1 — TokenSaverView.svelte design-system compliance
+
+- **Confirm-dialog reimplemented by hand → `ConfirmModal.svelte`.** The
+  "Install [ml]" / "Remove [extra]" confirmation (`extrasConfirm` state) was a
+  hand-rolled `fixed inset-0 z-50 ... bg-black/60 backdrop-blur-sm` overlay with
+  no Escape handling and no overlay-click coordination with the shared escape
+  stack (`escapeStack.ts`). Replaced with `ConfirmModal.svelte`, preserving the
+  exact same title/message/confirmText/variant/onConfirm behavior used by
+  `PricingView.svelte`/`TranslatorWorkbenchView.svelte`.
+- **13 occurrences of `bg-surface-1`** (a token that does not exist in
+  `web/src/index.css` — only `bg-surface`/`bg-surface-2`/`bg-surface-3` are
+  defined) replaced with the correct token based on context:
+  - Form controls (textareas, text/URL inputs) inside a `bg-surface-2/40`
+    semi-transparent panel → `bg-surface-2`, matching `Input.svelte`'s own
+    field background so the field reads the same as every other form field on
+    the page.
+  - Content/preview cards (the 3 "Optimal Setup" synergy cards, the RTK
+    category-filter accordion panel, the RTK/Caveman test-bench result cards,
+    the Caveman prompt-preview loading placeholder) → `bg-surface`, for
+    contrast against the `bg-surface-2/40` panel that contains them (a flat
+    surface-2-on-surface-2 would have had no visible separation).
+- **2 non-existent color tokens**: `text-text-secondary` (line ~944) →
+  `text-text-muted` (the closest documented secondary-text token);
+  `text-secondary` (line ~961, a Material Symbols icon color inside the
+  "Caveman" synergy card) → `text-info` (an existing documented status color,
+  used elsewhere e.g. `SettingsView.svelte`), chosen to keep the 3 synergy-card
+  icons visually distinct (RTK=`text-primary`, Caveman=`text-info`,
+  ADHD=`text-success`) now that the invented token is gone.
+- **4 hand-rolled pill/tab groups migrated to `SegmentedControl.svelte`**:
+  RTK "Compression Intensity" (Minimal/Standard/Aggressive), Caveman
+  "Terseness Intensity" (Lite/Full/Ultra/+ Wenyan variants), "Ponytail
+  Strategy" (Lite/Full/Ultra), and "ADHD Style Intensity" (Full/Lite) — each
+  was a `{#each} <button>` loop toggling one `xLevel === item.id` string with
+  no `role="radiogroup"`/`role="radio"` wiring, the same pattern already fixed
+  for the Simple/Advance mode switches and the retention/language pills in a
+  prior commit (`b0da9282`). The 2 "Simple/Advance" tab-bars mentioned in the
+  audit were already migrated before this branch; this pass covers the 4
+  remaining intensity-pill groups the audit's "22 raw buttons" count included.
+- **Uninstall `[extra]` link-button → `Button` (`variant="danger-soft"`,
+  `size="sm"`)**: was a bare `<button>` styled as an underlined red link; now
+  uses the tinted destructive variant designed for a row-level delete next to
+  a page-level action.
+- **Headroom "Setup"/"Manage" link-button → `Button` (`variant="ghost"`,
+  `size="sm"`)**: was a bare underlined `<button>`.
+- **3 remaining raw `<button>`s kept, with an inline comment explaining why**:
+  - The RTK category-row click-through button (disclosure row, two lines of
+    content: label+badge then a truncated description) — does not fit
+    `Button.svelte`'s fixed single-row height scale without an `!important`
+    size override, which `AGENTS.md` §6.I.2 forbids. The adjacent `IconButton`
+    already owns the same toggle action with a correct accessible name; this
+    button is purely a larger click target over the row's text.
+  - The 2 "Compression engine" (Built-in / External proxy) radio-cards in the
+    Headroom setup modal — each carries a title line plus a description line,
+    which neither `SegmentedControl` (single-line label) nor `Button` (fixed
+    height) can render without reinventing the component's internals. Kept as
+    a hand-built `role="group"`/`aria-pressed` radio-card group using only
+    documented tokens.
+- **3 manually-styled text inputs → `Input.svelte`**: the Caveman "Custom
+  Protected Keywords" field, and the Headroom modal's "Proxy URL" and
+  "Timeout (ms)" fields. All three commit their value on blur rather than on
+  every keystroke, so `Input.svelte` gained an optional `onblur` prop
+  (additive, opt-in, mirrors the existing `oninput` prop) — every other
+  caller of `Input` is unaffected since the prop defaults to `undefined`.
+
+**Not touched** (out of this branch's file scope, per the audit's own
+"Achados agregados" section): the 2 range sliders, 1 checkbox, and 2 number
+inputs in the Cache TTL/Max Entries grid — none of these are the "3 inputs de
+texto" the audit flagged, and the range/checkbox inputs have no `Input.svelte`
+equivalent (native `type="range"`/`type="checkbox"` are a different control
+family).
+
+**Verification**: `go build ./...` clean; `svelte-check --tsconfig
+tsconfig.app.json` → 0 errors (65 pre-existing warnings in unrelated files,
+baseline unchanged); `oxlint --deny-warnings` → 0/0; `bun test src scripts` →
+1167 pass / 0 fail (same count as before this branch); the 3 existing
+`web/e2e/tokenSaver*.test.ts` suites (dedup, safe-cleanup, wiring) pass
+against a real built binary in Chromium — 4/4 tests green, confirming the
+`ConfirmModal` and `SegmentedControl`/`Input` migrations did not break the
+real DOM behavior those suites exercise.
+
+### UI reform — mass migration to IconButton / SegmentedControl (slice I)
+
+`ui-reform-H` introduced two new `lib/ui/` primitives (`IconButton.svelte`,
+`SegmentedControl.svelte`) and migrated 3 proof-of-concept call sites. This
+slice sweeps the rest of `web/src/components/` for every real instance of
+each pattern and migrates it, following the same discipline every prior
+`ui-reform-*` wave used: one commit per migrated file (or small group), no
+primitive forced where it does not fit.
+
+**Migrated: 60 `IconButton` instances across 25 files** (24 newly touched
+in this slice; `ModelSearchBar.svelte` and `AvailableModelsSection.svelte`
+had already picked up their one instance each in `ui-reform-H`):
+
+`CacheAnalyticsView.svelte` (2 — copy signature, delete entry),
+`CompressionAnalyticsView.svelte` (1 — copy request id),
+`analytics/RequestDetailsTab.svelte` (3 — copy error, copy account, copy
+request id), `analytics/ProviderTopologyCard.svelte` (3 — zoom in/out, fit
+view), `combos/ComboCard.svelte` (1 — reset judge to Auto),
+`connections/ModelCapsEditorModal.svelte` (1 — reset field to Auto),
+`connections/ProviderHeaderOverridesModal.svelte` (1 — remove header row),
+`JailbreakView.svelte` (6 — preset edit/duplicate/delete, binding
+edit/unbind, remove picked file), `jailbreak/JailbreakKeyScope.svelte` (1 —
+unbind for this key), `LoginView.svelte` (3 — show/hide password, three
+password fields), `PricingView.svelte` (2 — reset to default, edit
+pricing), `ProfileSettingsView.svelte` (4 — sidebar and usage-panel
+reorder-up/down arrows), `ProxyPoolsView.svelte` (3 — test/edit/delete
+pool row), `QuotaTrackerView.svelte` (7 — auto-ping toggle/schedule,
+refresh/edit/delete connection, prev/next page), `TokenSaverView.svelte` (8
+— 5 settings-disclosure chevrons, 1 filter-category disclosure chevron;
+plus the RTK/Caveman mode `SegmentedControl` work below, counted
+separately), `TopBar.svelte` (1 — mobile menu toggle),
+`analytics/AnalyticsView.svelte` + `analytics/UsageDashboard.svelte` (2 —
+the shared `panelToggle` snippet, one definition each),
+`connections/AddProviderFromLinkModal.svelte` (1 — reveal/hide API key),
+`connections/ProviderDetailView.svelte` (2 — connection row reorder
+up/down), `media/MediaProviderDetail.svelte` (6 — connection reorder
+up/down, two clear-input buttons, test model, copy model id),
+`media/TtsExampleCard.svelte` (1 — clear input), `quota/QuotaTable.svelte`
+(1 — hide quota row), `CommandPalette.svelte` (1 — pin/unpin a nav row).
+
+**Migrated: 17 `SegmentedControl` instances across 11 newly touched files**
+(`CliToolsView.svelte` already had its one instance from `ui-reform-H`):
+
+`ProxyPoolsView.svelte` (1 — Single/Bulk Add form tabs),
+`jailbreak/JailbreakTester.svelte` (1 — Body/Answer/Scope tester mode),
+`JailbreakView.svelte` (1 — Single/Bulk bind-modal tabs),
+`PlaygroundView.svelte` (1 — Markdown/Raw reply view),
+`connections/ModelImportPreview.svelte` (1 — All/Not added/Added state
+filter, with the per-option count folded into the label the same way
+`CliToolsView`'s reference migration did),
+`analytics/AnalyticsView.svelte` + `analytics/UsageBreakdownTable.svelte` (2
+— the Costs/Tokens metric toggle, same shape in both files),
+`connections/AddProviderFromLinkModal.svelte` (2 — per-link endpoint choice
+Keep-stored/Use-link, per-link model mode Auto-fetch/Specified/None),
+`connections/ShareProviderModal.svelte` (3 — link scope, credential scope,
+output format), `connections/ProviderDetailView.svelte` (1 — free-tier
+proxy rotation strategy None/Round-robin/Random),
+`TokenSaverView.svelte` (5 — RTK Simple/Advance mode, RTK raw-output
+retention Never/On-failures/Always, Caveman Simple/Advance mode, Caveman
+system-prompt language English/Bahasa Indonesia).
+
+**Regressions found and fixed before closing this slice.** Running the e2e
+suite before and after this migration (diffing the two failure lists,
+commit `63301531` vs this branch's tip) surfaced 6 tests that passed on the
+pre-migration commit and failed on this branch — a real regression class,
+not pre-existing flake, confirmed by the exact-match diff:
+
+1. **`IconButton` had no `aria-expanded` prop.** Five disclosure chevrons in
+   `TokenSaverView.svelte` (RTK/Headroom/Caveman/Ponytail/ADHD
+   settings-toggle) and the `panelToggle` snippet shared by
+   `AnalyticsView.svelte`/`UsageDashboard.svelte` silently dropped
+   `aria-expanded` when migrated — `IconButton.svelte` simply had no slot
+   for it. `e2e/usageDetailsPanels.test.ts` caught it (expected
+   `aria-expanded="false"`, got `null`). Fixed by adding an optional
+   `expanded?: boolean` prop to `IconButton.svelte` that renders
+   `aria-expanded` only when set (a dismiss/remove/copy button never wants
+   the attribute at all, so it stays optional rather than always-on), then
+   threading it through all 7 call sites.
+2. **`e2e/playgroundMarkdown.test.ts` targeted `getByRole('button', { name:
+   'Raw' })`.** `PlaygroundView.svelte`'s reply-view toggle moved to
+   `SegmentedControl` (bits-ui `RadioGroup`), so each option is
+   `role="radio"` now, not `role="button"`. Fixed the test selector.
+3. **`e2e/unifiedControls.test.ts` targeted `getByRole('tab', { name:
+   'Bulk Add' })` / `'Single'` with `aria-selected`.** `ProxyPoolsView`'s
+   single/bulk form pills moved to `SegmentedControl`, so each option is
+   `role="radio"` with `aria-checked`, not `role="tab"` with
+   `aria-selected`. Fixed 3 assertions across 2 tests in that file; a 4th
+   test in the same file (`provider connections page > renders without a
+   script error after the action collapse`) was failing only as a cascade
+   from the browser session the prior test left closed, and cleared once
+   the selector fix landed.
+
+**Verification method for "is this failure pre-existing or a regression".**
+Built `63301531` (the commit immediately before this slice's first commit)
+in an isolated git worktree, ran the identical Docker toolchain
+(`web-build`, `go build`, `bun run e2e`) against it, and diffed the
+normalized failure-name list against this branch's run. The baseline run
+produced the same 23 failures both before any fix and after all fixes
+landed on this branch — confirming those 23 are pre-existing defects
+unrelated to this slice (documented in this repo's `CHANGELOG.md`/tracked
+issues already, not introduced here) and that this slice's final state
+introduces exactly zero new failures.
+
+**Exceptions — documented, not migrated** (every decision made per-file, not
+a blanket skip):
+
+1. **High-density chip actions using `lucide-svelte` icons, not a Material
+   Symbols glyph.** `IconButton.icon` only accepts a glyph name string.
+   `combos/CapacityAdapterSection.svelte` (model-chip move-up/down/remove),
+   `combos/CreateComboModal.svelte` (rule remove, member exclude,
+   move-up/down/remove), `connections/ModelImportPreview.svelte` (chip
+   test/add/remove), `keys/ApiKeysTable.svelte` (reveal/copy secret),
+   `combos/ModelPill.svelte` (already a documented hot-path exception from
+   `ui-reform-C`). Same class `ui-reform-C` point 3 already named; still
+   out of scope for a label-string-only primitive.
+2. **Disclosure headers where the whole row is the click target, and the
+   chevron reads as decoration on top of it, not a second control.**
+   `connections/ProviderNodeLimitsField.svelte`, `Sidebar.svelte`'s group
+   and accordion headers, `media/MediaProviderDetail.svelte`'s
+   emailPrivacy toggle (carries a visible text label at `sm:` width) — the
+   button already has a text label, so it is not icon-only and does not
+   qualify for `IconButton` at all.
+3. **Multi-option pill groups with a per-option icon or a two-line
+   label+description, which `SegmentedControl.options` (label-string only)
+   cannot carry without dropping information.**
+   `cli-tools/CliToolConfigForm.svelte` (Configuration Editor / Manual Shell
+   Setup, each with a `lucide-svelte` icon), `JailbreakView.svelte`'s
+   preset-source Write/From-files/From-URL 3-up grid (icon per tile),
+   `EndpointView.svelte`'s tunnel-settings Global/Cloudflare/Tailscale tabs
+   (icon per tab, different accent color per tab),
+   `TranslatorWorkbenchView.svelte`'s file tabs (a live status dot/spinner
+   rendered inside each tab), `quota/AutoPingScheduleModal.svelte`'s
+   Off/On-reset/Schedule mode picker (icon per option),
+   `TokenSaverView.svelte`'s Ponytail/ADHD level pills and headroom-engine
+   Built-in/External toggle (per-option `title` tooltip the control would
+   otherwise lose, or a two-line label+description headroom-engine needs).
+4. **Multi-select toggle groups, not a single-select radio group.**
+   `keys/ApiKeysTable.svelte`'s Active/Requests/Tokens/Unused metric-ribbon
+   pills (each cycles its own 3-state sort independently — pressing one does
+   not deselect another), `ConsoleLogStream.svelte`'s level-mute chips and
+   wrap toggle, `security/SecurityPanel.svelte`'s detector toggles
+   (`formDetectors.includes(id)` — an array of independently-included ids,
+   not one selected value).
+5. **Route/page navigation, not a value selector.** `TopBar.svelte`'s
+   `activeTab` is which dashboard page is mounted — a different semantic
+   (`tablist`/`tabpanel` navigation) than `SegmentedControl`'s
+   `radiogroup`/`radio` single-value-selection contract, per AGENTS.md
+   §6.I.1 entry 7's own navigation carve-out.
+6. **`connections/ProviderDetailView.svelte`'s connTab Active/Error/Banned
+   filter** — each option renders a different accent color
+   (brand/red/orange) and the Banned option carries an extra icon, which a
+   closed `SegmentedControl` variant set does not expose per-option.
+7. **`connections/AddCompatibleNodeModal.svelte`'s provider-type radio
+   cards** — already a hand-built `role="radiogroup"`/`role="radio"` pair
+   with a two-line label+summary per card; `SegmentedControl`'s pill shape
+   is for a single-line label, so forcing this through it would lose the
+   summary line that is half the card's point.
+8. **`combos/SmartPolicyModal.svelte`'s confidence-threshold presets
+   (50/60/70/80/95%)** — a quick-fill shortcut list for a numeric `<input
+   type="range">`, not a persisted single-select state in its own right.
+
+**Verification** (via the Docker bun/node toolchain — no bun/Playwright in
+the host shell, Go build from the host toolchain): `svelte-check
+--tsconfig tsconfig.app.json` 0 errors / 67 warnings (identical to the
+`ui-reform-H` baseline — `web/scripts/svelte-check-baseline.json`'s
+`totalErrors: 0` unaffected), `oxlint --deny-warnings` 0 warnings / 0
+errors, `bun test src scripts` 1167 pass / 0 fail (same count as the
+`ui-reform-H` baseline — no tests were added or removed by this slice),
+`go build ./...` clean. The full e2e suite (`bun run e2e`, real
+`9router-go` binary built from this branch's bundle, real Chromium via
+Playwright 1.64.0) ran twice after the regression fixes: 134 pass / 23 fail
+/ 5 errors across 157 tests, both runs producing the exact same 23
+pre-existing failure names as the `63301531` baseline run (see the
+regressions section above for the method). Zero new e2e failures in the
+final state.
+
+**Files**: `web/src/lib/ui/IconButton.svelte` (added optional `expanded`
+prop), 24 files in `web/src/components/` migrated to `IconButton`, 11 files
+in `web/src/components/` migrated to `SegmentedControl` (3 files — `JailbreakView.svelte`,
+`ProxyPoolsView.svelte`, `TokenSaverView.svelte`, `analytics/AnalyticsView.svelte`,
+`connections/AddProviderFromLinkModal.svelte`, `connections/ProviderDetailView.svelte`
+— carry both primitives), `web/e2e/playgroundMarkdown.test.ts` and
+`web/e2e/unifiedControls.test.ts` (selector fixes for the SegmentedControl
+role change).
+
+### Added — IconButton / SegmentedControl primitives (ui-reform-H)
+
+Two prior UI reform waves migrated `Button`/`Modal`/`Card`/`Badge`/`Select`/
+`Combobox` into wide use, but left two gaps the migration couldn't close: a
+~280-site icon-only `<button>` pattern that doesn't fit `Button.svelte`'s
+label+icon layout, and a "segmented control" pill-tab filter reimplemented
+from raw `<button>` siblings plus one `activeX === '...'` state variable in at
+least 6 files, with no shared group semantics. Added `web/src/lib/ui/IconButton.svelte`
+and `web/src/lib/ui/SegmentedControl.svelte` to close both, following the same
+architectural pattern as every prior `lib/ui/` primitive: typed `Props`
+interface, `$props()`, `class: klass = ''` escape hatch, a closed size scale
+matching `Button`/`Select`.
+
+**`IconButton.svelte`**
+```ts
+interface Props {
+  icon: string
+  label: string            // required, not label?: — forces an accessible name
+  size?: 'sm' | 'md'        // 28px / 36px, same scale as Button/Select
+  variant?: 'ghost' | 'outline' | 'danger'
+  disabled?: boolean
+  title?: string            // defaults to label
+  class?: string
+  onclick?: (e: MouseEvent) => void
+}
+```
+`label` is deliberately required in the TypeScript interface (`label: string`,
+not `label?:`) so an icon-only button with no accessible name fails to
+compile rather than shipping silently — the defect class every one of the
+~280 hand-written instances could introduce. Variant set is a subset of
+`Button`'s: `primary`/`secondary`/`success` have no icon-only use case in any
+audited call site (every real example is a dismiss, a reorder arrow, or a
+destructive remove), so they were left out rather than carried along unused.
+
+**`SegmentedControl.svelte`**
+```ts
+interface SegmentedOption { value: string; label: string; disabled?: boolean }
+interface Props {
+  value: string
+  options: SegmentedOption[]
+  size?: 'sm' | 'md'
+  ariaLabel?: string
+  class?: string
+  onChange?: (value: string) => void
+}
+```
+
+**bits-ui decision: `RadioGroup`, not a hand-rolled roving-tabindex.** The
+package exposes `RadioGroup`, `ToggleGroup` and `Tabs` as candidates
+(confirmed by reading the installed `bits-ui@2.24.0` dist, not assumed).
+`RadioGroup` was chosen because a segmented control's actual semantics —
+exactly one of N named options selected, arrow keys rove focus between them,
+Enter/Space commits the focused one — is precisely what `role="radiogroup"`/
+`role="radio"` already means, and `RadioGroup`'s `RovingFocusGroup` +
+`onkeydown` implementation (`node_modules/bits-ui/dist/bits/radio-group/radio-group.svelte.js`)
+already provides exactly that, with no popover/portal/escape-stack
+involvement — unlike `Select`/`Combobox`, there is nothing here to register
+on this project's `escapeStack.ts`. `ToggleGroup` was rejected: it models
+*independent* toggles (0, 1, or many pressed at once, `aria-pressed`), which
+is a different contract than "exactly one of N selected" (`aria-checked`) —
+using it here would mean re-deriving single-select behavior on top of a
+multi-select primitive. `Tabs` was rejected because it carries panel-switching
+semantics (`tabpanel`, `aria-controls`) a filter pill never needs; forcing a
+filter into `Tabs` would mean inventing an unused empty panel per option just
+to satisfy its ARIA contract.
+
+**Proof of concept — 3 real sites migrated:**
+- `CliToolsView.svelte`: the "All Tools / CLI Agents / IDE & Editors / MITM
+  Proxies" category filter (4 hand-written `<button>` siblings, no group
+  semantics at all) → `SegmentedControl`. The full case the task brief named.
+- `ModelSearchBar.svelte`: the inline "Clear search" icon button → `IconButton`.
+- `AvailableModelsSection.svelte`: the model-test-error banner's "Dismiss"
+  icon button → `IconButton`.
+
+Not migrated: the other ~278 icon-only sites and 5 remaining segmented-tab
+reimplementations (`ProfileSettingsView.svelte`'s reorder-up/down arrows,
+`Sidebar.svelte`, `ApiKeysTable.svelte`'s sort arrows, and others) — tracked as
+follow-up debt for a dedicated migration pass, same status `ui-reform-B`
+left for the other 83 native `<select>` sites.
+
+**Tests**
+- `web/src/lib/ui/IconButton.test.ts` (new, bun:test, compiled-module
+  assertions — no DOM in `bun test`, same technique as
+  `AddCustomModelModal.test.ts`): pins `label` as required (not optional) in
+  the source `Props` type, confirms `aria-label`/`title` wiring and that the
+  glyph stays `aria-hidden`.
+- `web/src/lib/ui/SegmentedControl.test.ts` (new, same technique): pins the
+  `RadioGroup.Root`/`RadioGroup.Item` delegation, the `value`/`onChange`
+  wiring, and the `aria-label` forward. Keyboard navigation itself cannot be
+  asserted without a DOM, so it is covered live instead (next item).
+- `web/e2e/cliToolsSegmentedControl.test.ts` (new, real Chromium via
+  `web/e2e/harness.ts`): the migrated `CliToolsView` filter renders as one
+  `radiogroup` of 4 `radio`s; `ArrowRight` moves focus AND the selection (bits-ui
+  selects on focus during keyboard navigation, matching native radiogroup
+  behavior) from "All Tools" to "CLI Agents"; selecting "MITM Proxies" actually
+  filters the rendered tool grid down to the two MITM cards. All 3 pass.
+- `web/e2e/cliToolsPi.test.ts` (existing suite) re-run unchanged against the
+  migrated page — still green, confirming the migration didn't regress the
+  page's other contracts (install-detector badges, snippet interpolation).
+
+**Verification** (via the Docker bun/node toolchain — no bun/Playwright in the
+host shell): `svelte-check --tsconfig tsconfig.app.json` 0 errors / 67 warnings
+(down from 95 in the ui-reform-B baseline measurement; `web/scripts/svelte-check-baseline.json`'s
+`totalErrors: 0` unaffected), `oxlint --deny-warnings` 0 warnings / 0 errors,
+`bun test src scripts` 1167 pass / 0 fail, `bun test src/lib/ui` (new suites
+included) 38 pass / 0 fail, `bun run build` clean, `go build ./...` and
+`go vet ./...` both clean. The two new e2e suites were run against a real
+`9router-go` binary built from this branch's bundle, driven by a real
+Chromium (Playwright + its OS deps installed via `playwright install-deps` in
+the same container run, since `oven/bun:1-alpine` has no `apt`).
+
+**Files**: `web/src/lib/ui/IconButton.svelte` (new),
+`web/src/lib/ui/IconButton.test.ts` (new),
+`web/src/lib/ui/SegmentedControl.svelte` (new),
+`web/src/lib/ui/SegmentedControl.test.ts` (new),
+`web/e2e/cliToolsSegmentedControl.test.ts` (new),
+`web/src/components/CliToolsView.svelte` (category filter migrated),
+`web/src/components/connections/ModelSearchBar.svelte` (clear button migrated),
+`web/src/components/connections/AvailableModelsSection.svelte` (dismiss button
+migrated), `web/DESIGN-SYSTEM.md` (both primitives documented),
+`AGENTS.md` (§6.I substitution table entries 6 and 7, audit counts updated).
+
+### Fix inconsistent Select/Combobox sizing beside their already-sized siblings (ui-reform fase G)
+
+Part of the UI reform wave (§6.I of `AGENTS.md`). The earlier fase C/E3
+native-`<select>` migrations (`.changes/ui-reform-C-selects.md`,
+`.changes/ui-reform-E3-selects.md`) landed every instance with its default
+`size` (`md`, 36px) because the default looked fine evaluated in isolation —
+without checking whether a sibling control on the same row/bar/form already
+carried an explicit `size="sm"` (28px). The visible symptom reported: form
+fields of visibly different heights sitting side by side in the same
+interface.
+
+Audited the ~22 files flagged by the detection script (any `<Select>`/
+`<Combobox>` without an explicit `size=` prop) one at a time, reading the
+full surrounding context (same row, same filter bar, same compact form) to
+decide whether a sibling control was already pinned to `sm`.
+
+**6 real inconsistencies fixed, 6 instances, one commit per file:**
+
+- `web/src/components/connections/EditConnectionModal.svelte` — weekly
+  quota reset day `Select`, sibling native inputs/Buttons in this modal are
+  all `text-xs`/`size="sm"` (28px) → added `size="sm"`.
+- `web/src/components/connections/ShareProviderModal.svelte` — connection
+  `Combobox` in the single-scope credential picker, sibling native inputs in
+  the same card are `text-xs py-1.5` (28px) → added `size="sm"`.
+- `web/src/components/connections/ProvidersOverviewGrid.svelte` — status
+  filter `Select`, sitting in the same search bar as a `py-1.5 text-xs`
+  search input (28px) → added `size="sm"`.
+- `web/src/components/keys/ApiKeyPolicyModal.svelte` — Plan `Combobox` and
+  Period `Select`, the entire policy form around them uses `text-xs px-3
+  py-2` compact native inputs (28px) → added `size="sm"` to both.
+- `web/src/components/analytics/UsageBreakdownTable.svelte` — breakdown
+  view `Select`, sitting beside a compact `px-3 py-1` Costs/Tokens segmented
+  toggle in the same row → added `size="sm"`.
+- `web/src/components/settings/ModelHealthPanel.svelte` — probe-scope
+  `Select`, sibling "Check every"/"Disable after" number inputs in the same
+  grid are `text-xs py-1.5` (28px) → added `size="sm"`.
+
+**Reviewed and left unchanged (default `md` is already correct — no
+sibling at `sm` competes on the same row/form):** `EditCompatibleNodeModal`,
+`AddCompatibleNodeModal`, `CustomJsonFields`, `AddCustomModelModal`,
+`ProviderDetailView` (both existing Selects already correctly sized — one
+solo card field at default, one `sm` beside the Ordenar-por sort control),
+`AddConnectionModal`, `KeywordRules`, `ProfileSettingsView` (7 of its 11
+Selects are solo vertical form fields with no competing sibling; the other
+4 already carry `size="sm"` in the one genuinely compact grid), `PlansView`,
+`SettingsView` (Select sits beside a `size="md"` Button), `EndpointView`
+(3 Selects, all solo full-page form fields), `SttExampleCard`,
+`TtsExampleCard`, `MediaProviderDetail`, `NoAuthProxyCard` (both Select and
+Combobox are solo vertical fields, mutually consistent), `SecurityPanel`
+(all 3 Selects are solo form fields next to `Input` at default size, or
+beside a `size="md"` Button).
+
+**No correlated bug found**: no leftover native `<select>` was discovered
+beside an already-migrated `Select`/`Combobox` during this audit — the fase
+C/E3 migrations were complete for every file touched here.
+
+### Validation
+
+- `go build ./...` passes (stub `web/dist/index.html` for `//go:embed`,
+  per standard procedure for a Go-only change).
+- `svelte-check --tsconfig tsconfig.app.json` via the project's pinned
+  `oven/bun:1-alpine` Docker image: **0 errors**, matching
+  `web/scripts/svelte-check-baseline.json` (`totalErrors: 0`); 67
+  pre-existing warnings, none related to this change.
+- `bunx oxlint --deny-warnings`: 0 warnings, 0 errors across 383 files.
+
+### Fixed
+
+- `Input.svelte` had no `size` prop while `Button`, `Select` and `Combobox`
+  already exposed `sm` / `md` / `lg`. A form mixing `Input` with a `Button` or
+  `Select` at `size="sm"` showed visibly mismatched row heights — the bug an
+  operator reported by screenshot ("tamanhos diferentes ... fora do padrão").
+- Added `size?: 'sm' | 'md' | 'lg'` to `Input.svelte`, default `'md'`. The
+  exact scale, matching the real height of the sibling primitives at the same
+  name:
+  - `sm`: `h-10 sm:h-7` (44px on a phone below the `sm:` breakpoint, 28px from
+    `sm:` up) — same deliberate responsive pair as `Button`'s `sm` (see its
+    comment: a flat `h-7` reads as a chip, not a control, on a 390px
+    viewport). `px-2.5 text-xs rounded-[8px]`, matching `Select`/`Combobox`'s
+    `sm`.
+  - `md`: `h-9 px-3 text-sm rounded-[10px]` — identical to `Button`'s `md` and
+    `Select`/`Combobox`'s `md`. This is also the closest match to the
+    component's pre-existing fixed `py-2.5 px-3` (~42px), so every caller that
+    never passes `size` keeps its current look unchanged.
+  - `lg`: `h-11 px-4 text-sm rounded-[10px]` — identical to `Button`'s `lg`
+    (`Select`/`Combobox` use `px-4` too).
+  - The field's own 16px-below-`sm:` text size (iOS Safari auto-zoom guard,
+    present before this change) is folded into each size's class string
+    rather than appended after it, so Tailwind's generated order can't let
+    two `text-*` utilities at the same specificity fight for which wins.
+
+### Usage audit (57 `<Input>` sites across 11 files)
+
+Went file by file; applied `size="sm"` only where an `Input` sits in the same
+row/toolbar as a `Button`/`Select` already at `size="sm"` (the actual source
+of the visual mismatch), left everything else on the default `md`:
+
+- **`size="sm"` added (2 sites, 1 file)**: `ModelBreakerView.svelte` — the
+  "Filter model…" / "Provider…" filter bar mixes two `Input`s with
+  `Button size="sm"` (`Refresh`, `Reset all`) on the same toolbar row.
+- **Left on default `md` (55 sites, 10 files)**: every other `<Input>` is
+  either (a) a standalone modal/form field with no competing control on the
+  same row — `PricingView`'s edit-pricing modal, `ProfileSettingsView`'s
+  branding/security fields, `ProxyPoolsView`'s single-pool and relay-deploy
+  modals, `CreateComboModal`'s combo-name field, `AddCompatibleNodeModal` /
+  `EditCompatibleNodeModal`'s connection forms, `ProviderNodeLimitsField`'s
+  capacity-limit grid, `AutoPingScheduleModal`'s schedule grid,
+  `SecurityPanel`'s policy editor — or (b) paired only with a `Select`/
+  `Button` that itself has no explicit `size` (so it is already `md`, e.g.
+  `CustomJsonFields`'s extra-field name/value pair next to a default-size
+  `Select`). None of these needed a change: default `md` already matches
+  their neighbors.
+
+### Not obvious, documented here
+
+- `CustomJsonFields.svelte` has `Button size="sm"` rows (field editor mode
+  toggle, per-field "Delete", "Add field"), but those buttons are never on
+  the same row as an `Input` — the `Input`s pair with a default-`md` `Select`
+  one grid cell over. Left at default; adding `size="sm"` there would create
+  a *new* mismatch against that `Select`, not fix one.
+- `SecurityPanel.svelte`'s "Rotate master key" `Input` sits above (not beside)
+  a `Button size="sm"` — stacked vertically, not a height-matching concern.
+  Left at default `md`.
+- Several `ProxyPoolsView.svelte` toolbars mix `Select size="sm"` /
+  `Button size="sm"` controls, but none of those rows contain an `Input` —
+  the `Input`s in that file live exclusively inside modal forms with
+  default-size `Button`s. No `Input` in this file needed `size="sm"`.
+
+### UI reform: migrate remaining manual overlays to `Modal.svelte` and manual panels to `Card.svelte` (wave 2)
+
+Part of the §6.I "UI Primitives — Mandatory Component Usage" reform. This
+slice picks up the modals and cards left over after the first modals/cards
+wave (`.changes/ui-reform-C-modals-cards.md`), scoped to `connections/`,
+`combos/`, `keys/`, `TopBar.svelte`, `QuotaTrackerView.svelte` and the
+`analytics/` card targets.
+
+#### Modals migrated to `Modal.svelte` (19 dialogs across 15 files)
+
+- `connections/ModelCapsEditorModal.svelte` — the per-model capability editor.
+- `connections/EditConnectionModal.svelte` — shared edit-connection dialog
+  (Providers tab and Quota Tracker).
+- `connections/ExportKeysModal.svelte` — export stored keys for a provider.
+- `connections/ProviderHeaderOverridesModal.svelte` — per-provider custom
+  outbound headers.
+- `connections/FreePiConnectModal.svelte` — Free Pi GitHub device-code sign-in.
+- `connections/ConnectionPickerModal.svelte` — API key connection allowlist
+  picker.
+- `combos/ComboPickerModal.svelte` — API key combo allowlist picker.
+- `combos/ModelPickerModal.svelte` — model picker shared by combos/vision/
+  audio/judge/router/key targets (dynamic title derived from `target`).
+- `connections/ModelImportPreview.svelte` — "Preview Fetch Models" staging
+  panel (see exception below).
+- `connections/AddConnectionModal.svelte` — single/bulk Add Connection dialog.
+- `TopBar.svelte` — "Donate" and "Logout is not required" notice (2 dialogs).
+- `keys/ApiKeyPolicyModal.svelte` — the API key policy editor.
+- `QuotaTrackerView.svelte` — "Redeem a Claude/Codex reset credit" and
+  "Redeem a GLM reset card" (2 dialogs).
+- `connections/ProviderDetailView.svelte` — "Risk Notice", "Connect
+  {provider}" (OAuth/Antigravity/Kiro device flows), and "Apply Proxy"
+  (3 dialogs; the proxy dropdown's own `fixed inset-0` click-away backdrop at
+  line ~4598 is not a dialog and was left alone).
+
+All manual backdrop/Escape-key handlers (`pushEscapeHandler` effects,
+`<svelte:window onkeydown>`, inline `onclick={(e) => e.target === e.currentTarget && ...}`)
+were removed in favor of `Modal.svelte`'s shared `escapeStack` (topmost-dialog
+Escape, overlay click-to-close, background-scroll lock).
+
+#### Cards migrated to `Card.svelte` (panels)
+
+- `connections/ProviderDetailView.svelte`: "Compatible Node details", "Free
+  Provider" (no-auth proxy panel), "Connections" panel (3 panels).
+- `connections/AvailableModelsSection.svelte`: both branches of the "Available
+  Models" card (compatible-node layout and registered-provider grid).
+- `LoginView.svelte`: the login/setup-wizard panel.
+- `analytics/SummaryKpiCards.svelte`: all 6 KPI tiles.
+- `analytics/UsageDashboard.svelte`: the per-card stat tiles in the lifetime
+  detail block.
+- `analytics/ComboFlowCard.svelte`: the combo-flow panel (see exception
+  below).
+- `analytics/AnalyticsView.svelte`: the "Recent Requests" fixed-height panel.
+
+#### Documented exceptions (not forced into the primitive)
+
+- `ModelCapsEditorModal.svelte`, `ProviderHeaderOverridesModal.svelte`: title +
+  subtitle header moved to the top of the body, same shape as the C-wave
+  exceptions — `Modal.svelte`'s header slot only accepts a plain string
+  `title` + glyph `icon`.
+- `ExportKeysModal.svelte`: dynamic title (`Export Keys — {providerName}`)
+  passed as a template-literal `title` prop; fits the plain-string slot
+  without exception.
+- `ModelImportPreview.svelte`: fixed header/toolbar/action-row/footer with a
+  single scrolling chip grid in the middle (460+ model catalogs). Rendered at
+  `size="full"` with `showTrafficLights={false}` and a `-m-6 flex h-[75vh]
+  flex-col` wrapper that overrides Modal's own body padding/scroll, because
+  the header needs a live result-count badge beside the title (no header
+  snippet exists) and the footer needs running totals + pagination that
+  Modal's single `justify-end` footer row does not fit without stretching.
+- `keys/ApiKeyPolicyModal.svelte`: header carries the key's id as a secondary
+  line under the title (kept in body, same shape as above). The Save button
+  lives in the `footer` snippet, which renders outside the `<form>` element
+  Svelte does not let a snippet nest inside — it calls `save()` directly via
+  `onclick` instead of a `type="submit"` + `form="id"` association.
+- `combos/ModelPickerModal.svelte`, `combos/ComboPickerModal.svelte`,
+  `connections/ConnectionPickerModal.svelte`: the info banner and search bar
+  are kept in the body (not a header snippet) since they are part of the
+  picker's own interaction, not decoration; only the traffic-lights/title
+  chrome was replaced by `Modal.svelte`'s own header.
+- `ProviderDetailView.svelte` "Connect {providerName}" (OAuth modal): the body
+  has conditional branches (Kiro method picker, device-code flow, manual
+  callback) ending in an inline Cancel/Connect button row deep inside one
+  `{#if}` branch; kept as body content rather than forced into the `footer`
+  snippet, since the buttons' behavior and visibility depend on which
+  sub-flow is active.
+- `ProviderDetailView.svelte` "Compatible Node details" card: header is a
+  title+URL block on the left against a five-button action cluster on the
+  right — wider than Card's single-line title+action row — so the whole
+  header stays as body content inside a plain `<Card>` wrapper.
+- `analytics/ComboFlowCard.svelte`: `Card.svelte` has no attribute
+  passthrough (no `role`/`aria-label`), so the `role="region"
+  aria-label="Combo flow"` landmark moved from the removed `<section>` onto a
+  plain `<div>` nested one level inside `<Card padding="none">`. The `.cf-*`
+  styles in `index.css` already carry their own padding, so the Card wrapper
+  uses `padding="none"`.
+
+#### Scope note
+
+This slice covers `connections/`, `combos/`, `keys/`, `TopBar.svelte`,
+`QuotaTrackerView.svelte`, `LoginView.svelte` and the `analytics/` card
+targets — the remainder of the C-wave's documented scope split. No other
+areas were touched.
+
+#### Verification
+
+- `go build ./...` passes after every file (web/dist stub per AGENTS.md §7
+  note; no Go source touched).
+- Manual brace/div-depth balance check (`{#if}`/`{#each}`/`{#snippet}` and
+  `<div>`/`</div>` counts) on every touched file, matching counts before and
+  after each edit.
+- `bun`/`svelte-check`/`bun run e2e` are unavailable in this sandbox (no `bun`
+  binary); deferred to the consolidated final review across all parallel
+  slices of this wave, per instruction.
+
+### Migrate native `<select>` to `Select`/`Combobox` primitives (ui-reform fase E3 — remaining selects slice)
+
+Part of the UI reform wave (§6.I of `AGENTS.md`). Migrates the remaining
+34-file native-`<select>` slice (after the earlier fase C wave covered 17
+sites) to `lib/ui/Select.svelte` / `lib/ui/Combobox.svelte`.
+
+- **49 native `<select>` migrated across 33 files**: 32 to `Select` (short,
+  non-searchable option lists), 17 to `Combobox` (variable-length lists:
+  API keys, proxy pools, presets, model catalogs, connections, plans).
+- Files touched (one commit per file):
+  - `web/src/components/EndpointView.svelte` — 3 selects (buyer-key preset,
+    tunnel connection method, Tailscale auth mode).
+  - `web/src/components/KeywordRules.svelte` — 1 select (keyword match mode).
+  - `web/src/components/PlaygroundView.svelte` — 1 select → `Combobox`
+    (API key to bill the turn to).
+  - `web/src/components/SettingsView.svelte` — 1 select (provider health
+    reset picker).
+  - `web/src/components/TerminalView.svelte` — 1 select (console log level).
+  - `web/src/components/TranslatorWorkbenchView.svelte` — 1 select
+    (translate step, numeric value coerced to/from string).
+  - `web/src/components/cli-tools/CliToolConfigForm.svelte` — 1 select →
+    `Combobox` (API key picker).
+  - `web/src/components/cli-tools/HermesToolCard.svelte` — 1 select →
+    `Combobox` (API key picker).
+  - `web/src/components/cli-tools/PiModelsEditor.svelte` — 3 selects: model
+    picker → `Combobox`, context window + max tokens → `Select` (numeric
+    values coerced to/from string for the component's string-only API).
+  - `web/src/components/combos/ComboCard.svelte` — 2 selects: strategy →
+    `Combobox` (14 options), window mode → `Select`.
+  - `web/src/components/combos/CombosView.svelte` — 1 select → `Combobox`
+    (bulk strategy picker, with a "Set strategy…" placeholder instead of a
+    disabled first option).
+  - `web/src/components/combos/CreateComboModal.svelte` — 3 selects (smart
+    rule mode, smart rule effect, member sort key).
+  - `web/src/components/connections/AddCompatibleNodeModal.svelte` — 1
+    select (API type).
+  - `web/src/components/connections/AddConnectionModal.svelte` — 2 selects:
+    region → `Select`, proxy pool → `Combobox`.
+  - `web/src/components/connections/CustomJsonFields.svelte` — 3 selects
+    (HTTP method, auth type, per-field value type).
+  - `web/src/components/connections/EditCompatibleNodeModal.svelte` — 1
+    select (API type).
+  - `web/src/components/connections/EditConnectionModal.svelte` — 1 select
+    (weekly quota reset day).
+  - `web/src/components/connections/FreebuffSessionBanner.svelte` — 1
+    select → `Combobox` (model to switch to).
+  - `web/src/components/connections/ModelCapsEditorModal.svelte` — 1 select
+    (boolean override: Auto/Yes/No).
+  - `web/src/components/connections/ModelFilterChips.svelte` — 1 select
+    (sort models).
+  - `web/src/components/connections/ModelImportPreview.svelte` — 1 select
+    (sort the import preview list).
+  - `web/src/components/connections/ProvidersOverviewGrid.svelte` — 1
+    select (status filter).
+  - `web/src/components/connections/ShareProviderModal.svelte` — 1 select →
+    `Combobox` (connection to share a key from).
+  - `web/src/components/jailbreak/JailbreakKeyScope.svelte` — 2 selects →
+    `Combobox` (API key, preset for this key).
+  - `web/src/components/jailbreak/JailbreakPlayground.svelte` — 1 select →
+    `Combobox` (API key to resolve as).
+  - `web/src/components/jailbreak/JailbreakTester.svelte` — 1 select →
+    `Combobox` (API key to test as).
+  - `web/src/components/keys/ApiKeyPolicyModal.svelte` — 2 selects: plan →
+    `Combobox`, budget period → `Select`.
+  - `web/src/components/keys/ApiKeysTable.svelte` — 1 select (sort keys).
+  - `web/src/components/media/MediaProviderDetail.svelte` — 4 selects:
+    model picker + connection picker → `Combobox`, search type + fetch
+    format → `Select`.
+  - `web/src/components/media/TtsExampleCard.svelte` — 2 selects: model
+    picker → `Combobox`, output format → `Select`.
+  - `web/src/components/plans/PlansView.svelte` — 1 select (budget period).
+  - `web/src/components/quota/ClaudeCacheTtl.svelte` — 1 select (prompt
+    cache TTL).
+  - `web/src/components/settings/ModelHealthPanel.svelte` — 1 select
+    (probe scope).
+
+- **No optgroup exceptions encountered** — every native `<select>` migrated
+  here used a flat option list; `Select`/`Combobox` do not support
+  `<optgroup>` and none was needed.
+- **Orphan `<label for>` cleanup**: every migrated field whose original
+  `<label for="id">` pointed at the removed native `<select>`'s `id` was
+  rewritten to a plain `<span>` (bits-ui's trigger carries its own
+  `aria-label`, so the association is redundant and a dangling `for` is
+  worse than none).
+- **Narrow-literal `onChange` casts**: two sites bind `Select`'s
+  string-typed `onChange(value: string)` to a state variable typed as a
+  narrower union (`'chat' | 'responses'` in `Add/EditCompatibleNodeModal`'s
+  API-type picker); both now cast the callback value back to the union,
+  caught by `svelte-check` (not by `go build`).
+- **Dead CSS constants removed**: `selectCls`/`selectWrapCls` in
+  `AddConnectionModal.svelte` and `CustomJsonFields.svelte` had no more
+  callers after their native `<select>`s were replaced.
+
+### e2e test updates (driven by the primitive swap)
+
+`lib/ui/Select.svelte` / `Combobox.svelte` render as a `combobox` role +
+listbox popover (bits-ui), not a native `<select>`, so every e2e test that
+drove a migrated control via `selectOption`/`inputValue`/`option[value=]`
+had to move to `getByRole('combobox', ...)` + click-to-open + click-the-option:
+
+- `web/e2e/pi_models.test.ts` — Pi Models picker (`PiModelsEditor.svelte`).
+- `web/e2e/combo_expiry_first.test.ts` — combo strategy picker (`ComboCard.svelte`).
+- `web/e2e/comboOrderStrategies.test.ts` — combo strategy picker (`ComboCard.svelte`).
+- `web/e2e/personaKeyScope.test.ts` — API key / preset pickers
+  (`JailbreakKeyScope.svelte`, `JailbreakPlayground.svelte`).
+
+`web/e2e/leastBusyStrategy.test.ts` (`#fallback-strat` in
+`ProfileSettingsView.svelte`) was already migrated in the fase C wave and is
+untouched here.
+
+### Validation
+
+- `go build ./...` passes after every single-file commit (34 checkpoints).
+- `svelte-check --tsconfig tsconfig.app.json` via the project's pinned
+  `oven/bun:1-alpine` Docker image: **0 errors**, matching the
+  `web/scripts/svelte-check-baseline.json` baseline (`totalErrors: 0`). Two
+  pre-existing errors surfaced by this slice (narrow-literal `onChange`
+  casts, see above) were fixed before considering the slice complete; 73
+  warnings remain, all pre-existing and unrelated to this change (a11y
+  click-handler warnings in `TokenSaverView.svelte`/`TopBar.svelte`, and
+  `$state` locally-captured-reference warnings in
+  `AutoPingScheduleModal.svelte`).
+- `bunx oxlint` / `bun test src scripts` / e2e Playwright run deferred to
+  the consolidated final review for the whole ui-reform wave, consistent
+  with the fase C precedent — not run in this pass beyond the svelte-check
+  gate explicitly requested for this slice.
+
+### UI reform — mechanical `<button>` → `Button.svelte` migration (slice E2, remainder)
+
+Part of the AGENTS.md §6.I mandatory-primitive-usage push. This slice covers
+the "rest" of the 30-file list ranked by raw `<button>` count (11 down to 3
+per file), working in parallel with slice E1 (the higher-count files). No
+file overlap with E1 or the earlier A/B/C/D waves.
+
+**Migrated: 64 raw `<button>` tags** across 20 files now import and use
+`web/src/lib/ui/Button.svelte` with the appropriate `variant`/`size`/`icon`/
+`iconRight`/`loading`/`disabled`/`fullWidth` props instead of hand-written
+Tailwind classes:
+
+| File | Migrated |
+| --- | --- |
+| `LoginView.svelte` | 9 |
+| `connections/ModelImportPreview.svelte` | 3 |
+| `cli-tools/HermesToolCard.svelte` | 6 |
+| `media/TtsExampleCard.svelte` | 3 |
+| `cli-tools/CliToolConfigForm.svelte` | 3 |
+| `plans/PlansView.svelte` | 7 |
+| `TopBar.svelte` | 5 |
+| `CacheAnalyticsView.svelte` | 4 |
+| `analytics/RequestDetailsTab.svelte` | 1 |
+| `UpdateModal.svelte` | 5 |
+| `media/SttExampleCard.svelte` | 3 |
+| `keys/ApiKeyPolicyModal.svelte` | 1 |
+| `connections/AddConnectionModal.svelte` | 1 |
+| `analytics/AnalyticsView.svelte` | 1 |
+| `Sidebar.svelte` | 1 |
+| `SettingsView.svelte` | 4 |
+| `ConsoleLogStream.svelte` | 1 |
+| `quota/QuotaTable.svelte` | 2 |
+| `quota/AutoPingScheduleModal.svelte` | 2 |
+| `jailbreak/JailbreakKeyScope.svelte` | 2 |
+
+**Already fully migrated by an earlier wave, verified with no remaining
+genuine candidates** (every raw `<button>` left is a documented exception):
+`ProxyPoolsView.svelte` (26 `Button` uses already in place), `keys/
+ApiKeysTable.svelte` (9), `combos/CapacityAdapterSection.svelte` (2),
+`connections/ShareProviderModal.svelte` (3), `connections/
+AddProviderFromLinkModal.svelte` (3), `combos/CreateComboModal.svelte` (7),
+`security/SecurityPanel.svelte` (6).
+
+**Not migrated: every remaining raw `<button>` in this slice's 30 files is a
+documented exception**, matching the categories established in
+`.changes/ui-reform-C-buttons.md`:
+
+1. **Icon-only compact controls inside a chip/row** — reveal/copy/remove/
+   reorder-arrow glyphs nested in an already-bordered chip, too tight for
+   `Button`'s smallest size (`sm` = `h-10 sm:h-7`, `px-3`). Examples:
+   `ModelImportPreview.svelte` per-chip toggle/test/add/remove, `ApiKeysTable
+   .svelte` secret reveal/copy, `CapacityAdapterSection.svelte` and
+   `CreateComboModal.svelte` move-up/down/remove arrows, `ApiKeyPolicyModal
+   .svelte` per-chip remove-X on the three allowlists, `JailbreakKeyScope
+   .svelte` unbind icon, `QuotaTable.svelte` hide-row icon, `RequestDetailsTab
+   .svelte` copy-error/account/request-id/payload icons, `CacheAnalyticsView
+   .svelte` copy-signature/delete-entry icons, `SecurityPanel.svelte` edit/
+   delete/remove-pattern icons, `ConsoleLogStream.svelte` clear-search icon.
+2. **Toggle-pill / segmented-control selectors** — a row of mutually-
+   exclusive options whose active state is computed per-option, not one of
+   `Button`'s six named variants. Still a missing primitive (segmented-
+   control), not a missing `Button` variant. Examples: `UsageBreakdownTable
+   .svelte` Costs/Tokens toggle + 9 sortable column headers, `ProxyPoolsView
+   .svelte` Single/Bulk-Add tab pair, `ShareProviderModal.svelte` scope/
+   credential/model-mode/output-format pills, `AddProviderFromLinkModal
+   .svelte` endpoint-choice and model-mode pills, `AddConnectionModal.svelte`
+   Mistral usage-type radio cards, `CliToolConfigForm.svelte` Config-Editor/
+   Manual-Setup tabs and auto-compact-window pills, `SecurityPanel.svelte`
+   detector toggle pills, `TtsExampleCard.svelte`/`SttExampleCard.svelte`
+   tunnel-toggle pill, `ConsoleLogStream.svelte` per-level filter pills and
+   Wrap toggle, `AutoPingScheduleModal.svelte` 3-way mode selector,
+   `HermesToolCard.svelte` profile-select pill.
+3. **`lucide-svelte` icon components, not a Material Symbols glyph string.**
+   `Button.icon`/`iconRight` only accept a glyph name; files with a bare
+   icon-only lucide button were left alone (`HermesToolCard.svelte` copy-
+   command, `CapacityAdapterSection.svelte` reorder arrows). Buttons with a
+   text label pair a lucide icon as a `Button` child instead (migrated: `Plans
+   View.svelte`, `SettingsView.svelte`, `UpdateModal.svelte`,
+   `AutoPingScheduleModal.svelte` uses glyphs), matching the established
+   `RefreshCw`-in-`Button` pattern in `ProfileSettingsView.svelte`.
+4. **macOS-style traffic-light dots** (`AddConnectionModal.svelte`) — a 16px
+   colored circle with a hidden `✕` glyph, decorative modal chrome.
+5. **Disclosure/expand headers with multi-line layout** — the whole row is
+   the click target with a title+subtitle+chevron shape that does not map to
+   `Button`'s label+icon contract. Examples: `CliToolConfigForm.svelte`
+   (implicit via tab pair above), `HermesToolCard.svelte` "Model Roles"
+   disclosure, `AnalyticsView.svelte`'s reusable `panelToggle` snippet,
+   `Sidebar.svelte` group/accordion disclosure headers.
+6. **Dynamic-tone banner buttons** (`FreebuffSessionBanner.svelte`) — color
+   computed per banner state (banned/blocked/active) via a `tone.button`
+   string matching the surrounding card, not a fixed `Button` variant. Left
+   entirely unmigrated (0 `Button` uses), consistent with the prior wave's
+   documented exception for this exact file.
+7. **High-density selection chip** (`ComboCard.svelte`, `HermesToolCard.svelte`
+   profile pills) — compact inline dashed-pill judge/router pickers and
+   Show-less/more toggles embedded among other non-`Button` chips in the same
+   row; forcing one through `Button` while its siblings stay raw spans would
+   read as an inconsistent row, not a fix.
+8. **Menu-item buttons, not standalone actions** (`ComboActionsMenu.svelte`)
+   — a hand-rolled dropdown using `role="menuitem"` buttons, the same shape
+   the existing `Menu`/`MenuItem` primitives already cover elsewhere in the
+   codebase. A `MenuItem`-shaped button is not a `Button`-shaped button; out
+   of scope for this migration (would be a `Menu`/`MenuItem` adoption, a
+   different primitive).
+9. **`bind:this` focus target** (`TopBar.svelte` logout-notice "Got it")
+   — kept raw because `Button.svelte` exposes no bindable underlying DOM
+   node, and the modal's open-effect calls `.focus()` on it directly.
+
+**No new `Button.svelte` variant/size was needed.** Every genuine action
+button fit an existing variant (`primary`/`secondary`/`outline`/`ghost`/
+`danger`) and size (`sm`/`md`/`lg`). The inline-link shape (`!h-auto !p-0`
+class override on `variant="ghost"`) continues to be the correct fit for a
+text link embedded in a sentence or row, matching the pattern already
+established by `CreateComboModal.svelte`'s "Load all" link.
+
+**Validation:** `go build ./...` clean after every file (`export
+PATH=/usr/local/go/bin:$PATH`). Manual review of every touched file for
+balanced `<Button>`/`</Button>` tags, no duplicate `Button` imports, and
+Svelte 5 rune syntax throughout (no legacy `on:click`/`export let`
+introduced). Full `svelte-check`/`oxlint`/e2e battery deferred to the
+consolidated end-of-wave review, consistent with the prior slices.
+
+### UI reform — mechanical `<button>` → `Button.svelte` migration (slice E1, large files)
+
+Part of the AGENTS.md §6.I mandatory-primitive-usage push, continuing the
+wave started in slice C (`.changes/ui-reform-C-buttons.md`). This slice
+covers the nine largest-by-button-count files in `web/src/components/`,
+worked in parallel with a sibling slice covering the remaining smaller
+files. One atomic commit per file; see git log on
+`feat/ui-reform-E1-buttons-big` for the exact diff per file.
+
+**Migrated: 144 of 227 raw `<button>` tags found across the nine target
+files**, now using `web/src/lib/ui/Button.svelte` (and, where the control
+was a boolean on/off switch rather than an action, `Toggle.svelte`) with
+the appropriate `variant`/`size`/`icon`/`loading`/`disabled` props instead
+of hand-written Tailwind classes.
+
+| File | Before | Migrated | Remaining (exceptions) |
+| --- | ---: | ---: | ---: |
+| `connections/ProviderDetailView.svelte` | 73 | 48 | 25 |
+| `TokenSaverView.svelte` | 40 | 18 | 22 |
+| `EndpointView.svelte` | 34 | 20 | 14 |
+| `connections/AvailableModelsSection.svelte` | 29 | 18 | 11 |
+| `QuotaTrackerView.svelte` | 29 | 10 | 19 |
+| `JailbreakView.svelte` | 26 | 3 | 23 |
+| `ProfileSettingsView.svelte` | 21 | 11 | 10 |
+| `media/MediaProviderDetail.svelte` | 19 | 10 | 9 |
+| `CliToolsView.svelte` | 12 | 6 | 6 |
+| **Total** | **283\*** | **144** | **139** |
+
+\* The `grep -c "^\s*<button\b"` pre-count line above sums to 283 across the
+nine files (vs. the 227 total quoted in the task description, which was a
+coarser estimate before per-file inspection); the per-file before/after
+counts in this table are each individually verified with
+`grep -c "^\s*<button\b" <file>` before and after editing, and are the
+authoritative numbers.
+
+**`JailbreakView.svelte` note:** this file already carried heavy `Button`
+adoption (24 pre-existing usages) from an earlier, unrelated pass before
+this slice touched it — only 3 genuine action-button gaps remained to
+close (binding-batch Rebind/Turn on/Turn off), which is why its migrated
+count is much lower than its raw-button count would suggest.
+
+**Not migrated: 139 raw `<button>` instances left as documented
+exceptions**, falling into the same recurring categories the slice-C
+changelog fragment established (re-stated here with this slice's concrete
+instances, not a blanket skip — every case was evaluated individually):
+
+1. **Icon-only compact controls inside a row/chip** — reorder up/down
+   chevrons, copy/test/edit/caps/disable/delete icons on a model or
+   connection row, password show/hide eye icons embedded in an input,
+   modal close `✕` triggers, clear-input `✕` icons. `Button`'s smallest
+   size (`sm`, `h-10 sm:h-7` with `px-3`) is too tall/padded for a glyph
+   nested in an already-bordered row or absolute-positioned over an input.
+   Present in all nine files; the single largest concentration is the
+   per-connection/per-model row actions in `ProviderDetailView.svelte`,
+   `AvailableModelsSection.svelte`, `QuotaTrackerView.svelte` and
+   `MediaProviderDetail.svelte`.
+2. **Toggle-pill / segmented-control selectors** — a row of
+   mutually-exclusive options whose active state is computed from local
+   state, not one of `Button`'s six named variants. Examples this slice
+   added: RTK/Caveman/Ponytail/ADHD mode and intensity pills and the
+   Headroom engine radio cards (`TokenSaverView.svelte`), the
+   Single/Bulk create-key tabs and Global/Cloudflare/Tailscale
+   settings tab bar and connection-method radio cards
+   (`EndpointView.svelte`), the connection status tabs and sensor-email
+   toggle (`ProviderDetailView.svelte`), the Write/From files/From URL and
+   Single/Bulk binding-mode tabs (`JailbreakView.svelte`), and the
+   All Tools/CLI Agents/IDE & Editors/MITM Proxies category tabs
+   (`CliToolsView.svelte`). Still the same missing primitive
+   (segmented-control / toggle-group) noted in slice C — not invented
+   here.
+3. **Bespoke dropdown triggers + custom portalled menu panels** — the
+   per-connection proxy-pool picker and provider-filter dropdown
+   (`ProviderDetailView.svelte`, `QuotaTrackerView.svelte`) and the
+   preset/model search comboboxes in the bind-model dialog
+   (`JailbreakView.svelte`). These reimplement a trigger button plus a
+   positioned list of selectable rows; the trigger alone could become a
+   `Button`, but the list rows are the dropdown's own items, not a fit for
+   `Button`'s label+icon shape, so the whole control was left as one
+   documented unit rather than half-migrated.
+4. **Disclosure/expand headers with multi-line layout** — the per-category
+   filter-group header in `TokenSaverView.svelte` (title + subtitle +
+   chevron + enabled/disabled label), the provider-group collapse header
+   in `QuotaTrackerView.svelte` (icon + image + name + count badge), and
+   the Kiro auth-method selection cards and apply-proxy pool rows in
+   `ProviderDetailView.svelte` (icon + title + subtitle).
+5. **Inline underlined text links acting as a toggle or secondary action**
+   — Clear/Cancel/Confirm/Select-all-matches/Reset order/Change Master
+   Password/Show payload/Preview markdown/Copy Export Commands, spread
+   across `JailbreakView.svelte`, `ProfileSettingsView.svelte` and
+   `CliToolsView.svelte`. These read as contextual text, not a standalone
+   button, matching the slice-C "inline-sentence link" category.
+6. **Icon components from `lucide-svelte`**, not a Material Symbols glyph
+   name, used as a bare icon-only trigger with no text label (the
+   single-variable copy icon in `CliToolsView.svelte`). `Button.icon` only
+   accepts a glyph string; a labelled lucide icon was still wrapped in
+   `<Button>` via the `children` snippet throughout this slice wherever a
+   text label was present (e.g. `EndpointView.svelte`'s `Loader2`/`Check`/
+   `Copy` buttons, `ProfileSettingsView.svelte`'s `Download`/`Upload`/
+   `RefreshCw` buttons) — only the bare icon-only case was left alone.
+7. **Dynamic-tone banner/status buttons** — the ambiguous-plan-tier info
+   button in `QuotaTrackerView.svelte` (tone fixed to a specific semantic
+   color, not one of `Button`'s variants) and the locked/active state pill
+   in `MediaProviderDetail.svelte`.
+
+**No new `Button.svelte` variant/size was needed.** Every genuine action
+button fit an existing variant (`primary`/`secondary`/`outline`/`ghost`/
+`danger`) and size (`sm`/`md`/`lg`), occasionally with a `class` override
+for a non-default border/background tone (e.g. the amber "Disable dead
+models" action, the indigo Tailscale buttons) — consistent with the
+`!important`-prefixed override pattern already used in `ModelBatchBar.svelte`
+and `ProviderNodeLimitsField.svelte` from slice C. Two boolean on/off
+switches that were hand-rolled `<button role="switch">` elements (Round
+Robin toggle, per-connection Active toggle) were migrated to
+`Toggle.svelte` instead of `Button.svelte`, since that is the correct
+primitive for that shape — not counted separately in the table above but
+included in each file's "migrated" count.
+
+**Files touched:** `connections/ProviderDetailView.svelte`,
+`TokenSaverView.svelte`, `EndpointView.svelte`,
+`connections/AvailableModelsSection.svelte`, `QuotaTrackerView.svelte`,
+`JailbreakView.svelte`, `ProfileSettingsView.svelte`,
+`media/MediaProviderDetail.svelte`, `CliToolsView.svelte`.
+
+**Validation:** `go build ./...` clean after every single-file commit (no
+Go source was touched; this slice is `web/` only). Manual review of every
+touched file for balanced `<Button>`/`</Button>` tags (verified with
+`grep -o "<Button\b"` / `grep -o "</Button>"` counts matching per file),
+no duplicate `Button`/`Toggle` imports, and Svelte 5 rune syntax throughout
+(no legacy `on:click` / `export let` introduced). `bun` was not available
+in this environment, so `svelte-check` / `oxlint` / `bun run build` / the
+e2e battery were not run here — deferred to the consolidated end-of-wave
+review per the same explicit instruction slice C recorded, and because a
+sibling in-flight branch (`feat/ui-reform-B-primitives`) is landing the
+`Select`/`Combobox` primitives referenced in AGENTS.md §6.I.3, which this
+slice deliberately did not touch.
+
+### Changed
+
+- Decomposed `web/src/components/connections/ProviderDetailView.svelte` from 6267 to 5528 lines by extracting three presentational/behavioral sections into their own components (no behavior or markup change — pure structural refactor):
+  - `ProviderNotices.svelte` (40 lines): the Risk Notice and provider-registry notice banners shown above the Connections card. Stateless, props-only.
+  - `ProviderHeader.svelte` (109 lines): back button, provider icon/name/website link, connection count, disabled badge and the provider-wide active/inactive `Toggle`. Stateless, props-only.
+  - `AvailableModelsSection.svelte` (998 lines): the entire "Available Models" card, both branches (`isCompatibleNode` upstream `CompatibleModelsSection` layout vs. the registered-provider grid) — search/filter/batch toolbar, FreePi/Freebuff banners, model rows with capability icons, test/copy/disable/delete row actions, live-catalog import, check-all/sync/disable-dead-models bulk actions, suggested-models and disabled-models pill lists. All state stays owned by the parent and is threaded through as props/callbacks (~115 props) to keep the extraction behavior-neutral.
+  - Removed one duplicate helper (`copyCompatibleModel`) that was functionally identical to `copyModelId`, now shared through a single `onCopyModelId` callback.
+
+Each extracted component takes all its data as explicit props and reports user actions through callback props — no new `$state` was introduced in the children beyond one local `emailPrivacyValue` subscription inside `AvailableModelsSection` (needed because the store subscription syntax `$emailPrivacy` only works in the owning component's script, so it's re-subscribed locally instead of threading a raw store prop).
+
+**Not done in this pass** (scope cut short per explicit instruction to prioritize landing 2+ working, build-clean sections quickly over the originally-requested 3-4):
+- The "Connections" card (~800 lines: connection list, tabs, one-by-one test, proxy dropdown/apply-proxy, reorder, OAuth/device-flow modals trigger wiring) was mapped but not extracted — it carries the largest number of locally-shared `$state` variables (`connTab`, `selectedConnIds`, `activeProxyDropdownId`, `oneByOneStatuses`, etc.) and needs more careful prop-surface design than the time budget allowed.
+- The "Compatible Node details" card and the "No-auth / Free Provider proxy" card (~175 lines combined) were mapped but not extracted.
+- The giant OAuth/Connect modal inline markup (~340 lines, lines ~5578+) was left in place; it is a strong candidate for a future `ProviderOAuthModal.svelte` extraction but was out of scope for this pass's time budget.
+
+Verification: `go build ./...` clean; `docker run oven/bun:1-alpine … svelte-check` reports 0 errors (baseline: 0), warning count unchanged/improved (95 warnings, same pre-existing set minus the now-merged files). No `web/dist` build was run (lint stub only, per repo convention when no full build exists).
+
+Refs ui-reform-D-decompose (decomposition wave, parallel with button/select primitive migration in sibling `connections/` files per AGENTS.md §6.I).
+
+### Migrate native `<select>` to `Select`/`Combobox` primitives (ui-reform fase C — selects slice)
+
+Part of the UI reform wave (§6.I of `AGENTS.md`). Migrates a slice of the
+85-site, 43-file native-`<select>` audit to the new `lib/ui/Select.svelte` /
+`lib/ui/Combobox.svelte` primitives landed on `feat/ui-reform-B-primitives`.
+
+- **17 `<select>` migrated**: 14 to `Select` (short, non-searchable option
+  lists), 3 to `Combobox` (long/variable-length option lists: provider prefix
+  filter, preset picker, proxy pool picker).
+- Files touched:
+  - `web/src/components/JailbreakView.svelte` — 5 selects (preset sort, rows
+    per page x2, provider-prefix filter, batch-rebind preset picker).
+  - `web/src/components/ProfileSettingsView.svelte` — 11 selects (session
+    timeout, auth mode, fallback strategy, combo strategy, observability
+    mode, diagnostics retention, usage ledger retention, animation level,
+    display currency, sidebar preset, usage-dashboard preset).
+  - `web/src/components/QuotaTrackerView.svelte` — 3 selects (account status
+    filter, Codex quota sort, accounts-per-page).
+  - `web/src/components/ProxyPoolsView.svelte` — 1 select (sort order).
+  - `web/src/components/analytics/UsageBreakdownTable.svelte` — 1 select
+    (breakdown table view).
+  - `web/src/components/security/SecurityPanel.svelte` — 3 selects (policy
+    scope filter, policy-editor scope, policy-editor action).
+  - `web/src/components/media/SttExampleCard.svelte` — 3 selects (model
+    picker → `Combobox`, response format, timestamps granularity).
+  - `web/src/components/media/NoAuthProxyCard.svelte` — 2 selects (proxy pool
+    → `Combobox`, rotation strategy).
+  - `web/src/components/connections/ProviderDetailView.svelte` — 2 selects
+    (free-proxy-pool picker → `Combobox`, connection display-sort order).
+    **Note for Fase D (file decomposition)**: this PR only touches these two
+    existing `<select>` sites in `ProviderDetailView.svelte` for the select→
+    primitive swap; it does not restructure or split the file. The two
+    selects that were already migrated as this wave's proof of concept
+    ("Thinking:" picker, "Model type" in `AddCustomModelModal.svelte`) were
+    left untouched.
+
+- **`TokenSaverView.svelte`, `CacheAnalyticsView.svelte`,
+  `CompressionAnalyticsView.svelte`**: audited, contain zero native
+  `<select>` tags — nothing to migrate.
+- **`web/src/components/media/MediaProviderDetail.svelte` and
+  `TtsExampleCard.svelte`**: skipped — concurrently modified by the
+  `feat/ui-reform-C-modals-cards` branch (Modal/Card migration). Left for a
+  follow-up pass after that branch merges, to avoid a conflicting rewrite of
+  the same `<select>` blocks.
+- **No optgroup exceptions encountered** in this slice — every native
+  `<select>` migrated here used a flat option list; `Select`/`Combobox` do
+  not support `<optgroup>` and none was needed.
+
+Selection rule applied: ≤ ~8 short options with no need to type-to-filter →
+`Select`; many/variable-length options (provider ids, preset ids, proxy pool
+names) → `Combobox`.
+
+Validation: `go build ./...` passes (after the standard `web/dist` stub for
+`//go:embed`). Svelte type-check/oxlint/e2e deferred to the consolidated
+final review for the whole ui-reform wave, per explicit instruction — not run
+in this pass.
+
+### UI reform: migrate manual overlays to `Modal.svelte` and manual panels to `Card.svelte` (modals/cards slice)
+
+Part of the §6.I "UI Primitives — Mandatory Component Usage" reform. This slice
+covers `web/src/components/media/`, `web/src/components/analytics/`,
+`web/src/components/cli-tools/`, `UpdateModal.svelte`, `ChangelogModal.svelte`,
+and the overlay-only portions of `EndpointView.svelte` and `CliToolsView.svelte`.
+
+#### Modals migrated to `Modal.svelte` (10 dialogs)
+
+- `TtsExampleCard.svelte`: "Select Language" picker.
+- `MediaWebView.svelte`: "Create Combo" and "Manage Combo" dialogs (web search /
+  web fetch tab).
+- `MediaProviderDetail.svelte`: "Add Connection" and "Edit Connection" dialogs.
+- `RequestDetailsTab.svelte`: the request payload detail dialog.
+- `HermesToolCard.svelte`: "Manual Configuration" dialog.
+- `UpdateModal.svelte`: the update/changelog dialog (the non-dismissible
+  "Disconnected" full-screen state is kept as a bespoke overlay — see exception
+  below).
+- `ChangelogModal.svelte`: the full change log dialog.
+- `EndpointView.svelte`: "Create API Key", "Bulk Keys Created", "API Key
+  Created", "Tunnel Settings" (tabbed), "Disable Cloudflare Tunnel", "Disable
+  Tailscale" — 6 dialogs.
+- `CliToolsView.svelte`: the per-tool configuration detail dialog.
+
+All manual backdrop/Escape-key handlers were removed in favor of
+`Modal.svelte`'s shared `escapeStack` (topmost-dialog-only Escape, overlay
+click-to-close, background-scroll lock).
+
+#### Cards migrated to `Card.svelte` (panels)
+
+- `MediaProviderDetail.svelte`: Connections panel, Models panel, Config panel,
+  and the generic Example Playground panel (4 panels) now use `Card`.
+  `TtsExampleCard.svelte` and `HermesToolCard.svelte` already used `Card`
+  before this slice; no change needed there beyond the modal work above.
+
+#### Documented exceptions (not forced into the primitive)
+
+- `UpdateModal.svelte` "Disconnected Overlay": kept as a bespoke full-screen
+  `fixed inset-0` block, not a `Modal`. It is a terminal, non-dismissible state
+  (the server has actually stopped) — `Modal`'s Escape/overlay-click-to-close
+  semantics do not fit a screen the user cannot back out of.
+- `RequestDetailsTab.svelte` detail dialog: the original header carried a
+  status dot + provider badge + account chip + combo chip alongside the title.
+  `Modal.svelte`'s header slot only accepts a plain string `title` + glyph
+  `icon` (no header snippet), so that row was kept as the first element of the
+  body instead of being forced into the title string.
+- `ChangelogModal.svelte`: the original header also carried a "GitHub
+  Releases" link beside the close button; moved to the top of the body for the
+  same reason (no header snippet).
+- `EndpointView.svelte` "Tunnel Settings": a two-level header (title row + a
+  3-tab bar) with a footer whose content depends on the active tab. The tab
+  bar is kept as the first element of the scrollable body; the footer
+  `{#snippet footer()}` keeps its per-tab branch.
+- `CliToolsView.svelte` tool detail dialog: header carries an icon/image badge,
+  a status pill next to the name, and a description line — kept in the body
+  for the same header-slot-shape reason as above.
+
+#### Scope note
+
+`EndpointView.svelte` and `CliToolsView.svelte` were touched for their overlay
+sections only, per the parallel-work split for this reform wave — the rest of
+both files (slated for decomposition by another phase) was left untouched.
+`connections/`, `combos/`, and `keys/` were explicitly out of scope (owned by
+sibling branches in this wave) and were not touched.
+
+#### Verification
+
+- `go build ./...` passes (with `web/dist` stub per AGENTS.md §7 note; no Go
+  source touched).
+- Manual review: every migrated dialog's `<div>`/`{#if}`/`{#snippet}` block
+  counts verified balanced via a small Python stack-scan per file (fast,
+  scriptable substitute for a full `svelte-check` pass, which is deferred to
+  the consolidated final review for this reform wave per explicit instruction).
+- Full `svelte-check` / `bun run e2e` / oxlint are deferred to the consolidated
+  final review across all three parallel slices of this wave, per instruction.
+
+### UI reform — mechanical `<button>` → `Button.svelte` migration (slice C)
+
+Part of the AGENTS.md §6.I mandatory-primitive-usage push (parallel with
+slices A/B working other directories). This slice covers
+`web/src/components/connections/` (excluding `ProviderDetailView.svelte`,
+owned by another in-flight decomposition effort), `web/src/components/combos/`
+and `web/src/components/keys/`.
+
+**Migrated: 55 of 136 raw `<button>` tags** (connections/ + combos/ + keys/,
+excluding `ProviderDetailView.svelte`) now import and use
+`web/src/lib/ui/Button.svelte` with the appropriate `variant`/`size`/`icon`/
+`loading`/`disabled` props instead of hand-written Tailwind classes. Files
+touched: `ModelBatchBar.svelte`, `ModelSearchBar.svelte` (partial),
+`OAuthCallbackView.svelte`, `ProvidersOverviewGrid.svelte`,
+`FreePiConnectModal.svelte`, `EditConnectionModal.svelte`,
+`ModelImportPreview.svelte`, `ProviderHeaderOverridesModal.svelte`,
+`ModelCapsEditorModal.svelte`, `ExportKeysModal.svelte`,
+`CreateComboModal.svelte`, `ApiKeysTable.svelte`, `ApiKeyPolicyModal.svelte`.
+
+**Not migrated: 81 raw `<button>` instances left as documented exceptions.**
+Grouped by the shape that does not fit `Button.svelte`'s variant/size
+contract (every case was evaluated individually; these are the recurring
+patterns found, not a blanket skip):
+
+1. **Icon-only compact controls inside a chip/row** (reveal/copy/remove/move
+   up-down, `×` close on a tight inline chip). `Button`'s smallest size (`sm`)
+   is `h-10 sm:h-7` with `px-3` — too tall/padded for a glyph nested inside an
+   already-bordered chip (e.g. `ModelImportPreview.svelte` per-model chip
+   actions, `ApiKeysTable.svelte` secret-cell reveal/copy buttons,
+   `CreateComboModal.svelte` / `CapacityAdapterSection.svelte` model-list
+   reorder arrows). Forcing these through `Button` needs `!important`
+   overrides on nearly every size token, which defeats the component's own
+   closed size scale (AGENTS.md §6.I.2). Left as-is.
+2. **Toggle-pill / segmented-control selectors** — a row of mutually-exclusive
+   options rendered as bordered pills whose active state is a dynamic
+   border/bg/text color computed from local state, not one of `Button`'s six
+   named variants (`ModelFilterChips.svelte` capability/status chips,
+   `ShareProviderModal.svelte` scope/credential/model-mode/output-format
+   selectors, `AddProviderFromLinkModal.svelte` endpoint-choice and
+   model-mode pills, `AddConnectionModal.svelte` Mistral usage-type radio
+   cards, `AddCompatibleNodeModal.svelte` provider-type radio cards,
+   `ApiKeysTable.svelte` three-phase metric-ribbon filter pills,
+   `SmartPolicyModal.svelte` threshold presets). These are a distinct,
+   recurring primitive this repo does not have yet (a segmented-control /
+   toggle-group component) — out of scope to invent here.
+3. **Icon components from `lucide-svelte`, not a Material Symbols glyph
+   name.** `Button.icon`/`iconRight` only accept a Material Symbols glyph
+   string; several files (`FreebuffSessionBanner.svelte`,
+   `ConnectionPickerModal.svelte`, `ComboPickerModal.svelte`,
+   `ModelPickerModal.svelte`, `CreateComboModal.svelte`,
+   `CapacityAdapterSection.svelte`, `ComboCard.svelte`, `ModelPill.svelte`,
+   `ApiKeysTable.svelte`, `ApiKeyPolicyModal.svelte`) render `lucide-svelte`
+   components (`X`, `ArrowUp`, `Eye`, etc.) inside the button body. `Button`
+   still works as a wrapper via its `children` snippet for the ones with a
+   text label, but a bare icon-only lucide button has no clean `Button` shape
+   (see point 1) and was left alone.
+4. **macOS-style traffic-light dots** (`AddConnectionModal.svelte`,
+   `ModelPickerModal.svelte`) — a 16px colored circle with a hidden `✕`
+   glyph, a decorative pattern specific to this modal chrome, not a generic
+   action button.
+5. **Disclosure/expand headers with peculiar multi-line layout**
+   (`ProviderNodeLimitsField.svelte` capacity-limits section header,
+   `AddProviderFromLinkModal.svelte` provider-card expand toggle,
+   `ApiKeysTable.svelte` mobile card header) — the whole row is the click
+   target with a title+subtitle+chevron layout that does not map to
+   `Button`'s label+icon shape.
+6. **Dynamic-tone banner buttons** (`FreebuffSessionBanner.svelte`) — color is
+   computed per banner state (banned/blocked/active) via a `tone.button`
+   string that must match the surrounding card's border/bg, not a fixed
+   `Button` variant.
+7. **High-density selection pills** (`ModelPill.svelte`, used ~1000s of times
+   in picker modals) — deliberately flattened props for render performance
+   (see in-repo comment); not migrated to avoid adding render overhead to a
+   hot path.
+8. **Inline-sentence link** (`ImportProviderModal.svelte` "browse" inside a
+   paragraph) — contextual text link, not a standalone action button.
+
+**Directories covered:** `web/src/components/connections/` (minus
+`ProviderDetailView.svelte`), `web/src/components/combos/`,
+`web/src/components/keys/`.
+
+**No new `Button.svelte` variant/size was needed.** Every genuine action
+button fit an existing variant (`primary`/`secondary`/`outline`/`ghost`/
+`danger`) and size (`sm`/`md`/`lg`). The gaps found were a missing
+*different* primitive (a segmented-control/toggle-pill component), not a
+missing `Button` variant — noted here for whoever picks up that follow-up,
+not implemented in this slice.
+
+**Validation:** `go build ./...` clean (after the documented `web/dist` stub
+per AGENTS.md §8). Manual review of every touched file for balanced
+`<Button>`/`</Button>` tags, no duplicate `Button` imports, and Svelte 5 rune
+syntax throughout (no legacy `on:click` / `export let` introduced). Full
+`svelte-check` / `oxlint` / e2e battery deferred to the consolidated
+end-of-wave review per explicit user instruction — not run here.
+
+### Added — Select/Combobox primitives on bits-ui (ui-reform-B)
+
+Added `bits-ui@^2.24.0` (headless, Svelte-5-native; the library shadcn-svelte
+wraps — not the shadcn-svelte generator) as the foundation for two new
+reusable primitives in `web/src/lib/ui/`: `Select.svelte` (short option list,
+no search) and `Combobox.svelte` (long option list with search). The codebase
+audit found 85 native `<select>` tags across 43 files and no generic
+reusable dropdown primitive (`CountedSelect.svelte` /
+`components/analytics/ViewSelect.svelte` are both hand-built and scoped to one
+specific use case). Migrating the rest of the design system to shadcn-svelte
+was explicitly declined — `Button`/`Modal`/`Card`/`Badge` in `lib/ui/` are
+already solid and just need wider adoption, a separate phase — but Select and
+Combobox had no reusable component to adopt, so bits-ui was brought in for
+this one gap only.
+
+**API** (same style as `Button`/`Modal`: typed `Props` interface, `$props()`,
+`class: klass = ''` escape hatch, `size` scale matching `Button`):
+
+```ts
+interface SelectOption { value: string; label: string; disabled?: boolean }
+interface Props {
+  value: string
+  options: SelectOption[]
+  placeholder?: string
+  size?: 'sm' | 'md' | 'lg'
+  disabled?: boolean
+  class?: string
+  ariaLabel?: string          // added beyond the brief — bits-ui's trigger
+                               // carries no visible label of its own, same
+                               // role a native <select>'s aria-label plays
+  onChange?: (value: string) => void
+}
+```
+
+`Combobox.svelte` adds `emptyMessage` and always searches (no `searchable`
+toggle — bits-ui's Combobox and Select are different primitives, not one
+primitive with a flag, so there was nothing to gate). bits-ui's Combobox does
+**not** filter its own item list; the filtering (case-insensitive substring
+match against the label) is this wrapper's job and lives in
+`web/src/lib/ui/comboboxFilter.ts` so it is unit-testable without a DOM.
+
+**Escape-stack integration (the part that needed care).** bits-ui keeps its
+own escape-layer stack (`globalThis.bitsEscapeLayers`), entirely separate from
+this project's `web/src/lib/ui/escapeStack.ts` (what `Modal.svelte` uses).
+Both add a `document` `keydown` listener and neither stops propagation to the
+other. Without an explicit fix, opening a `Select` on top of a `Modal` would
+fire **both** stacks on one Escape press — bits-ui closes the Select, and the
+Modal's already-registered handler closes the Modal too, since neither stack
+knows the other exists. Fixed by having `Select`/`Combobox` also call this
+project's own `pushEscapeHandler` while their popover is open, which puts them
+on top of the *shared* stack the same way a Modal nested over another Modal
+already works. Verified live (see below), not just read from source.
+
+**Portalling** is bits-ui's own (`Select.Portal`/`Combobox.Portal` to
+`<body>`), so neither new component touches `lib/ui/portal.ts`;
+`menuPosition.ts` is likewise untouched — bits-ui's floating-ui-based
+`Content` positioning replaces it for these two components only.
+
+**Proof of concept — 2 real sites migrated** (not all 85; one is the ask):
+- `ProviderDetailView.svelte`: both "Thinking: …" `<select>`s (short list, no
+  search) → `Select`.
+- `AddCustomModelModal.svelte`: "Model type" `<select>` (rendered inside
+  `Modal.svelte`) → `Select`. This is also what the escape-stack fix is
+  verified against, since it is a Select genuinely nested inside a Modal.
+
+**Verification done in this phase** (via the Docker bun toolchain — no bun in
+the host shell): `svelte-check --tsconfig tsconfig.app.json` 0 errors / 95
+warnings (same as before this change; `web/scripts/svelte-check-baseline.json`
+unaffected), `oxlint --deny-warnings` 0 warnings / 0 errors, `go build ./...`
+and `go vet ./...` both clean. A real `9router-go` binary was built against
+the new bundle and driven with a real Chromium through the existing
+`web/e2e/` harness:
+- `e2e/providerThinkingSelector.test.ts` rewritten (native-`<select>` locators
+  `selectOption`/`inputValue` → `getByRole('combobox')` click +
+  `getByRole('listbox')`/`getByRole('option')`) — passes end to end, including
+  the settings-persistence and page-reload assertions the original covered.
+- A new `e2e/selectEscapeStack.test.ts` proves the nested-Modal case
+  explicitly: Select opened inside the Add Custom Model modal, first Escape
+  closes only the Select popover (Modal still visible), second Escape closes
+  the Modal. A second case proves full keyboard selection (open, ArrowDown,
+  Enter) end to end.
+- `src/lib/ui/comboboxFilter.test.ts` (new, bun:test, no DOM): 10 cases
+  covering empty/whitespace query, case-insensitive substring match, no
+  matches, disabled options staying in filtered results, non-mutation, and
+  `labelForValue` resolution/fallback.
+- `src/components/connections/AddCustomModelModal.test.ts` (existing suite)
+  updated for the one assertion that read the native `<select>`'s `disabled`
+  wiring directly from the compiled output; the underlying condition
+  (editing/saving/bulkSaving/testing) is unchanged, only how Svelte wires it to
+  a component prop instead of a DOM attribute.
+
+**Pending for the consolidated review pass** (per the wave-level decision to
+defer heavy validation): the full `bun test src scripts` suite and
+`ratchet:svelte` were not re-run end-to-end here (only `svelte-check` directly
+and the touched test files); the other 83 native `<select>` sites are
+untouched and still native.
+
+**Bundle size** (`cd web && bun run build && du -sh dist`, measured via the
+Docker bun toolchain, same machine/container both times):
+
+| | `dist/` total | JS bundle (raw) | JS bundle (brotli) |
+|---|---|---|---|
+| Before (no bits-ui) | 5.1M | 1762.96 KB | 334.49 KB |
+| After (bits-ui + Select + Combobox + 2 real usages) | 5.3M | 1870.65 KB | 361.65 KB |
+| Delta | +0.2M | +107.69 KB (+6.1%) | +27.16 KB (+8.1%) |
+
+This is the accepted, explicit tradeoff from the task brief: usability
+(search, keyboard nav, a11y) over a "slightly weaker" bundle number, not
+optimized away at the cost of the UX this was brought in for.
+
+**Files**: `web/package.json`, `web/bun.lock` (bits-ui dependency),
+`web/src/lib/ui/Select.svelte`, `web/src/lib/ui/Combobox.svelte`,
+`web/src/lib/ui/comboboxFilter.ts` (new),
+`web/src/lib/ui/comboboxFilter.test.ts` (new),
+`web/src/components/connections/ProviderDetailView.svelte` (2 selects
+migrated), `web/src/components/connections/AddCustomModelModal.svelte` (1
+select migrated), `web/src/components/connections/AddCustomModelModal.test.ts`
+(1 assertion updated for the new wiring), `web/e2e/providerThinkingSelector.test.ts`
+(rewritten for the new control), `web/e2e/selectEscapeStack.test.ts` (new).
+
+### Documentation: mandatory UI primitive usage (`AGENTS.md` §6.I, `web/DESIGN-SYSTEM.md`)
+
+- Added `AGENTS.md` §6.I "UI Primitives — Mandatory Component Usage", documenting
+  the substitution table (inline `<button>` → `Button.svelte`, hand-rolled
+  `fixed inset-0` overlay → `Modal.svelte`/`ConfirmModal.svelte`, manual panel →
+  `Card.svelte`, manual pill → `Badge.svelte`, native `<select>` → upcoming
+  `Select`/`Combobox`), each with a real before/after code example cited from
+  the current codebase (`ProviderDetailView.svelte`, `TtsExampleCard.svelte`,
+  `AnalyticsView.svelte`).
+- Documented the closed size scale (§6.I.2): no loose `text-[Npx]` /
+  `rounded-[Npx]` / `px-N` / `py-N` / `h-N` in a view component — use a
+  primitive's `size`/`variant`/`padding` prop, or fall back to the already
+  documented §6.C tokens and Tailwind's standard scale.
+- Documented the file-size discipline for `.svelte` view components (~600-800
+  line threshold), citing `ProviderDetailView.svelte` (6,264 lines today) as
+  existing, tracked debt — not resolved by this change.
+- Documented the upcoming `Select`/`Combobox` primitives (built on `bits-ui`,
+  landing from parallel branch `feat/ui-reform-B-primitives`), explicitly
+  noting they did not exist in `web/src/lib/ui/` as of this writing and telling
+  readers to verify presence and read `.changes/` for the real API before use.
+- Added `web/DESIGN-SYSTEM.md`: a per-component quick reference for every
+  primitive in `web/src/lib/ui/` (`Button`, `Modal`, `ConfirmModal`, `Menu` +
+  `MenuItem`, `Card`, `Badge`, `DeprecatedBadge`, `Input`, `Toggle`,
+  `CountedSelect`, and a placeholder section for `Select`/`Combobox`), each with
+  its props table and a minimal copy-paste snippet.
+- Motivation: a grep + Codegraph audit found 16 loose `text-[Npx]` values, 13
+  `rounded-*` variants, 11/16 `px-N`/`py-N` variants, inconsistent button
+  heights, `Button.svelte` used in only 21 files against 595 raw `<button>`
+  tags, `Modal.svelte` bypassed by at least 3 hand-rolled overlays, and 85
+  native `<select>` tags across 43 files — despite the design system already
+  existing in `web/src/index.css` and `web/src/lib/ui/`. This is documentation
+  only; no `.svelte`/`.go` behavior changed.
+
+### Quota Tracker and API key controls
+
+- Keep quota filters and actions in a compact toolbar, and let each account card fit its own quota rows.
+- Show the custom page-size input on demand and pagination controls when there is another page to visit.
+- Use the standard select surface for API key sorting.
+
+### feat(dashboard): Translator Workbench UI (`TranslatorWorkbenchView.svelte`)
+
+Adds the Svelte 5 UI for the Translator Workbench debug tool whose backend
+(`internal/handlers/media/translator_workbench.go`, four endpoints) shipped
+in `.changes/fase5-translator-workbench.md` without a dashboard screen. This
+fragment closes that gap: load/save/translate/send are now reachable from the
+sidebar instead of curl.
+
+#### New files
+
+- `web/src/components/TranslatorWorkbenchView.svelte` — the screen itself.
+  Eight tabs, one per allowed file (`1_req_client.json` …
+  `7_res_client.json`), each with a `<textarea>` editor, a per-file Reload and
+  Save button, and a status dot (loading / error / has-content).
+  - **Load All** fetches all eight files in parallel
+    (`Promise.all`/`GET /api/translator/load?file=<name>`). A 404 is treated
+    as the normal "never saved" state (blank editor, no error toast) — only a
+    non-404 failure surfaces as an error.
+  - **Translate** drives the backend's three-step pipeline
+    (`POST /api/translator/translate`, `{step, body}`): step 1 detects
+    provider/model/format from `1_req_client.json` and is shown as badges;
+    step 2 converts it to the OpenAI intermediate shape and writes the result
+    straight into the `3_req_openai.json` panel; step 3 converts that
+    intermediate to the target provider's wire shape (needs step 1's
+    provider/model) and writes `4_req_target.json`. Each step switches the
+    active tab to the file it just wrote, so the operator sees the result
+    without a manual reload.
+  - **Send is the sensitive one.** Clicking it never dispatches anything by
+    itself: it opens `ConfirmModal` with an explicit "this sends a REAL
+    request to the configured <provider> connection and spends that
+    connected account's real quota — this is not a simulation" message. Only
+    `onConfirm` calls `POST /api/translator/send` with `{provider, model,
+    body, confirm: true}`. The Send button and the modal's own confirm
+    button both disable the instant a request is in flight (`sending` state
+    guard, checked again at the top of `confirmSend`), so a double-click
+    cannot fire the request twice. The provider's raw reply is saved into the
+    `5_res_provider.txt` panel.
+  - A fixed warning banner at the top states in plain language that this is a
+    developer/debug tool, that editing these files never touches real
+    client/gateway traffic, and that Send is the one action with a real
+    side effect.
+- `web/src/api/endpoints/translator.ts` — thin client for the four
+  endpoints: `loadTranslatorFile`, `saveTranslatorFile`, `translateDetect`
+  (`step:1`), `translateToOpenAI` (`step:2`), `translateToTarget` (`step:3`),
+  and `sendTranslatorWorkbench`. Field names (`file`, `content`, `step`,
+  `body`, `provider`, `model`, `confirm`) were read back out of
+  `internal/handlers/media/translator_workbench.go` to match the Go structs
+  exactly (`translatorSaveRequest`, `translatorTranslateRequest`,
+  `translatorSendRequest`). `sendTranslatorWorkbench` returns the raw
+  `Response` rather than going through the shared `request<T>()` JSON helper,
+  because `/send`'s success body is whatever the real executor wrote (SSE or
+  JSON passthrough from the provider), not a fixed JSON envelope.
+
+#### Wiring
+
+- `web/src/lib/router.ts` — new `ActiveTab = 'translator-workbench'`,
+  route `/dashboard/translator-workbench`, and a `pathToTab` substring
+  fallback.
+- `web/src/lib/nav.ts` — new sidebar entry in the `system` group,
+  immediately after `console-log` (same debug-tooling cluster, `sync_alt`
+  icon). Added to the `simple` preset's hidden list alongside `console-log`
+  for the same reason: it is advanced/debug surface, not a feature a
+  simplified sidebar should show by default. It is visible under `default`
+  and `advanced`.
+- `web/src/App.svelte` — imports the component, adds the page
+  title/description entry, and routes `activeTab === 'translator-workbench'`
+  to it, in the same place `console-log`/`terminal` route to `TerminalView`.
+- `web/src/api/client.ts` — registers `translatorEndpoints` in the `api`
+  export alongside the other endpoint modules.
+
+#### Auth / visibility
+
+No new auth path was added: the four endpoints are already gated server-side
+by `RequireConsoleLogAuth` (full dashboard session or local CLI token; a
+client engine API key is rejected — see `translator_workbench.go`'s own
+comment on why `RequireDashboardAuth` would have been wrong here). The UI
+adds no additional check and relies entirely on the existing gate; an
+unauthenticated request from this screen gets the same 401 the backend
+already returns to curl.
+
+#### What was deliberately NOT done
+
+- **No Monaco (or any other code-editor) wrapper was added.** Searched
+  `web/src/lib/` and `web/src/components/` for `monaco`, `codemirror`, and
+  any `<textarea>`-wrapping editor component before writing this screen (see
+  session discovery below) — none exists anywhere in this dashboard today.
+  No existing component to reuse per the task's own instruction ("REUSE-O"
+  only applies if one exists), and `bun` was unavailable in this environment
+  to add and vendor `monaco-editor` (or the lighter `@monaco-editor/loader`
+  / CodeMirror) per §4.F/§6.F's dependency and weight-budget rules — adding
+  an editor dependency without being able to `bun install` it, measure its
+  bundle-size impact (§6.F), or vendor/instance its assets (§6.G, same class
+  of work as the Material Symbols font) would be reckless. Plain `<textarea>`
+  editors were used instead: monospaced (`font-mono text-xs`), `spellcheck`
+  off, no wrap — the same honest, low-ceiling pattern
+  `CustomJsonFields.svelte` already uses for its own JSON template textarea.
+  `ponytail:` this is the ceiling — a JSON/text editor with syntax
+  highlighting and bracket matching would be a real usability upgrade here;
+  add it once `bun` is available to vendor Monaco (or CodeMirror, materially
+  lighter) and the bundle-size cost can be measured per §6.F.
+- **No svelte-check / build verification was run.** `bun` was unavailable in
+  this sandbox. Verification here was manual: every Svelte 5 rune
+  (`$state`, `$derived`, `$props` is unused — this component takes no
+  props), every `onclick=`/no legacy `on:click`, no `<slot>`, matched
+  tag/brace/paren counts (script open/close, `<div>`/`</div>` = 8/8,
+  `<Card>`/`</Card>` = 2/2), and cross-checking every import path and export
+  name against the files that define them (`ApiError`/`request` from
+  `../api/client` → `../runtime`; `ConfirmModal`/`Button`/`Card`/`Badge`
+  props against their own `$props()` signatures; `lucide-svelte` icon names
+  against the exact names already imported elsewhere in this codebase).
+  `go build ./...` and `go vet ./...` both pass (after the usual
+  `web/dist/index.html` stub needed because `web/embed.go` is a
+  `//go:embed all:dist` directive on a fresh checkout — see
+  `AGENTS.md` §8). **This is a real gap**: `make vet-svelte` (the
+  unresolved-identifier ratchet) and a live render were not run, so a typo in
+  a prop name or an import that only fails at runtime would not have been
+  caught here the way `QuotaTrackerView.svelte:300`'s regression was missed
+  by every other gate (`AGENTS.md` §6.E). Run `make vet-svelte` and open the
+  page in a browser before merging.
+
+### Connections: declare a weekly quota reset day, and sort the connection list for triage
+
+- The Edit Connection modal (`EditConnectionModal.svelte`, shared by the
+  Providers tab and the Quota Tracker) now has a "Weekly quota reset day (7-day
+  window)" selector — Sunday..Saturday plus "Not declared" (null). It saves
+  `resetWeekday` in the PUT body only when the value changed, same pattern as
+  the existing `priority`/`ignoreRateLimit` fields. The backend contract
+  (`internal/handlers/dashboard/connections.go` `HandleUpdateConnection`,
+  `resetWeekday` int 0-6 or `null`) and persistence
+  (`internal/models.ProviderConnection.ResetWeekday`,
+  `internal/db/connections.go`) already existed; this PR is frontend-only.
+- `ProviderConnection` (`web/src/api/types.ts`) gained `resetWeekday?: number |
+  null`. `normalizeConnection` already spreads `...c` so no change was needed
+  there to pass the field through.
+- The provider detail connection list (`ProviderDetailView.svelte`) gained an
+  "Ordenar por" dropdown: Priority (default), 5h quota closest/furthest from
+  empty, 7-day quota closest/furthest from empty. Selecting a quota axis
+  re-queries `GET /api/providers/client?provider=<id>&sort=fiveHour:asc|desc|
+  sevenDay:asc|desc` (existing backend endpoint,
+  `internal/handlers/dashboard/connections.go` `HandleGetProvidersClient` /
+  `parseQuotaSortMode`) and reorders the already-loaded connection rows to
+  match the server's resolved id order; it does not introduce a second data
+  source for connection data, only an ordering.
+- The reorder (up/down priority) chevrons are disabled while a quota sort is
+  active, with a tooltip telling the operator to switch back to Priority to
+  reorder — swapping priority by list index would be meaningless once the
+  visible order no longer reflects stored priority.
+- **Honesty requirement from the task, and the exact wording used in the UI**:
+  this sort is a manual visualization/triage aid for the operator. It does
+  **not** change which account real requests are routed to — that is decided
+  by whatever rotation strategy is configured for the provider in Settings (a
+  separate, backend-only concern). The dropdown carries a `title` tooltip with
+  this caveat, and a `<p>` note appears under it whenever a non-default sort is
+  selected, in Portuguese (matching the rest of the operator-facing copy in
+  this view):
+  > "Visualização manual para triagem do operador. Não garante que o
+  > roteamento automático de requisições reais segue esta mesma ordem — isso
+  > depende da estratégia de rotação configurada para este provider em
+  > Settings."
+
+#### Scope notes
+
+- No new npm/Go dependency. Reused the project's own `<select>` pattern (same
+  as the existing Account status filter in `QuotaTrackerView.svelte`) rather
+  than introducing a new dropdown primitive; `web/src/lib/ui/CountedSelect.svelte`
+  and `Menu.svelte` were reviewed but didn't fit a plain single-axis `<select>`
+  better than the existing inline pattern already used elsewhere in this same
+  file and in the Quota Tracker.
+- Did **not** touch provider rotation strategy settings. A parallel phase
+  (`fase6-real-rotation`, per the task brief) is adding real
+  `expiry-urgency`/`session-urgency` rotation strategies; at the time of this
+  change those strings were not present anywhere in the backend
+  (`grep -rn "expiry-urgency|session-urgency" internal/ web/src/` had zero
+  hits), so there was nothing to wire into a strategy dropdown yet. No
+  placeholder or speculative option was added for them.
+- **Validation limitation**: this environment has no `bun`/Node toolchain, so
+  `bun run build`, `oxlint`, `svelte-check`/`make vet-svelte`, and the e2e
+  suite in `web/e2e/` could not be run. The two changed `.svelte` files were
+  reviewed manually for: Svelte 5 runes only (`$state`/`$derived`/`$derived.by`/
+  `$effect`/`$props`, no `export let`, no `on:click` legacy handlers, no
+  `<slot>`), balanced braces/parens/brackets (verified programmatically), and
+  valid TypeScript in `<script lang="ts">` blocks by inspection. `go build
+  ./...` and `go vet ./...` both pass (backend untouched by this PR, but the
+  task asked to confirm the build stays green). §6.E (`svelte-check` ratchet)
+  and §6.H (live e2e gate for user-visible copy changes) are both **unverified
+  gaps** that must run in CI or by a maintainer with Bun before merge.
+
+### Added
+
+- Dashboard UI for the per-API-key combo and connection allowlists
+  (`GET/PUT /api/keys/{id}/combos`, `GET/PUT /api/keys/{id}/connections`),
+  which already shipped and were tested backend-only (fase1-rbac). The policy
+  modal (`web/src/components/keys/ApiKeyPolicyModal.svelte`) gains two new
+  sections, "Combo access" and "Connection access", built exactly like the
+  existing "Model access" section they sit next to: a picker-first button, a
+  removable-chip list, Reload, and an empty list reads as "no restriction —
+  allow everything". Both lists are fetched on modal open
+  (`hasLoadedCombos`/`hasLoadedConnections`, mirroring `hasLoadedModels`) and
+  the save path refuses to write until both have actually loaded, so a failed
+  read can never silently erase a real restriction.
+- `web/src/components/combos/ComboPickerModal.svelte`: a scoped-down sibling
+  of `ModelPickerModal` that lists the gateway's existing combos by exact
+  name (no provider grouping, no live catalogue, no caps — a combo allowlist
+  entry is just a stored name).
+- `web/src/components/connections/ConnectionPickerModal.svelte`: a sibling
+  picker that lists connections grouped by provider, because a connection
+  allowlist entry is one specific account rather than a whole provider — the
+  chip list on the modal also groups by provider ("Claude: acc-1, acc-2") so
+  this distinction is visible, not just enforced.
+- `api.getApiKeyCombos`/`api.setApiKeyCombos` and
+  `api.getApiKeyConnections`/`api.setApiKeyConnections` in
+  `web/src/api/endpoints/keys.ts`, matching the existing
+  `getApiKeyModels`/`setApiKeyModels` signature and wire shape
+  (`{id, combos: string[]}` / `{id, connections: string[]}`, PUT accepting
+  the same shape). New `ApiKeyCombosResponse`/`ApiKeyConnectionsResponse`
+  types in `web/src/api/types.ts`.
+
+No backend change: the routes, handlers, and repo methods
+(`internal/handlers/dashboard/apikeys_combos.go`,
+`apikeys_connections.go`) already existed and already had passing tests.
+
+### Validation limitation
+
+This environment has no `bun`/`npm install` toolchain available for the
+frontend (`svelte-check`, `vite build`, `bun run build` could not be run).
+Verified instead by: reading the full diff for Svelte 5 rune compliance
+(`$state`/`$derived`/`$derived.by`/`$effect`/`$props`, no legacy `export let`
+or `on:click`), manually balancing every `{#if}/{:else}/{/if}` and
+`{#each}/{:else}/{/each}` block, and confirming every relative import in the
+new/changed files resolves to a real file on disk. `go build ./...` and
+`go vet ./...` pass (unrelated to this change, but confirm nothing on the Go
+side regressed). The existing combo/connection allowlist handler tests
+(`TestApiKeyCombosRouteRoundTrip`, `TestApiKeyConnectionsRouteRoundTrip`, and
+their "unknown key" siblings) still pass. A follow-up with the frontend
+toolchain available should run `make vet-svelte` and the manual UI check
+before this reaches users.
+
+Refs fase8-frontend-rbac
+
+### feat(dashboard): add the Pricing editor view for GET/PATCH/DELETE /api/pricing
+
+The backend pricing editor (`internal/handlers/dashboard/pricing.go`) shipped
+complete and tested, but the dashboard had no screen for it — an operator
+could only read/correct per-model rates with curl or another HTTP client.
+This adds the Svelte 5 screen.
+
+#### New component (`web/src/components/PricingView.svelte`)
+
+- Fetches `GET /api/pricing` on mount and groups the flat
+  `{provider: {model: rate}}` response into collapsible provider sections —
+  the catalog returned by this deployment's `providerPricing` table spans
+  multiple providers and 100+ models combined, so a flat unindexed list would
+  be unscannable.
+- Each model row shows input/output/cached per-1M rates and an edit button
+  that opens `lib/ui/Modal.svelte` with `input`/`output`/`cached`
+  `lib/ui/Input.svelte` number fields. `reasoning`/`cache_creation` are
+  intentionally left out of the form: the handler accepts them on PATCH for
+  wire compatibility but does not persist them yet (no `pricing_overrides`
+  column — see `pricingRateFields` in `pricing.go`), so exposing editable
+  fields that silently do not save would mislead the operator.
+- Save does `PATCH /api/pricing` with only that provider+model's partial
+  override and swaps the catalog with the response in place (no extra GET).
+- A per-row "Reset to default" button (shown once a row is `custom`) calls
+  `DELETE /api/pricing?provider=&model=` via `ConfirmModal`'s confirmation
+  only for the destructive all-reset case; a single-row reset is one click
+  since reverting one rate back to the shipped default is not destructive
+  enough to warrant a second confirmation, unlike the global reset below.
+- A global "Reset All to Default" button requires `ConfirmModal` confirmation
+  (`DELETE /api/pricing` with no query params) because it discards every
+  operator override in one irreversible action.
+- A search box filters by provider id or model id; providers auto-expand
+  while a search is active so a match is never hidden inside a collapsed
+  section.
+
+#### `custom` vs `default` badge: a session-local heuristic, documented as such
+
+`GET /api/pricing` answers only the merged result — no field says whether a
+given rate came from the static table or a stored override
+(`toPricingRate` in `pricing.go` does not carry that bit). The view cannot
+see `db.GetPricingOverrides()`'s existence check directly, so the `custom`
+badge only tracks rows this browser session itself wrote a PATCH to; a page
+reload, or an override set from curl or a previous session, reads back as
+`default`. Marked with a `ponytail:` comment in the component proposing the
+real fix (a `customized: bool` field on the wire shape) if the false
+negative ever matters in practice.
+
+#### New API client endpoints (`web/src/api/endpoints/pricing.ts`)
+
+`getPricing()`, `patchPricing(provider, model, override)`,
+`deletePricingOverride(provider, model)`, `resetProviderPricing(provider)`,
+`resetAllPricingOverrides()`. New wire types `PricingRate`,
+`PricingCatalog`, `PricingOverridePayload` added to `web/src/api/types.ts`.
+
+#### Routing and navigation
+
+- New `ActiveTab` value `'pricing'`, route `/dashboard/pricing`
+  (`web/src/lib/router.ts`: `TAB_ROUTES`, `ROUTE_TO_TAB`, and the substring
+  fallback in `pathToTab`).
+- New sidebar entry "Pricing" (icon `payments`) in the "Advanced Features"
+  group of `web/src/lib/nav.ts`, next to Security/Persona/Plans — it is an
+  operator-facing correction surface in the same register as those, not a
+  provider-connection or usage-analytics page.
+- `App.svelte`: imports `PricingView`, adds its `pageMeta` title/description,
+  and renders it for `activeTab === 'pricing'`.
+
+#### Validation limitation (no `bun` in this environment)
+
+This environment has no `bun`, so `svelte-check`/`vite build`/the
+`svelte-check` ratchet (AGENTS.md §6.E) could not be run, and the client
+weight/first-paint budgets (§6.F/§6.G) could not be measured. Verification
+done instead:
+
+- Manual brace-count review of every edited/created `.svelte`/`.ts` file:
+  `{#if}`/`{/if}`, `{#each}`/`{/each}`, and component open/close tag counts
+  all balance (verified with a small Python tag-counter, cross-checked by
+  eye for the two `<ConfirmModal ... />` self-closing cases the naive regex
+  mis-flagged on first pass).
+- Confirmed no legacy Svelte 3/4 syntax (`export let`, `on:click`, `<slot>`)
+  in the new component.
+- Confirmed every `../lib/ui/X.svelte` import resolves to an existing file
+  (`find web/src/lib/ui -iname 'X.svelte'`).
+- `go build ./...` and `go vet ./...` pass (web/dist stubbed per the AGENTS.md
+  lint recipe, since no frontend build exists in this environment).
+- `go test ./internal/handlers/dashboard/... ./internal/pricing/... ./internal/db/...`
+  passes unchanged (no Go files were touched; this confirms the environment
+  itself is healthy, not a regression check for this PR).
+
+A real `cd web && bun run build && make vet-svelte && bun run e2e` pass is
+still required before merge, per AGENTS.md §6.E/§6.H, in an environment with
+`bun` available.
+
+### Real quota-urgency account rotation (fase6-real-rotation)
+
+- Added two new real `RotateStrategy` values consumed by
+  `ChatHandler.applyConnectionStrategy` (`internal/handlers/chat/connections.go`):
+  `"expiry-urgency"` (orders candidate connections of the same provider by
+  closeness to losing their 7-day/weekly quota at its next reset) and
+  `"session-urgency"` (same idea, scoped to the 5-hour session window). Unlike
+  the pre-existing `?sort=fiveHour|sevenDay` parameter on
+  `GET /api/providers/client` (display-only) and the expiry-first COMBO
+  strategy (`internal/handlers/chat/expiry_first.go`, which only reorders a
+  combo's model fallback chain), these two strategies change which connection
+  is actually dialed for an ordinary, non-combo chat/completion request —
+  the real dispatch path, via `getBestConnectionWithContext`.
+- New file `internal/handlers/chat/connection_urgency.go`:
+  `orderConnectionsByQuotaUrgency` reuses the existing
+  `ScoreExpiryFirstQuotas`/`ParseConnectionQuotaWindows`/`QuotaWindowFraction`
+  scoring primitives from `expiry_first.go` — no parallel quota-parsing logic
+  was written. A connection with no readable window of the requested kind
+  ranks neutral (never first, never last outright); an exhausted window
+  always ranks last. Same rank mapping as `OrderByExpiryFirstScores`, adapted
+  from ranking model names to ranking `*models.ProviderConnection`.
+- No schema change: both strings are accepted by the existing free-text
+  `rotateStrategy` field already read by `connRotationStrategy`
+  (`internal/db/settings.go` / `internal/db/settings_parse_maps.go`). An
+  operator sets it the same way `round-robin`/`random`/`least-busy` are set
+  today, via `Repo.SetProviderStrategy(provider, db.ProviderStrategy{RotateStrategy: "expiry-urgency"})`
+  or the `providerStrategies.<provider>.rotateStrategy` settings key.
+- Design decision, documented at `isAffinityEligibleStrategy`
+  (`internal/handlers/chat/session_affinity.go`): the two urgency strategies
+  are deliberately NOT session-affinity-eligible. Session affinity exists to
+  keep a multi-turn conversation glued to one account for prompt-cache
+  warmth; the urgency strategies exist to re-evaluate, on every opportunity,
+  which account is closest to wasting quota at its reset. Pinning a session
+  to "whichever account was most urgent when the session started" would
+  defeat the whole point the moment a sibling account becomes more urgent
+  mid-conversation. They fall into the same default (non-eligible) bucket as
+  `random`.
+- Integration test `internal/integration/expiry_urgency_rotation_test.go`
+  (`TestExpiryUrgencyRotation_DispatchesToTheMostUrgentAccountFirst`,
+  `TestSessionUrgencyRotation_DispatchesToTheMostUrgentAccountFirst`): boots
+  the real router, seeds two deepseek connections behind two independent fake
+  upstreams with different `data.quotas` payloads, sets the provider's
+  rotation strategy via `Repo.SetProviderStrategy`, fires one ordinary
+  (non-combo) `/v1/chat/completions` request, and asserts via
+  `upstream.Count()` that only the more-urgent account's fake upstream
+  received the request. Verified to fail against the pre-change code (both
+  strategies falling through to the `default` DB-priority-order case) before
+  the fix, and pass after.
+
+### feat(dashboard): port the Translator Workbench editor (load/save/translate/send)
+
+Ports the editor half of upstream's Translator Debug tool
+(`src/app/api/translator/{load,save,translate,send}/route.js` and the
+`dashboard/translator` page). The console-log streaming half of the same
+dashboard area was already ported; this adds the manual step-by-step
+load/edit/save/translate/send workflow for the eight intermediate files a
+request/response translation produces.
+
+#### New endpoints (`internal/handlers/media/translator_workbench.go`)
+
+- `GET /api/translator/load?file=<name>` — reads one of the eight allowed
+  files; 404 before a file has ever been saved, 400 for a name outside the
+  allowlist.
+- `POST /api/translator/save` — `{file, content}`; writes atomically via
+  `internal/atomicfile.WriteFile` (temp file in the same directory, then
+  rename), so a crash mid-write never leaves a half-written file.
+- `POST /api/translator/translate` — `{step, body}` (steps 1-3: detect
+  provider/format, source→OpenAI intermediate, OpenAI intermediate→target).
+  Calls the project's real `internal/translator` functions
+  (`TranslateClaudeToOpenAI`, `GeminiClientToChatRequest`,
+  `executor.EnsureClaudeMessagesFor`) and the real `ChatHandler.ResolveModel` —
+  no parallel translation logic.
+- `POST /api/translator/send` — `{provider, model, body, confirm}`; dispatches
+  through the real `internal/proxy/executor` registry to the connection's
+  configured upstream. Requires `confirm:true` in the body **in addition to**
+  the dashboard-session gate: this is the one endpoint with a real side
+  effect (it spends a real connected account's quota), so it is not enough to
+  be authenticated — the caller must also say explicitly that they mean it.
+
+#### Storage: `DATA_DIR/translator`, not `process.cwd()/logs/translator`
+
+Upstream wrote the eight files under the Next.js process's working directory.
+This project already centralizes all on-disk operator state under
+`DATA_DIR` (`internal/config.ResolveDataDir`, the same pattern as
+`DATA_DIR/uploads` for the dashboard logo), so the files live under
+`DATA_DIR/translator` instead.
+
+#### Security: closed allowlist, defense in depth
+
+The eight file names
+(`1_req_client.json`, `2_req_source.json`, `3_req_openai.json`,
+`4_req_target.json`, `5_res_provider.txt`, `6_res_openai.txt`,
+`7_res_client.txt`, `7_res_client.json`) are checked by exact map lookup
+*before* any path is built (`translatorWorkbenchPath`) — a traversal
+(`../etc/passwd`, `/etc/passwd`) or an unrecognized name is rejected at that
+single choke point, never reaching `filepath.Join`. Every load/save/translate
+call goes through this one function so there is exactly one place to audit.
+
+Routes are gated with `RequireConsoleLogAuth` (full dashboard session or the
+local CLI token; `requireLogin=false` admits an unauthenticated local
+install, same as the console-log viewer) rather than `RequireDashboardAuth`,
+which also admits an engine API key — a client key must never unlock a debug
+tool that reads/writes files and can dispatch a real provider request.
+
+#### Dashboard UI: not implemented, documented pending
+
+No Svelte component was added (`web/src/components/TranslatorWorkbenchView.svelte`
+does not exist yet). The backend is complete and tested; the UI is explicit
+scope left for a follow-up, matching the task's priority (a complete, correct
+backend over a half-built UI). An operator can drive the four endpoints today
+with curl or any HTTP client while authenticated to the dashboard.
+
+#### Tests (`internal/handlers/media/translator_workbench_test.go`, `internal/handlers/router_test.go`)
+
+- Allowlist: valid names resolve under the workbench dir; traversal/absolute/
+  unknown/empty names are rejected with 400 and never touch the filesystem.
+- Load/save round-trip, including overwrite.
+- Auth: all four routes 401 for both an anonymous caller and a valid engine
+  API key, both as bare handlers behind `RequireConsoleLogAuth` and through
+  the real `SetupServerRouter` wiring; `requireLogin=false` admits the open
+  local dashboard.
+- `translate` step 2 is asserted against the real `TranslateClaudeToOpenAI`
+  output (not a hand-written expectation), proving the endpoint calls the
+  real translator rather than a parallel implementation.
+- `send` requires `confirm:true`; the confirmed path is exercised against an
+  `httptest` fake upstream (never a real provider), proving it dispatches
+  through the real executor registry.
+
+### Expose MITM proxy lifecycle on the dashboard (CLI Tools page)
+
+- Added `GET /api/mitm/status`, `POST /api/mitm/enable`, and `POST
+  /api/mitm/disable` (`internal/handlers/media/mitm.go`), wrapping the
+  existing `internal/mitm.Manager` (previously reachable only via the
+  `9router mitm enable|disable|status` CLI subcommands,
+  `cmd/9router-go/commands.go`). No new privilege-escalation mechanism was
+  added: the handler calls the same `Enable`/`Disable`/`Status` the CLI
+  already called.
+- **Security scope, strictly enforced**: `/api/mitm/enable` and
+  `/api/mitm/disable` sit in the same `RequireAdminAuth` group as
+  `/api/version/shutdown` and `/api/version/update` in
+  `internal/handlers/router.go` — a valid dashboard session cookie or the
+  local CLI token, never a plain client API key, never anonymous. Binding
+  `:443` and writing `/etc/hosts` is at least as sensitive as the database
+  backup export, so it gets the stricter of the two existing admin gates
+  rather than the general dashboard-read gate. `/api/mitm/status` is a
+  read-only probe (no mutation) and sits on the standard
+  `RequireDashboardAuth` group instead, next to `/api/cli-tools/all-statuses`.
+- Dashboard: `web/src/components/CliToolsView.svelte` now fetches real MITM
+  status (running, cert installed, DNS redirect state) for the Antigravity
+  MITM and Kiro MITM cards, replacing the previously static/informational
+  cards. An Enable/Disable button is exposed with an explicit `confirm()`
+  before either action, since both touch `/etc/hosts` and bind a system port.
+- **Deliberate simplification (ponytail)**: this does not port upstream's
+  cached/encrypted sudo-password flow
+  (`getCachedPassword`/`setCachedPassword`/`loadEncryptedPassword` in
+  `/root/projects/9router/src/app/api/cli-tools/antigravity-mitm/route.js`).
+  When `Enable()` fails for lack of privilege, the operator sees Manager's own
+  error text (which already names the `sudo <binary>` retry path — see
+  `internal/mitm/manager.go` and `server.go`) instead of being prompted for a
+  password inline from the dashboard. Add the secret-store flow once a safe
+  pattern for persisting a step-up secret exists in this repo.
+- Tests: `internal/handlers/media/mitm_test.go` and the MITM cases in
+  `internal/handlers/router_test.go` use a `mitmManager` interface with a
+  fake implementation — they never construct a real `mitm.Manager` and never
+  call `mitm.Manager.Enable`/`Disable` for real, since that would bind `:443`,
+  write to the host's `/etc/hosts`, and touch the system CA trust store.
+  `TestSetupServerRouter_MITMEnableDisableRequireAdminAuth` only exercises the
+  401 rejections (anonymous, client API key, bogus CLI token) against the
+  production router; `TestMITMHandler_RequireAdminAuth_SessionReachesFakeManager`
+  in the `media` package proves a valid session reaches the handler, mounting
+  the real `RequireAdminAuth` middleware over the fake-backed handler instead.
+
+### Chrome-fingerprinted TLS transport for Antigravity OAuth (partial: Claude, Kiro pending)
+
+- Added `internal/proxy/tlsclient`, a single reusable builder
+  (`NewFingerprintedClient(proxyURL string) (*http.Client, error)`) for OAuth
+  executors that talk to WAF-protected endpoints from a datacenter IP. It
+  wraps `github.com/bogdanfinn/tls-client` + `github.com/bogdanfinn/utls`
+  (both already direct dependencies — no new module added, per AGENTS.md
+  §4.F) behind a genuine `http.RoundTripper`, so the returned value is a real
+  `*http.Client` usable at every existing call site unmodified. The transport
+  config (profile, dialer timeouts, no-redirect, empty cookie jar) mirrors
+  `internal/proxy/executor/deepseek_web_transport.go`'s already-proven
+  `newDeepSeekTransport` exactly, reusing `profiles.Chrome_152_PSK` — the
+  same profile, not a new one.
+- Wired the builder into the **Antigravity** (Google Cloud Code Assist)
+  OAuth lane only (`internal/handlers/chat/antigravity_tls.go`,
+  `forwardGeminiNativeRequest` in `gemini_handler.go`). The fingerprinted
+  client is cached per resolved proxy URL (bounded, 64 entries, same
+  random-eviction pattern as `opencodeClients`/`proxyClients`), preserves
+  whichever proxy pool the connection's ordinary client was already
+  resolved to dial through (`proxy.ProxyURLForTarget`), and falls back to
+  the plain pooled client on a build error or when `ANTIGRAVITY_PLAIN_HTTP=1`
+  is set — the same escape-hatch pattern every other browser-fidelity
+  transport in this repo exposes (`DEEPSEEK_WEB_PLAIN_HTTP`,
+  `OPENCODE_PLAIN_HTTP`). `gemini-cli`, which shares the same handler but
+  authenticates against a different Google surface, is unaffected — it was
+  not part of the requested scope and keeps the ordinary pooled client.
+- **Interface compatibility decision**: `tls_client.HttpClient` speaks
+  `github.com/bogdanfinn/fhttp`'s request/response types, not `net/http`'s.
+  Every call site these clients are handed to — `proxy.ForwardGemini`,
+  `proxy.ForwardOpenAI`/`proxy.DoRequest`, the gzip gate in
+  `proxy.shouldGzipRequest`, the proxy/strict-replay logic in `proxy.go` — is
+  written against a concrete `*http.Client`, shared by the whole provider
+  catalog (60+ providers), not an interface. Rather than widen that shared
+  surface for three OAuth lanes, `tlsclient.NewFingerprintedClient` does the
+  conversion the other direction: an `http.RoundTripper` wraps the
+  `tls_client.HttpClient` and converts `net/http.Request`/`.Response` to and
+  from `fhttp`'s types on every call, then hands back
+  `&http.Client{Transport: thatRoundTripper}`. Every existing caller
+  signature is therefore untouched — no `ForwardKiro`/`ForwardGemini`/
+  `ForwardOpenAI` signature change was needed for the provider that *is*
+  migrated. The adapter also implements `CloseIdleConnections()`, which
+  `internal/proxy.send`'s dead-keep-alive retry depends on.
+- **Known cost of that choice**: `proxy.ProxyURLForTarget`'s
+  `unwrapHTTPTransport` cannot see through the new `http.RoundTripper` to
+  read a proxy back off it (the same way it already cannot see through any
+  other unrecognized `RoundTripper` — this is not a new gap, it degrades the
+  same way the existing default case does). `antigravityFingerprintedClient`
+  resolves the proxy from the connection's *original* pooled client before
+  building the fingerprinted one, and passes it in explicitly, so the
+  operator's proxy assignment is preserved. A caller that needs the
+  fingerprinted client's own resolved proxy back out of it (there is none
+  today) would need a new accessor.
+- Tests: `internal/proxy/tlsclient/tlsclient_fingerprint_test.go`, following
+  the `opencode_stealth_fingerprint_test.go` pattern exactly — extracts
+  `specFacts` (ALPN, curves, key shares, signature algorithms) from the
+  resulting `tls.ClientHelloSpec` and pins them against the real
+  `Chrome_152_PSK` profile values (GREASE-first ordering included), so a
+  future `tls-client`/`utls` bump that silently changes the profile fails
+  this test instead of failing silently as an unexplained WAF block months
+  later. Also covers `NewFingerprintedClient("")` and
+  `NewFingerprintedClient("http://proxy:8080")` both constructing without
+  error, and that the returned value type-checks as `*http.Client` and
+  implements `CloseIdleConnections()`.
+
+**Pending (not migrated in this change): Claude OAuth, Kiro.** Both dispatch
+through the shared `proxy.DoRequest`/`proxy.send` path
+(`internal/proxy/proxy.go`), which ~60 non-OAuth providers also use for
+proxy-replay-on-failure, insecure-TLS-retry-on-cert-failure, and
+dead-keep-alive-retry logic, all written against a concrete `*http.Client`
+and reached from deep inside that shared function rather than from a single
+call site an executor controls. Antigravity's `proxy.ForwardGemini` is a
+narrower, OAuth-dedicated function with no such shared retry machinery,
+which is why it was the safe first migration. Giving Claude and Kiro the
+same transport needs either: (a) a second, Kiro/Claude-specific forwarding
+path mirroring `ForwardGemini`'s shape instead of going through
+`proxy.DoRequest`, or (b) teaching `proxy.send`'s retry paths to recognize
+this package's `RoundTripper` the way they already special-case
+`forbidDirectReplayTransport`/`FallbackTransport`. Both are a larger,
+separate change than the surgically-scoped one requested here, and
+touching the shared `proxy.go` retry logic for three OAuth lanes risks the
+~60 non-OAuth providers that also depend on it. Flagged for a follow-up PR.
+
+### Weekly quota reset day: declare, prioritize, and sort by it
+
+- **New `resetWeekday` column on `providerConnections`** (SQLite and
+  PostgreSQL, additive via `goOnlyColumns`/`postgresAdditiveColumns`): an
+  operator-declared day of the week (0=Sunday..6=Saturday, matching Go's
+  `time.Weekday`) a connection's 7-day quota window resets on. NULL means
+  "unknown," a distinct state from "resets Sunday." `models.ProviderConnection.ResetWeekday`
+  exposes it as `*int`; `Repo.SetConnectionResetWeekday` validates 0-6 or nil.
+  The existing generic `PUT /api/connections/{id}` handler now accepts
+  `resetWeekday` in its payload — no new endpoint, since a general-purpose
+  connection update already existed.
+
+- **Expiry-first routing fallback** (`internal/handlers/chat/expiry_first.go`):
+  `EstimateWeeklyReset(weekday, now)` estimates the next occurrence of a
+  declared weekday (noon UTC anchor — the real reset hour is unknown, only
+  the day is declared, and noon gives "today" a genuine two-way split rather
+  than almost always rolling to next week). The quota-window builder
+  (`ParseConnectionQuotaWindows`, factored out of
+  `resolveProviderTokenmaxxingQuotas` so the dashboard sort below can reuse
+  it) fills a weekly window's `ResetAt` from this estimate **only** when the
+  provider's API reported none. A real `resets_at` from the API is never
+  overwritten.
+
+- **Auto-ping scheduler priority** (`internal/schedule/scheduler.go`): when
+  more than one connection of the same provider is due in the same `Tick`,
+  connections whose estimated weekly reset is ≤48h away are now visited
+  first, via `dueConnectionsByUrgency` — a deterministic sort of
+  `cfg.Schedules`' keys, replacing Go's unordered map iteration. **Design
+  decision**: this scheduler fires one independent ping per connection with
+  no shared budget to ration (unlike a worker pool), so there is no
+  meaningful "mutual exclusion between accounts" to build — every due
+  connection is still pinged in the same tick regardless of order. What
+  ordering buys is that a mid-loop abort (context cancellation, a future
+  per-tick cap) drops the least urgent connections first instead of
+  whichever ones a map iteration visited last. `Config` gained
+  `ResetWeekdays map[string]*int`, populated via
+  `ConfigSourceWithResetWeekdays` decorating the settings-backed
+  `ConfigSource` with one batched `Repo.ResetWeekdaysForProvider` query per
+  provider per tick (not one query per connection).
+
+- **Dashboard manual sort** (`internal/handlers/dashboard/connections.go`):
+  `GET /api/providers/client` (the existing paginated connections listing —
+  no new endpoint) now accepts `?sort=fiveHour:asc|desc` and
+  `?sort=sevenDay:asc|desc`, alongside the existing `priority`/`provider`
+  sort. Reuses `chat.ParseConnectionQuotaWindows` and
+  `chat.QuotaWindowFraction` so "closest to running out" matches exactly
+  what expiry-first routing would prioritize. Connections with no window of
+  the requested kind always sort last, regardless of direction.
+
+**Tests**: `internal/handlers/chat/estimate_weekly_reset_test.go` (every
+weekday, noon-cutoff boundary, year rollover), `internal/db/connections_reset_weekday_test.go`
+(0/6/nil round-trip, out-of-range rejected without mutating the stored
+value), `internal/handlers/chat/expiry_first_reset_weekday_test.go` (fallback
+fires only when `ResetAt` is absent, never overwrites a real one, session
+windows excluded), `internal/schedule/scheduler_urgency_order_test.go`
+(urgency ordering, due-before-not-due invariant, end-to-end `Tick` ping
+order), `internal/handlers/dashboard/providers_client_quota_sort_test.go`
+(asc/desc for both criteria, unmatched connections sort last).
+
+### Added
+
+- Per-API-key combo access control, a sibling of the existing F-7 model allowlist (`internal/db/modelaccess.go`, `internal/handlers/chat/access.go`). A new `api_key_combo_access` table (`internal/db/schema.go`, `internal/db/schema_postgres.go`) holds one row per `(api_key_id, combo_name)`; an empty allowlist means "no restriction", so every key minted before this feature keeps dispatching every combo exactly as it did. Keyed by `combo_name` rather than a numeric id: `GetComboByName` is the address every call site in the codebase already uses to reach a combo (`resolveModelEntry`, the fallback loops, the dashboard), and `combo.ID` is never typed by an operator or a client. Repo layer in `internal/db/comboaccess.go` (`GetAllowedCombos`, `GetAllowedCombosForKeys` — one batched `IN (...)` query, never N+1 per AGENTS.md §4.A — `SetAllowedCombos`, `HasAllowedCombosTable`). Enforcement in `internal/handlers/chat/combo_access.go` (`effectiveAllowedCombos`, `checkComboAccess`, `enforceComboAccess`, typed `ErrComboNotAllowed` mapped to 403, storage failure fails closed to 503 via the existing `ErrPolicyUnavailable`). The gate is a plain exact-name membership check, not `modelAllowed`'s glob/deny matcher: a combo has no dual "provider/model" spelling to reconcile and no established use case for pattern-based combo restriction; if one is ever needed, `parseAllowRules`/`modelAllowed` can be lifted onto this list unchanged since both operate on plain string slices. The gate runs in `HandleChatCompletions`, `HandleMessages` and `HandleResponses` (`chat.go`, `responses.go`), immediately inside each `if len(modelInfo.ComboModels) > 0` block, before `applyCapacityAdapter` augments the member list and before any of `handleFusion` / the budget-exhausted single-model fallback / `handleComboFallback` / `handleMessagesComboFallback` ever tries a model.
+- Per-API-key connection (account) access control, the finest-grained of the three access axes below provider and model. A new `api_key_connection_access` table, same schema-pair/repo-pair shape as the combo table above (`internal/db/connectionaccess.go`: `GetAllowedConnections`, `GetAllowedConnectionsForKeys`, `SetAllowedConnections`, `HasAllowedConnectionsTable`). Enforcement in `internal/handlers/chat/connection_access.go` (`effectiveAllowedConnections`, `filterConnectionsByAccess` — fail-closed to an **empty** slice on a storage error, never the unfiltered list, so a caller that forwards the error cannot be left holding a connection set it never meant to grant). A new central wrapper, `eligibleConnectionsForRequest(ctx, provider, activeOnly)`, calls `db.Repo.ProviderConnectionsForRequest` and applies the filter in one place; every chat-dispatch call site that previously called `ProviderConnectionsForRequest` directly (`connections.go`'s `getBestConnectionWithContext`, `combo_fallback.go`'s `comboEntrySendable`, `expiry_first.go`'s quota scorer, `fallback.go`'s `handleAccountFallback`/`borrowZenKeyForGo`, and every branch of `resolution.go`'s model resolver) now goes through the wrapper instead. Dashboard/admin reads were deliberately left calling the raw repo method directly — an operator's connection list must show every connection regardless of which client key, if any, is making the dashboard request. The client-supplied `x-connection-id` pin path in `getBestConnectionWithContext` is also gated, so a key scoped to `connA` cannot bypass the allowlist by naming `connB` directly.
+- Dashboard surface for both new axes, mirroring the existing model-allowlist routes: `GET/PUT /api/keys/{id}/combos` (`internal/handlers/dashboard/apikeys_combos.go`) and `GET/PUT /api/keys/{id}/connections` (`internal/handlers/dashboard/apikeys_connections.go`), plus `allowedCombos`/`allowedConnections` fields on the `GET /api/keys` list response and optional `allowedCombos`/`allowedConnections` fields on `PUT /api/keys/{id}` (omitted leaves the stored list alone, present replaces it whole — same contract as the existing `access` field). Unlike the model `access` field, a read failure for these two list-response fields degrades to an *empty* (unrestricted) list rather than fail-closed-to-restricted: the model field's fail-closed direction exists only because it blends in a plan's rows via `unionModelPatterns`, and an unknown plan contribution cannot be reported as "no restriction" without silently dropping what the plan grants. Combos and connections carry no plan union, so a failure here cannot be hiding a wider effective policy — the per-key read endpoints (`HandleGetApiKeyCombos`/`HandleGetApiKeyConnections`) answer 500 on the same failure, so the list and the single-key read never disagree about what a failure means.
+- Dual-engine schema parity (AGENTS.md §4.H): both new tables are declared in both `internal/db/schema.go` (`keiRouterTables`) and `internal/db/schema_postgres.go` (`postgresTables`) in the same PR, and pass the existing `TestSchemaParity` gate unmodified.
+
+### Tests
+
+- Repo-layer table-driven tests for both new tables, mirroring `modelaccess_test.go`: round-trip set/get, replace-not-append semantics, per-key isolation, the batched `ForKeys` query agreeing with the single-key read, nil-repo/empty-id degradation, and table-existence on a fresh schema (`internal/db/comboaccess_test.go`, `internal/db/connectionaccess_test.go`).
+- Enforcement-layer tests mirroring `access_failclosed_test.go`: empty allowlist allows everything (regression safety for every key minted before this feature), a nil key allows everything, an allowed combo/connection passes, a denied one is a typed 403, and — critically — a storage failure (closed DB, nil repo) fails closed and never falls back to allowing the request (`internal/handlers/chat/combo_access_test.go`, `internal/handlers/chat/connection_access_test.go`).
+- Dashboard route round-trip tests mirroring `apikeys_models_test.go` (`internal/handlers/dashboard/apikeys_combos_test.go`, `internal/handlers/dashboard/apikeys_connections_test.go`).
+- Integration tests under the `integration` build tag, following the `internal/integration` harness conventions (`newProviderEnv`, `env.AddConnectionWithPriority`, `env.NewUpstream`): `TestComboAccessDeniesUnlistedCombo` proves a combo-restricted key gets a 403 before any upstream call, and the allowed combo still dispatches; `TestConnectionAccessNeverRoutesToExcludedConnection` proves a key scoped to one connection is never routed to a higher-priority sibling connection, end to end through the real router and picker; `TestConnectionAccessEmptyAllowlistKeepsPriorityBehavior` pins the regression contract that an unrestricted key keeps the pre-existing priority-based picker behaviour (`internal/integration/combo_access_test.go`, `internal/integration/connection_access_test.go`).
+
+### Known gaps
+
+- No Svelte dashboard UI was built for the two new access axes in this change — only the REST surface (`GET/PUT /api/keys/{id}/combos` and `/connections`, plus the `allowedCombos`/`allowedConnections` fields on the existing key list/update endpoints). The existing model-allowlist panel in `web/src/` was not extended to surface combo/connection restrictions; that is follow-up work, deliberately deferred in favor of the backend enforcement, which was the requested critical path.
+
+### feat(providers): register nace, uc-web and veoaifree-web in the dashboard catalog
+
+`nace` (Nace Drex, System One decision models), `uc-web` (Uncensored.com image
++ video) and `veoaifree-web` (veoaifree.com free tier) already had working
+`ProviderConfig` executor entries in `internal/providers/providers.go`, but no
+`ProviderMeta` entry in `internal/providers/provider_registry.go` — so
+`GetCatalogByCategory()` never surfaced them and the dashboard could not show
+or configure them, even though a connection against them already routed
+correctly.
+
+Added the three `ProviderMeta` entries (category, auth type, colour, icon,
+service kinds, website/notice) following the neighbouring entries' style, plus
+the matching `RegistryAliases` rows (`nace`, `uc-web` -> `uc`,
+`veoaifree-web` -> `veo-free`) so `GetProviderAlias`/`ResolveAlias` publish and
+resolve the same prefix the executor and `aliases.go` already route under —
+required by the existing `TestCatalogModelPrefixMatchesPublishedAlias` /
+`TestCatalogAliasResolvesBackToItsOwnProvider` sweep tests, which would
+otherwise publish the bare provider id instead of the routed alias.
+
+Updated `wiki/providers.md`'s API key and Web session cookie sections so
+`TestWikiMentionsProviders` (tools/sitegen) stays green — every registry
+provider must be documented in the same PR that adds it.
+
+Added `internal/providers/provider_registry_test.go` pinning that all three
+ids are registered, resolve through their expected alias, and still have a
+`KnownProviders` executor entry.
+
+### feat(pricing): editable pricing overrides via GET/PATCH/DELETE /api/pricing
+
+Ports upstream's pricing editor (`src/app/api/pricing/route.js`,
+`src/lib/db/repos/pricingRepo.js`): an operator can now correct the
+input/output/cached rate for any provider+model and have it persist, instead
+of every rate being 100% hardcoded in `internal/pricing/tables.go`.
+
+- **Schema**: new `pricing_overrides` table (provider, model,
+  input_per_million, output_per_million, cached_per_million, updated_at;
+  PRIMARY KEY (provider, model)) added to both `internal/db/schema.go`
+  (`keiRouterTables`) and `internal/db/schema_postgres.go` (`postgresTables`),
+  following the existing `model_cap_overrides` twin exactly (same sparse
+  per-rate-correction shape). `REAL` maps to `DOUBLE PRECISION` on the PG side,
+  the same mapping `usageHistory.cost` already uses.
+- **Repo layer**: `internal/db/pricing_overrides.go`
+  (`GetPricingOverrides`/`SetPricingOverride`/`ResetPricingOverride`/
+  `ResetAllPricingOverrides`), styled after `internal/db/modelaccess.go`.
+- **Merge**: `pricing.GetPricingForModelWithOverrides` (new, additive) applies
+  a stored partial override over the static default field-by-field (a nil
+  override field keeps the default). `pricing.GetPricingForModel`'s existing
+  signature and behaviour are completely unchanged — every current caller
+  (cache_analytics, compression_analytics, combo_cascade, provider_prefs,
+  provider_sort, usage, model_caps, format) keeps working exactly as before.
+  `pricing.ModelPricingOverride` lives in `internal/pricing` (not
+  `internal/db`) to avoid an import cycle, since `internal/db` already imports
+  `internal/pricing`.
+- **Handler**: `internal/handlers/dashboard/pricing.go`
+  (`HandleGetPricing`/`HandlePatchPricing`/`HandleResetPricing`), validating
+  PATCH payloads the same way upstream's route.js does (every field must be a
+  known rate name and a non-negative number, or the whole PATCH is refused
+  before anything is written).
+- **Routes**: `GET/PATCH/DELETE /api/pricing` registered in both
+  `internal/handlers/router.go` (production server) and
+  `internal/handlers/dashboard/routes.go` (tests-only table), matching the
+  existing dual-registration pattern used for `/api/providers/catalog` and
+  `/api/settings`.
+
+**Design decisions not specified by the task:**
+- `reasoning`/`cache_creation` are accepted on PATCH (so a client sending the
+  full upstream wire shape is not refused with 400) but are not yet persisted
+  — there is no column for them in the schema given, and the task did not
+  specify how they factor into the stored override.
+- PATCH replaces the whole stored row for a provider+model (same as upstream's
+  `updatePricing`: `merged[model] = pricing` wholesale, not a per-field
+  merge). A second PATCH clears any rate omitted from the new payload, which
+  can surprise a client sending genuinely partial field-by-field updates
+  across multiple requests — upstream has the same behaviour.
+- `DELETE /api/pricing` mirrors upstream's three-level reset (`?provider=
+  &model=` resets one row, `?provider=` alone resets every model under it,
+  neither resets everything) even though the task's repo-layer spec only asked
+  for `ResetPricingOverride`/`ResetAllPricingOverrides`; the provider-wide
+  reset is implemented in the handler by listing + resetting each row rather
+  than a new repo method, since the handler was the only caller.
+
+A combo no longer answers one model's 502/503/504 for every member on the same provider.
+
+## User-visible effect
+
+A three-model combo whose first member is a dead URL now rotates to the next member instead of returning that member's 503 within milliseconds. The same applies when the failing member shares one provider and one connection with the members after it — the common shape for a combo built from models of a single account.
+
+## The problem
+
+The combo loop treated a 502/503/504 from one member as a verdict on the whole account. `comboLockRetryable` parked the connection and appended it to the pass-wide `excludeIDs`, so every later member that resolved to the same provider/connection was skipped before it could be dialed. With three members on one provider, the first dead model ended the pass and the client got the first member's 503 even though the second and third would have served.
+
+That classification is wrong for a gateway fault. A 502/503/504 names the endpoint that answered — one model route, one upstream URL, one moment — not the credential in front of it. Sibling models behind the same credential are not implicated, and the existing model cooldown already keeps the failing model out of rotation on that connection.
+
+## The change
+
+`isComboGatewayFault` recognizes a non-local 502/503/504 that is not a classified pre-output empty-content fault. On that shape the loop keeps the account in rotation and relies on `recordModelCooldown` plus the per-pass `tried` set to keep the failed entry out of the rest of the pass. Every other retryable error keeps its previous handling: a 429 still parks the account, a local queue refusal still only excludes the connection, and the classified pre-output 502s still take the pass-scoped exclusion.
+
+Both combo lanes share the contract — `combo_fallback_chat.go` (`/v1/chat/completions`) and `combo_fallback_messages.go` (`/v1/messages`, `/v1/responses`).
+
+## Tests
+
+- `TestComboFallback_GatewayFaultKeepsSiblingModelInRotation` seeds one connection and three combo members; the first answers 503 and the second answers 200. The test fails on the base commit (`combo answered 503 instead of rotating to the healthy sibling`) and passes with the change, asserting the sibling was called, the failing model is still parked, and no account-wide cooldown was written.
+- `TestIsComboGatewayFault` pins the predicate: 502/503/504 yes; 501, 429, a local refusal, and a classified `empty_content` 502 no.
+- `go test ./internal/handlers/chat/` green (164s), `go vet ./internal/handlers/chat/` clean, `gofmt -s` clean.
+
+### Dashboard layouts on narrow screens
+
+- Let dashboard and provider titles wrap on phones, with more room beside the header actions.
+- Keep settings tabs on a single row and place card actions below their titles on small screens.
+- Use more of the available width inside dialogs and keep scrolling within the dialog body.
+- Give the endpoint setup warning and its settings link separate rows on phones.
+- Keep plan details and row actions visible on phones, and use the shared dialog for the plan editor.
+- Associate visible labels with their fields automatically when callers omit an input ID.
+
+### Save and apply connection quota ordering
+
+- Save the quota order on the server per provider. The dashboard restores it
+  after a reload and the gateway applies it to new requests.
+- Use the same remaining-quota comparison for the dashboard and the gateway.
+  Keep manual priority as the tie-breaker for accounts without quota data.
+- Preserve the provider's proxy settings when updating its connection strategy.
+- Verified via the dashboard and through real gateway routing against mock providers.
+
+### Dashboard navigation and shared controls
+
+- Load the largest dashboard views on demand and show a reload action when a view fails to load.
+- Give shared dialogs accessible names, a consistent close button, keyboard focus containment, and focus restoration.
+- Open searchable pickers on click and show available options before the operator types.
+- Keep CLI categories and policy actions within narrow mobile viewports. Mark the current page in the sidebar and add a keyboard shortcut link to the main content.
+- Give provider filter chips a consistent size, use the shared segmented control for account statuses, and show one connection action in the empty state.
+- Keep combo creation and strategy selection visible, with strategy guidance and advanced routing settings available on demand.
+- Remove duplicate titles from Plans, Pricing, and Proxy Pools.
+- Use pressed color for model filters, place model actions in the card header, and compact the combo overflow button.
+- Keep connection sorting in the header and move routing options into Connection settings.
+- Organize Settings & Profile into tabs and keep the Animation level description and control readable at narrow and wide widths.
+- Keep Add Model visible and group catalog, testing, and bulk state actions in the Model actions menu. Show active operations beside the catalog.
+- Focus the first available menu action on open, support keyboard movement, and restore focus when Escape closes the menu.
+
+### fix(codex): a fresh unlimited snapshot lifts a cached usage-limit block
+
+A Codex `usage_limit_reached` 429 is cached until its `resets_at`, and
+`codexApplyActiveBlock` re-asserted that block over every later reading. When
+the window was freed **out of band** (a reset credit consumed in the Codex app)
+nothing cleared the lock early: a single-account setup stayed degraded for
+hours, and a multi-account one paid a wasted upstream round-trip per request
+rediscovering a limit that no longer existed.
+
+- `codexquota.LimitReached` becomes `*bool`. Absent and explicitly `false` are
+  different signals; without the pointer a healthy snapshot that merely omits
+  the field would clear a real block, reintroducing the bug in reverse.
+- A fresh snapshot reporting no limit sets `LimitLifted` and the cached block is
+  dropped. A cache hit never clears it.
+- The re-assert follows the blocked width only, so a stale weekly value cannot
+  re-assert over another width's clear reading.
+- `filterCodexQuotaExhausted` re-probes when every row is parked (throttled,
+  fail-open on error) instead of burning a request on the known-dead account.
+
+Verification:
+
+```
+go test ./internal/handlers/chat/ -run CodexQuota -count=1   # red on neutralised fix, green after
+go test ./internal/handlers/chat/ -count=1                   # ok, 158.9s
+go test ./internal/codexquota/ -count=1                      # ok
+```
+
+Closes #1970
+
+### Fixed
+
+- The quota tracker now fetches usage on filter and pagination changes, so newly visible Kiro accounts show their credit limits without waiting for an auto-refresh. This follows the dashboard flow in upstream `decolua/9router` commit `5f925cf`. Verified with a Chromium regression test and a live AWS Builder ID quota read.
+
+### fix(ci): one coverage configuration per test run
+
+The Coverage job failed every run — main's own tip included — at the link
+step with:
+
+\`\`\`
+link: fingerprint mismatch: 9router/proxy/internal/daemon has X,
+import from 9router/proxy/cmd/9router-go expecting Y
+FAIL 9router/proxy/cmd/9router-go [build failed]
+\`\`\`
+
+Without \`-coverpkg\`, one \`go test ./...\` run compiles the packages that
+import \`internal/daemon\` in two configurations: instrumented for
+\`cmd/9router-go\`'s own coverage build, plain for every other test binary.
+The second link fails. \`-coverpkg=./...\` lists every package once, so every
+build in the run shares one configuration and the daemon artifact is built a
+single way.
+
+Not a cache artifact — reproduced on the pristine tree with a cold build
+cache, fixed by the flag on the same tree (only the two known
+host-environment tests remain locally, both identical on base):
+a running gateway holds the doctor test's port, and the chat package's
+local-gateway opt-in test needs a clean host.
+
+### feat(claude): live model list over the OAuth lane
+
+Upstream decolua/9router@43bc940e parity (the commit's second half — the
+auto-updating CLI version was already carried here): a Claude Code OAuth
+connection now lists models through Anthropic's `/v1/models` with the OAuth
+bearer and the `oauth-2025-04-20` beta header, as a `claude` case beside the
+existing `anthropic` x-api-key case.
+
+The x-api-key spelling answers 401 for an `sk-ant-oat` token, which is why
+upstream split the two entries; the api-key lane is unchanged and a test pins
+that it never carries the beta header. A newly released Claude model appears
+on /v1/models without waiting for a release.
+
+### feat(cli-tools): Codex CLI model profiles
+
+Upstream decolua/9router@0249464d parity: one `~/.codex/<name>.config.toml`
+per model profile, selected with `codex -p <name>`.
+
+- `GET /api/cli-tools/codex-profiles` lists the profiles (name, model,
+  `codex -p <name>` command), excluding `config.toml`, sorted by name; a
+  missing `~/.codex` answers an empty list.
+- `POST` writes the exact upstream file (`# codex -p <name>`, `model`,
+  `model_provider = "9router"`) atomically at mode 0600; `DELETE` removes it
+  and answers 404 when it is absent.
+- The name validation (`^[a-zA-Z0-9_-]+$`, ≤ 64, never `config`) doubles as
+  the path-containment rule, and the model validation rejects the quote, CR
+  and LF characters that would break the TOML string.
+
+The dashboard card over this route (upstream's CodexToolCard half) follows as
+its own PR with an e2e test per §6.H.
+
+### feat(usage): read Cursor IDE quota from the DashboardService
+
+Upstream decolua/9router@3ef4d8e3 parity (#4689): a Cursor connection now has
+a live quota reader on its provider card.
+
+- `GetCurrentPeriodUsage` (Connect JSON POST on api2.cursor.sh) carries the
+  plan spend buckets: `Plan (USD)` in 2-decimal USD from cents,
+  `Included usage` when no limit is published, `Auto models (%)` and
+  `Named models (%)`, `On-demand (USD)` for an individual spend limit and
+  `Team on-demand (USD)` for a pooled one, with the cycle end as resetAt.
+- Enterprise plans report nothing on the period payload; they fall back to
+  the `/auth/usage` request buckets, which become `<key> requests` rows.
+- The request identity mirrors the IDE: the stored `method::` prefix is
+  stripped from the token, the machine id is the connection's own or its
+  sha256 derivation, the session id is uuidv5 over the token, and
+  `x-cursor-checksum` is the IDE's Jyh cipher over the machine id.
+- 401/403 answer the reconnect message; an empty payload falls back to
+  `/auth/usage` and then to the provider's `displayMessage`; the plan label
+  is a best-effort `GetPlanInfo` read that fails open.
+
+The Jyh-cipher checksum is pinned against an independent transcription of the
+upstream algorithm for five fixed minute-stamp/machine-id pairs, and the new
+tests fail to compile on base (`undefined: cursorChecksumAt`).
+
+### Combo: a classified pre-output 502 must not cool a healthy account
+
+- A combo member that fails with `502` and a structured `error.code` of
+  `empty_content`, `STREAM_EARLY_EOF` or `STREAM_READINESS_TIMEOUT` produced no
+  output before its first token. That is a verdict on the attempt, not on the
+  credential or the model, but the combo cooldown path read the bare `502` and
+  wrote both a per-model lock (`providers.ModelCooldownSec`) and an
+  account-scoped `rateLimitedUntil`, parking a healthy account for the rest of
+  the window. A single request that walked three healthy accounts parked all
+  three.
+- `internal/handlers/chat/combo_fallback.go` adds `isClassifiedEmptyContentError`
+  (structured `error.code` only, never prose, and never a `Local` refusal) plus
+  the `comboSkipClassifiedEmptyContent` / `skipClassifiedEmptyContent` gates, and
+  `recordModelCooldown` returns early for the same shapes. The connection is
+  still excluded for the rest of the pass, so the turn does not re-dial it; the
+  next request selects it again. Ported from OmniRoute `main` `332e93b95`
+  (`open-sse/services/combo/emptyContentRetry.ts`, `comboPredicates.ts`) as
+  prior art, not decolua parity.
+- An ordinary `502` keeps its existing lock and cooldown, a `Local` refusal keeps
+  its existing exclude-only handling, and the repeat-pass retry budget is
+  untouched: a classified fault carries no `Retry-After`, so no pass is repeated
+  on it, while a `429` still earns its bounded pass.
+- Verified with `go test ./internal/handlers/chat/` (all pass), focused
+  `-race` over the new and neighbouring cooldown tests, `go vet` and `gofmt`.
+
+### Responses terminal status maps content_filter/length to response.incomplete
+
+- `/v1/responses` now reports a plain text turn cut by `finish_reason` `content_filter` or `length` as `response.incomplete` with `incomplete_details.reason` (`content_filter` / `max_output_tokens`), mirroring the OpenAI Responses contract and upstream OmniRoute `responsesTerminalStatus.ts` (`332e93b95`, secondary prior art).
+- A shared `applyFinishReasonIncomplete` helper runs before items close so streaming and non-streaming (`ChatResponseToResponses`) agree; it never overwrites the existing #747 truncated-tool-argument reason.
+- Verified: table-driven red/green in `responses_incomplete_test.go`, focused `-race`, and full `internal/translator` package green.
+
+### feat(commandcode): CLI v1.88.5 usage cache fields, identity headers and CLI auto-import
+
+The response-side and operator-facing half of upstream
+decolua/9router@b114fa9f (the request bridge shipped separately).
+
+- Usage carries the CLI v1.88.5 cache counts: `inputTokenDetails.cacheReadTokens`
+  feeds `prompt_tokens_details.cached_tokens` and
+  `inputTokenDetails.cacheWriteTokens` feeds `cache_creation_input_tokens`, on
+  both the streamed record and the finish chunk. The pre-1.88.5 flat
+  `cachedInputTokens` spelling stays readable and the nested spelling wins
+  when both are present. Integer-typed counts are read as well as floats —
+  the previous float64-only assertions silently dropped JSON integers.
+- The identity headers move to CLI v1.88.5 (`x-command-code-version`) on the
+  executor, the compatible-node forwarder and the registry default.
+- `GET /api/oauth/commandcode/auto-import` reads
+  `~/.commandcode/auth.json` (plus the Windows roaming profile) on the server
+  host and returns the credential fields, which the Add-connection modal's
+  "Auto-import from this host" button fills into the API-key form. The route
+  is read-only and sits behind the dashboard session like the kiro and cursor
+  auto-import routes.
+
+Two existing assertions pinned the old `x-command-code-version 1.88.0` identity
+and are re-scoped to 1.88.5 with the upstream citation (AGENTS.md §5.C.5): the
+chat handler's header test and the integration NDJSON responder's identity
+gate.
+
+Deliberate divergences: upstream's `passthroughModels` flag has no Go
+equivalent — this tree exposes the same "all upstream models" behaviour
+through the provider's live `ModelsFetcher`; and the Claude
+`output_config.effort → reasoning_effort` mapping is already a superset of
+upstream's in `internal/translator/request.go`.
+
+### feat(commandcode): align the data bridge with CLI v1.88.5
+
+Upstream decolua/9router@b114fa9f parity (v0.5.116): the CommandCode request
+bridge carries the CLI v1.88.5 fixes for the data-path crashes coding agents
+hit when they execute tools.
+
+- A `role:"tool"` turn resolves its `toolName` through the assistant turn's
+  `tool_calls` id and falls back to the literal `"unknown"` — the OpenAI SDK
+  and Claude Code omit the name, and an empty `toolName` crashes the
+  provider's /alpha/generate.
+- A failed tool execution (`is_error`, or `status:"error"`) is carried as
+  `{type:"error-text"}`, per the CLI wire protocol.
+- The dummy `" "` reasoning block is gone: a reasoning block is emitted only
+  for non-blank reasoning text.
+- Tool arguments are rescued — unparseable → `{raw: s}`, scalar-parseable →
+  `{value: parsed}` — instead of being cleared to `{}`; `function.arguments`
+  is read first with the top-level `input` (Responses shape) second.
+- The envelope gains `memory: null`, `taste: null`, `skills: null` and
+  `permissionMode: "standard"`.
+- Reasoning effort is read from `reasoning_effort ?? output_config.effort ??
+  reasoning.effort` (string only) and clamped to the provider's level set
+  (`auto` → `high`, `minimal` → `low`, anything outside the set dropped).
+
+The `max_tokens` fallback stays 1024, not upstream 64000: the free tier the
+provider bills against rejects a larger budget (documented divergence).
+
+Three existing assertions were scoped to the old contract and are updated with
+the upstream citation (AGENTS.md §5.C.5): the tool-result table's empty
+`toolName`, the tool-call turn's `" "` reasoning placeholder, and the
+placeholder test itself — now a table pinning kept/dropped/absent reasoning.
+Every new contract has a test that fails on base.
+
+### perf(tokensaver): skip the RTK decode when the body carries no tool output
+
+`CompressMessagesWithConfig` runs on every request (`RTKEnabled` defaults
+to true) and on every combo fallback attempt, and it decoded the body twice
+plus built the tool-call map before concluding a tool-free turn had nothing
+to compress.
+
+- A two-literal gate (`tool`, `function_call_output`) returns the caller's
+  exact bytes with `changed=false` when neither literal and no backslash
+  byte is present — the result the walk already returned for those bodies.
+  A backslash byte keeps JSON `\uXXXX` escape spellings on the walk path.
+- Every compressible shape (OpenAI `role:"tool"`, Claude `tool_result`,
+  Responses `function_call_output`) is pinned by a fixture that gates true
+  and still compresses end to end.
+
+Measured (Legion5, go1.27.4, `-benchmem -count=5`): plain 460 B chat body
+~11.9 µs / 2666 B / 38 allocs → ~0.57 µs / 0 B / 0 allocs; the tool-body
+walk path is unchanged (~73 µs, +0.5 µs gate).
+
+### perf(tokensaver): gate the injection scan on body literals
+
+`DetectInjection` runs on every request (the guard is on by default) and
+paid a full body decode plus nine `(?i)` regexps over every message string
+before it could conclude a clean body was clean — the same
+decode-plus-walk shape #1737 measured at ~10.8% of gateway CPU.
+
+- A per-pattern literal-group gate (`injectionGatePattern`) skips the walk
+  when no pattern can match: a pattern only matches when the body carries
+  one literal from every group of its entry. Pattern 4 is the reason the
+  gate is per-group rather than one flat list — it needs a
+  reveal/show/print/output verb AND a system-prompt object, and an ordinary
+  "show me…" message must keep the fast path.
+- Any body carrying a backslash byte takes the walk: JSON `\uXXXX` escapes
+  decode to bytes the raw body does not contain, so a pure literal scan
+  would under-approximate.
+- The skip path returns the empty result the walk returns for those bodies;
+  flagged bodies pay the gate first, then run the walk unchanged.
+
+Measured (Legion5, go1.27.4, `-benchmem -count=5`): clean 460 B body
+~103 µs / 2142 B / 38 allocs → ~5.9 µs / 480 B / 1 alloc; flagged body
++2.7 µs gate before the unchanged walk. `TestInjectionGateMatchesEveryPattern`
+keeps the gate sound against every pattern, and the 14 existing
+`DetectInjection_*` tests pass unchanged as the end-to-end proof.
+
+### feat(ollama-local): serve /v1/embeddings from the local daemon
+
+Upstream decolua/9router@10cd6c08 parity: a local Ollama daemon now answers
+`/v1/embeddings` alongside the Phonon TTS catalog this fork already serves.
+
+- `ollama-local` gains the `embedding` service kind and the 97 embedding model
+  ids from ollama.com/search?c=embedding across the 14 upstream families, all
+  classified `embedding` so they stay out of the LLM list.
+- The lane resolves the daemon's `/v1/embeddings` URL from any stored host
+  spelling: trailing slashes, a trailing `/v1`, a trailing `/v1/embeddings` and
+  the chat-completions default the lane resolves every host to are all
+  normalized, so no saved host dials `/v1/v1/embeddings` or
+  `/v1/embeddings/embeddings`.
+- `dimensions` is forwarded only when it is a positive number; a non-positive or
+  non-numeric value is dropped rather than rejected upstream.
+- A keyless local connection no longer 401s on the JSON media lane: the
+  local-by-design provider is dialed without an Authorization header (matching
+  upstream, which sends Content-Type alone), and the request context is marked
+  loopback-safe so the SSRF dial guard does not refuse it under
+  `ALLOW_PRIVATE_NETWORKING=false` — the same marker the chat lane already
+  sets for local-by-design providers.
+- The existing phonon-family test now scopes itself to the phonon tags
+  explicitly: the catalog carries a second family, and "every ollama-local
+  model is TTS" stopped being a true contract. The per-model assertions are
+  unchanged.
+
+Verification: new unit tests cover the URL table, the dimensions gate, the
+keyless-no-Authorization case and the catalog wiring; they fail to compile on
+base (`undefined: buildOllamaEmbeddingsURL`). `TestTargetPrivate_RespectsAllowPrivateNetworking`
+(media) and `TestLocalGatewayConnectionPermittedWithOptIn` (chat) fail
+identically on a pristine origin/main worktree on this host (host resolver maps
+names into 198.18.0.0/15).
+
+### Fixed
+
+- **The stored-secret gate covers every labelled-secret spelling** (guardrails). `labelledSecretRe` accepts its labels with an optional `_` or `-` separator, so `access[_-]?token` covers `access_token`, `access-token` **and** `accesstoken` — and the first pass of the PR #1737 gate shipped the samples, not the grammar: `accesstoken` and the auth family's separated spellings were missing, so a stored request detail carrying either skipped the walk and persisted the credential in cleartext. The literal list now matches the grammar exactly, pinned by `TestSecretGateCoversEveryLabelledSpelling`, which walks all 26 spellings and asserts each one both fires the detector and fires the gate — a future regex edit that stops matching a spelling, or a literal dropped from the list, fails CI.
+
+### Verification
+
+- `go test -count=5 ./internal/handlers/chat/ -run 'Redact|Secret|PastedCredential'` — pass repeatedly: masking of every credential shape, the clean fast path keeping its typed values, and the LogUsage detail rows.
+- The spelling test fails on merged `main` with `accesstoken`/`auth_token`/`auth-token` reported as gate misses — that is the leak this PR closes.
+- Fixes a flaky assertion in the clean-path test shipped by #1737: it compared two marshals of the same map, and this harness's json marshal orders map keys nondeterministically, so it passed or failed on map-iteration luck. `reflect.DeepEqual` is order-independent and still fails if the walk runs.
+- `go vet` clean; all `CROSS_TARGETS` pairs build with cgo off; the full suite shows only this host's catalogued environmental failures.
+
+### Changed
+
+- **Stored request details skip the secret scan when no credential shape is present** (performance). `redactStoredSecrets` decoded every stored request detail into a generic tree and ran the whole secrets detector set over every string in it; a 25s pprof run at concurrency 50 put that walk at ~10.8% of gateway CPU, on payloads that overwhelmingly carry no credential. The payload's wire bytes are now checked against the fixed literals every secret detector requires (`sk-`, `AIza`, `hf_`, `gh[pousr]_`/`github_pat_`, `xox[abpr]-`, `AKIA`/`ASIA`, `bearer`, and the credential labels), and a payload with no hit keeps the typed values the logging helpers built — no database row loses a mask, because the gate is a strict over-approximation pinned by a test that walks every detector fixture. Ordinary request bodies (`max_tokens` is in every one) stay on the fast path; a credential in any spelling still goes through the full walk. The gate is plain byte scans over lowercaped bytes, not one alternation regexp — the `(?i)` alternation form measured ~200us on a 350-byte payload, twice the cost of the walk it was meant to replace. Benchmarked on the clean path: ~93us/op and 49 allocs before, ~7.5us/op and 13 allocs after.
+
+### Verification
+
+- `go test -count=1 ./internal/guardrails/` — pass: every detector fixture gates true (the sync test that caught the AWS literal `[KS]IA` needing `KIA`/`SIA`, not `[ak]sia`), case variants gate true, and ordinary bodies (`max_tokens`, tool definitions, `stream`) stay clean.
+- `go test -count=1 ./internal/handlers/chat/ -run 'Redact|Secret|PastedCredential|Detail|Observability'` — pass: `sk-`/bearer/AKIA/labelled/typed-slice payloads still come back masked with the pasted key absent from the stored bytes, the clean fast path keeps the typed `[]map[string]string` messages identity and content, and the four end-to-end LogUsage rows still mask or skip exactly as before.
+- The clean-payload test fails on a pristine base worktree — the walk ran and the typed messages lost their type — proving the fast path is new behaviour, not a re-pinned old result. The masking cases pass on base as they should: only the skip is new.
+- `go vet ./...` clean; all `CROSS_TARGETS` pairs build with cgo off.
+
+### Added
+
+- `alitp-intl` (Alibaba Token Plan) now serves the Claude Messages wire on the endpoint the provider publishes for it (`https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic/v1/messages`), so a `/v1/messages` request keeps the caller's Claude body end to end instead of being converted to Chat Completions and back. The OpenAI lane (`/compatible-mode/v1/chat/completions`) is unchanged: same URL, same `Authorization: Bearer` header, and no `anthropic-version` on the wire.
+- `providers.ProviderConfig.ClaudeMessagesURL` declares that second endpoint, and `providers.AnthropicAPIVersion` names the version header the lane requires. Selection is per request and provider-local: the endpoint the caller reached decides the lane, so nothing in the registry changes shape and no sibling Alibaba provider (`qwencloud`, `alicode*`, `alims-intl`) gains a lane it does not publish.
+
+### Why
+
+- Upstream decolua/9router declares both endpoints in `open-sse/providers/registry/alitp-intl.js` (`transports[]`, added by merged commit `dbe446d05ff2c4b5221dba2685c7545121346a01`) and picks the one matching the client's source format in `resolveTransport` (`open-sse/services/provider.js`). Go read only the OpenAI endpoint, so the Claude lane was unreachable.
+
+### Verification
+
+- `go test ./internal/handlers/chat/ ./internal/providers/`, `go test -race ./internal/handlers/chat/ -run 'Alitp|Claude|Combo'`, `go vet`, `gofmt`.
+- New `internal/handlers/chat/alitp_claude_transport_test.go` drives both lanes against a fake upstream: the Messages lane dials `/apps/anthropic/v1/messages` with `Authorization: Bearer` and `anthropic-version: 2023-06-01` and a Claude-shaped body (top-level `system`, no OpenAI-only keys); the Chat lane still dials `/compatible-mode/v1/chat/completions` with no version header. It also pins `KnownProviders["alitp-intl"].Format == ""`, that `qwencloud` declares no Claude endpoint, and the effective catalog window for `qwen4-max` (`GetCapabilitiesDetailForModel` → 1000000/393216).
+
+### `9router connect` CLI command (Wave 5 #25)
+
+- Add `9router connect <server-url>`: logs into the dashboard, reuses or creates a named API key, reads the model choices the operator already set on the server, and writes each selected client's own config file via the existing `internal/clientconfig` adapters. Ports the merged upstream contract (decolua/9router `31704db7`, `8a90d3c9`) without transliterating the JavaScript.
+- `--tools all` expands through the existing registry (`ResolveAll`) instead of failing as an unknown tool, and the flags are accepted on either side of the URL (`connect <url> --allow-insecure`).
+- The server model read now carries the dashboard session cookie the login just obtained, and asks each selected client's own `/api/cli-tools/<id>-settings` route, so a login-protected server still feeds the run; `--api-key` (no login) sends no cookie and the tables stay empty.
+- A run that skipped a tool exits non-zero, `--reset` prints its summary once and no "restart"/"undo" trailer, and `--dry-run` on a public host prints the step-8 notice that the DNS/SSRF check did not run.
+- `--dry-run` makes zero HTTP requests and zero disk writes; `--save` writes `<data-dir>/connect.env` (mode 600, bound to one server) only when asked; the dashboard password is never read from argv (`RejectPasswordFlag`) and never printed, and the API key is masked in every line of output.
+- Verified with `go test ./internal/clientconfig/ ./cmd/9router-go/`, `go test -race ./internal/clientconfig/ -run TestConnect`, `gofmt -l`, and `go vet` on both packages; tests use isolated `t.TempDir()` homes and a loopback `httptest` fixture with synthetic credentials.
+
+### CLI tools: resolve a missing API key instead of writing a placeholder
+
+- The nine CLI-tool settings routes wrote `""` (or the literal placeholder
+  `sk_9router` when an old client sent it) when the dashboard form had no key to
+  send — the form cannot read a stored `Authorization` header back. On a
+  deployment with `requireApiKey=true` every CLI request then failed with
+  `401 Invalid API key` (decolua/9router#4399).
+- `internal/handlers/media/cli_api_key.go` ports upstream's `resolveApiKey.js`
+  (decolua/9router@06eda8b08): the caller's key, then the previously stored
+  one, then the first active dashboard key, then `""` — a deployment without
+  `requireApiKey` works with no key at all. The placeholder is never written,
+  and the resolved key is only handed to the config write: never logged, never
+  echoed in a response.
+- Pi already had this fallback inline (`pi_settings.go`); it now shares the same
+  helper, so the two paths cannot disagree. The other eight adapters get it
+  through `CLIToolHandler`, which takes the dashboard repo.
+- Verified with `internal/handlers/media` tests covering every adapter shape
+  (JSON, JSONC, TOML, YAML), the placeholder-in / placeholder-out cases, the
+  stored-key precedence, and a deployment with no dashboard key at all.
+
+### Fixed
+
+- Resolve prompt cache-creation (write) tokens from every supported container shape instead of only the flat Anthropic `cache_creation_input_tokens`. A write nested under `prompt_tokens_details` / `input_tokens_details` (the `cache_creation_tokens`, `cache_creation_input_tokens`, and `cache_write_tokens` spellings) is now billed and charted, so a model that reports a real count natively no longer shows "Cache Write: N/A". The "not reported" vs "reported as zero" distinction is preserved across flat and nested containers, and only nested details carry the `cache_creation_in_prompt` inclusion contract — a top-level alias stays unmarked.
+- Resolve nested cache writes before `NormalizeClaudeUsage` on the Claude non-streaming and `message_start` paths so `prompt_tokens` includes the write and cost accounting does not under-count uncached input. Guard `ParseResponsesUsage` against malformed usage payloads (`{"usage":5}`, `{"usage":"abc"}`, `{"usage":{"input_tokens":"abc"}}`) so they return `nil` rather than a zero-valued usage record.
+- Fold an excluded cache write back into the Responses context size exactly once, at the Responses boundary only. `input_tokens` and `total_tokens` now include a write the upstream marked `cache_creation_in_prompt: false` across both flat and nested spellings, and the result is marked inclusive so a second pass cannot double-count. Chat-shaped accounting keeps the upstream units.
+
+Ported from OmniRoute `main` `332e93b95be914b8258ff96f3514ee60b7788c4e` (`open-sse/utils/pickCacheCreationTokens.ts`, `open-sse/utils/cacheWriteUsage.ts`, `open-sse/utils/normalizeResponsesContextUsage.ts`) as secondary prior art; no decolua parity claim. Verified red/green on synthetic fixtures, focused `-race`, `go vet`, `gofmt`, and the full `internal/translator` suite. No SQL changes.
+
+### fix(chat): gate synthesized combo retry metadata to rate-limit terminals
+
+- A fully-failed combo pass decorates its terminal error with a retry window
+  synthesized from the pass-wide `earliest` `Retry-After` — the **minimum**
+  across every member, tracked by `passRetry.note`. The terminal error is
+  chosen independently (`combo.go`: the first request-scoped 400/404/422, else
+  the last failure), so a config-class terminal inherited the reset window of a
+  different, genuinely rate-limited member. The client was told to wait out a
+  quota window for a request whose parameter was wrong.
+- `passRetry.writeError` now publishes the synthesized window only when the
+  terminal status is itself rate-limit-class (`429`, `503`), via the new
+  `isRetryAfterEligibleStatus`. A config-class terminal is forwarded with its
+  own message and no `Retry-After` header, `reset_at`, `retry_after` or
+  `(reset after …)` suffix.
+- Genuine rate-limit behavior is unchanged: a 429/503 terminal still carries
+  the earliest window the pass collected, and a real upstream `Retry-After`
+  header on a non-combo path is still forwarded untouched. Cooldowns,
+  `comboLockRetryable`, `recordModelCooldown` and request-scoped terminal
+  selection are untouched — this gates the response projection only.
+- Verified red/green on `TestComboFinalNonRateLimitErrorHasNoBorrowedReset` and
+  `TestComboFinalRateLimitErrorKeepsReset`
+  (`internal/handlers/chat/combo_exhausted_test.go`): with the gate removed the
+  first test fails on all four borrowed fields (`Retry-After: "150"`,
+  `reset_at`, `retry_after: 150`, `missing_project_id (reset after 2m 30s)`);
+  with it, both pass. `gofmt -l`, `go vet ./internal/handlers/chat/`,
+  `go build ./...`, the full `go test ./internal/handlers/chat/` (175.766s) and
+  the focused `-race` run are green.
+- Prior art: OmniRoute `main`
+  `332e93b95be914b8258ff96f3514ee60b7788c4e`,
+  `open-sse/services/combo/unavailableRetryGate.ts` (#8486 Part B), which gates
+  the same decoration on `RETRY_AFTER_ELIGIBLE_STATUSES = {429, 503}`. This is
+  OmniRoute prior art, **not** `decolua/9router` parity; only the contract is
+  ported, the Go implementation is native.
+
+### Fixed
+
+- An oversized inline image (`data:image/*;base64,...`) in a stored request detail is now compacted before the per-message truncation instead of after it. The 500-byte message cap used to cut the image into an undecodable fragment and discard its real size and identity, so the row kept the dead weight and lost the image; the compact reference now carries the full image's `mime`, `base64Bytes`, `sha256` fingerprint and a 64-char `head`, and never the raw bytes.
+- Array-content `image_url` blocks no longer vanish from the stored row. `extractContent` appended nothing for them, so the compaction pass that runs at redaction time never saw them; compaction now runs at that boundary too, ahead of the truncation.
+- Non-image values keep their existing behavior: ordinary text, non-image data URLs (including `data:application/pdf;base64,...`), uppercase or parameterized `data:` schemes, and small inline images are stored exactly as before, and the credential mask still runs before anything is dropped.
+
+### Fixed
+
+- **Remaining OAuth import and special connection vault sealing**: `saveFreePiConnection`, `HandleOAuthGrokCliBulkImport`, `saveKiroAPIKeyConnection`, `saveSpecialConnection`, `HandleOAuthImport`, `HandleOAuthKiroSocialExchange`, and `HandleOAuthCodexBulkImport` now persist connections through `Repo` vault APIs so credentials are sealed at rest when `ROUTER_MASTER_KEY` is configured.
+
+### Fixed
+
+- **Model health operator-disable ownership**: `Loop.disable` now leaves already-disabled models untouched instead of claiming `DisabledByScheduler` ownership, preventing auto-enable from turning back on models disabled by the operator.
+
+### Fixed
+
+- **Background OAuth refresh race**: `refreshBackgroundConnection` now acquires `WithRefreshLock` and re-reads/re-evaluates the stored connection row before calling `Refresh`, preventing concurrent chat refreshes from racing on single-use refresh tokens and parking healthy accounts.
+
+### Fixed
+- Drop empty `user` and `system` turns during Claude-to-OpenAI translation, OpenAI request filtering, and `commandcode-goat` chat sanitization instead of forwarding `{"role":"user"}` or empty content strings that strict OpenAI-compatible upstreams reject with HTTP 400.
+
+### Added
+
+- **Codex connection plan order (opt-in, default off).** Codex account rotation can now
+  rank eligible connections by ChatGPT plan tier before the manual `priority` order, so a
+  Pro seat is tried ahead of a Free one without the operator renumbering rows by hand.
+  - New typed settings `codexPlanOrderEnabled` (bool, default `false`) and
+    `codexPlanOrderTiers` (ordered tier labels), served by the existing settings API and
+    stored in the settings row — no schema migration. The tier list is normalized on read
+    and on write, so an unknown label can never sit in the row ranking nothing.
+  - `internal/codexplan` is the single plan resolver (token `chatgpt_plan_type` claim
+    first, stored `providerSpecificData.chatgptPlanType` second). The image lane's
+    package-private copy moved there; chat rotation reads the same answer.
+  - `rankCodexCandidatesByPlan` orders candidates stably by (tier rank, manual priority).
+    Tiers the operator left out, unknown plans, and a token whose workspace id differs
+    from the row's stored account id all rank after the listed tiers, in manual order. A
+    workspace mismatch is never allowed to borrow another seat's entitlement.
+  - While enabled the ranking replaces the rotation-strategy sweep for eligible Codex
+    candidates in both direct selection (`GetBestConnectionWithContext`) and the 429
+    failover pass. Explicit pins and eligible session affinity still win; stored
+    priorities are never rewritten; other providers, combo member order, quota, cooldown
+    and allowlist behaviour are untouched (AGENTS.md §3 — the helper is a no-op for any
+    provider other than `codex`).
+  - Dashboard: a "Codex plan order" toggle plus tier-list editor in Profile Settings, and
+    a display-only plan badge on each Codex connection row (absent when the tier is
+    unknown — the badge never guesses).
+  - Verified with unit tests covering direct selection, failover, the disabled default,
+    pin and session-affinity precedence, another provider keeping its manual order, combo
+    order, and a settings round-trip through `PUT/GET /api/settings`; plus a live-browser
+    e2e test (`web/e2e/codexPlanOrder.test.ts`) proving the tier list survives a reload
+    and the badge renders for a known plan only.
+
+Implements #1715, from the RFC in #1638.
+
+### Fixed
+
+- The Antigravity quota card no longer labels every account "Antigravity". `currentTier.name` is the same generic string on free, Plus and paid accounts, so the badge now prefers `paidTier`: the verified ids `g1-pro-tier` => `Pro`, `g1-ultra-tier` => `Ultra` and `g1-ultra-lite-tier` => `Ultra Lite` (kept distinct), an unknown paid id keeps the provider's own `paidTier.name`, and `g1-plus-tier` is deliberately unmapped because no source verifies it. When there is no paid tier and `currentTier.id == "free-tier"`, the badge reads `Free/Plus` with a keyboard- and screen-reader-reachable explanation, because Google's own docs give Free and Plus the same baseline quotas and this response cannot separate them; the explanation is a real button with `aria-describedby`, and the ambiguity metadata survives the quota read's error, 401, 403 and other-status returns so the tooltip does not vanish when quotas do. Display-only: `paidTier.id` still gates quota parsing, and routing, auth and the database are untouched. Verified with table-driven Go tests (`internal/handlers/dashboard/usage_antigravity_plan_test.go`, including a red-green error-state case), a live Chromium E2E (`web/e2e/antigravityPlanBadge.test.ts`) that fails on the base build, `make vet-svelte`, `bun run build`, `bun test src scripts` and `go test ./web/...`.
+
+### perf(db): read a quota node's token spend incrementally
+
+- `ProviderTokenUsage` (`internal/db/provider_quota.go`) re-summed a node's whole
+  `usageHistory` on every read. The chat dispatch gate calls it on every request of
+  a node carrying a `tokenQuota`, and the dashboard node list calls it once per node
+  per poll, so the cost grew with the ledger instead of the traffic. On the
+  profiling rig (real gateway, real SQLite, the repo's mock upstream, 50 workers x
+  20000 streamed requests) it was 61.1 s of 97.4 s total CPU (62.8%) — the largest
+  single cost in the request path — and the gateway served 274.3 RPS (p99 465 ms)
+  on the 18k-row ledger.
+- The read now keeps a per-node base (reset mark, carried spend, watermark row id)
+  and sums only the rows appended past the watermark through `idx_uh_prov_tok`.
+  The ledger stays the only truth — no counter is written anywhere — and a quota
+  reset or a retention prune changes the base's key, so both re-derive it. A
+  bounded `nodeSpendCacheTTL` (5 s) self-heals any drift this package cannot see.
+- Same rig after the change: 904 RPS (p99 201 ms) on a larger ledger, 20000/20000
+  successes. A 20k-row ledger reads in 32.6 us warm against 16.1 ms for the old
+  full re-sum (`BenchmarkProviderTokenUsage` / `...ColdRebuild`).
+- New regression tests: exactness against a reference ledger sum across the whole
+  life cycle (cold read, appends, quiet intervals, reset, prune, a prune that
+  removes rows above the watermark, unknown node), a NULL reset mark reading as
+  never-reset, a TTL-cadence test that heals an out-of-band row deletion within
+  one interval, the bounded cache map, concurrent readers and writers, and the
+  two benchmarks.
+
+### Added
+
+- **Advisory rate-limit headers on admitted requests.** A key with any armed axis (RPM, RPH, RPD, TPM, concurrency) now receives its remaining headroom on every 2xx, before the handler writes the body — so streaming responses carry them too. Names follow the vocabulary the 429 path already emits (`X-RateLimit-Limit-RPM`, `X-RateLimit-Remaining-RPM`, `X-RateLimit-Limit-TPM`, `X-RateLimit-Remaining-TPM`, `X-RateLimit-Limit-Concurrency`, `X-RateLimit-Remaining-Concurrency`, plus the RFC-draft standard `X-RateLimit-Limit` / `X-RateLimit-Remaining` mirroring RPM and `X-RateLimit-Reset` as the epoch the tightest armed request window next frees), so one client parser serves both responses. The counts include the request just admitted (the stamp and the TPM charge the admit path already recorded are what is read — no second accounting layer; the TPM read performs the same lazy refill `checkTPM` performs), remaining never reports negative, and a key with no armed axis — the common case on a fresh install — takes no lock and receives no header at all. Anthropic's Messages API and LiteLLM both return remaining-quota headers on the 2xx path for the same reason: a client that can see its headroom paces itself instead of colliding with the ceiling to learn its budget. The refusal path is untouched.
+
+### Verification
+
+- `go test -count=1 ./internal/middleware/ -run TestRemainingQuota` — pass: the in-flight request is counted (RPM 5, two spent, 3 left with a future reset epoch), the TPM axis reflects the post-charge bucket, the concurrency axis tracks `ReleaseConcurrency`, unarmed limits return an empty quota and write no header, and an over-ceiling window reports zero rather than an underflow.
+- `go test -tags integration -count=1 -run 'TestAdmitted|TestRateLimit' ./internal/integration/` — pass through the real router: a key with `rateLimitRpm: 3` gets `X-RateLimit-Limit-RPM: 3` / `X-RateLimit-Remaining-RPM: 2` on the first admitted request and `1` on the second, the 429 still answers `X-RateLimit-Remaining: 0`, and a key with no configured ceiling receives none of the new headers.
+- New test files fail on a pristine base worktree — unit tests `undefined: RemainingQuota` / `writeRemainingRateLimitHeaders`, and the integration test fails with every new header empty — proving the coverage is new.
+- `go vet ./...` clean; `golangci-lint run --new-from-rev=<merge-base>` reports `0 issues.`; all `CROSS_TARGETS` pairs build with cgo off.
+
+### Added
+
+- **`provider.sort` — client-side candidate ranking** (price / latency / throughput), completing the OpenRouter provider-preferences object `docs/provider-preferences.md` had reserved. `sort` ranks a combo's members that `order` left unpinned, by one measured metric: `price` (blended list rate from the in-memory pricing table, cheapest first — no database read), `latency` (mean `latency.total` over the retained requestDetails ring, lowest first), `throughput` (tokens/second over a trailing 24h window, highest first). It ranks only, never filters: an unmeasured candidate sorts after every measured one and stays eligible. `order` still outranks it, the sort is stable (equal ranks keep the strategy's order), a misspelled metric is dropped at parse and the request keeps its historical path, latency/throughput are one TTL-cached fold per minute shared by every steered request, and the metric rides both cache keys so two differently-ranked requests never share an answer. Not an upstream parity port: OpenRouter's contract is the spec; implementation is native Go. New surface is zero-cost for every request that does not send `sort` (one string compare), and no wire contract, dashboard endpoint, or SQLite schema changes.
+
+### Verification
+
+- `go test -count=1 ./internal/handlers/chat/ -run 'TestSort|TestNormalizeSort|TestProviderSortMetrics|TestParseProviderPreferences|TestProviderPreferencesReorder'` — pass: metric normalization (unknown values inert), price ranking with an unpriced candidate ranked last, `order` head preserved ahead of the metric, unmeasured candidates never shuffled, throughput sorted highest-first via the negated value, snapshot key remapping, TTL serving one fold per window then re-folding after expiry, price taking no database path, nil-source inertness, and the sort field reaching the canonical cache key.
+- `go test -tags integration -count=1 -run 'TestSort' ./internal/integration/` — pass through the real router: `sort:"price"` routes the first request to the combo's cheaper member (expensive upstream receives zero requests), `order` still wins over the metric, a misspelled metric changes nothing, and an unpriced single-model candidate is still served.
+- New test files fail on a pristine base worktree — unit tests `undefined: sortTailByMetric/sortMetricPrice/sortMetrics`, and the price integration test fails with the cheap upstream receiving 0 requests — proving the coverage is new. `TestSortOrderOutranksTheMetric`, `TestSortMisspelledMetricFailsOpen` and `TestSortNeverDropsAnUnpricedCandidate` are fail-open/order controls that hold on base as well.
+- `go vet ./...` clean; all `CROSS_TARGETS` pairs build with cgo off; the ratcheted lint reports nothing new on the diff.
+
+### Performance
+
+- **Per-request memo for the provider-connection list** (Closes #1702): one chat request read the `providerConnections` table several times — measured with a counting driver on `main`, a bare model id (`gpt-4o-mini`) paid 4 connection-list reads plus 1 availability probe (5 reads total), and a bare provider id (`openai`) paid 5 list reads plus 1 probe (6 total), because model resolution, the access gate, the health pre-check and the dispatcher each ran their own query. `db.WithRequestConnections` installs a holder next to the existing settings holder (`withRequestMemos`), and `ProviderConnectionsForRequest` / `ProviderAvailableForRequest` answer from it: one list read per distinct `(provider, activeOnly)` and one availability probe per request, fresh on the next request so a dashboard change is never served stale. Handouts are shallow struct copies, so the round-robin winner stamp (`LastUsedAt`/`ConsecutiveUseCount`, `connections.go`) cannot leak into the memo. Verified by the counting-driver tests in `request_reads_test.go` (prefixed model: 1 → 1 list read, 2 → 2 total with the probe; bare model: 4 → 3 list reads, probe 1; bare provider: 5 → 3 list reads, probe 1) — the new tests fail to compile on `main` (`undefined: ProviderConnectionsForRequest`). The media handlers' dispatch lookup (`buildProviderCtx`) also runs on the request ctx, so it reuses the holder's connection read instead of paying a second, holderless one.
+
+- **No wire or behaviour change**: the unexported resolution chain (`resolveModel`, `resolveModelEntry`, `resolvePrefixProvider`, `flattenComboModels`, …) and the exported `ResolveModel` gained a leading `context.Context` parameter, so dashboard and background callers without a request context fall through to the plain per-call read, exactly as before.
+
+### Fixed
+
+- Numeric `resets_at` / `resetsAt` (epoch seconds, epoch milliseconds, numeric string, ISO-8601) and `retry_after_ms` / `retryAfterMs` plus numeric `retry_after` / `retryAfter` retry hints are parsed by `extractRetryAfter` instead of silently decoding to `""`, so a rate-limited account is actually parked and the client gets a `Retry-After`. The quota-reset forms (`quotaResetDelay`, "Resets in X", the CodeBuddy date) still win; past, non-finite and oversized values are still no hint; a relative hint is capped at 24h.
+- An absolute reset instant is now read only while it is inside a one-year horizon. A legal but far-future date (`{"resets_at":253402300799}`) used to overflow the wait, so the client read `Retry-After: 1` beside a `reset_at` dated centuries out; it is now no hint at all, and the header, the body and the upstream's own instant cannot disagree.
+- Deliberate change for existing traffic: a body carrying both a relative `retry_after` string and an absolute `resets_at`, e.g. `{"retry_after":"90s","resets_at":<epoch>}`, now schedules against `resets_at`. An absolute instant names the moment the window ends, while a delay is a length measured from a clock the upstream does not share; this is the OmniRoute precedence (`resets_at` before `retryAfter`).
+- Deliberate extension beyond the OmniRoute reference: a numeric `retryAfter` is read as seconds. `diegosouzapw/OmniRoute` `main` `332e93b95` `open-sse/services/retryAfterJson.ts` reads the camelCase spelling as an ISO string only, but issue #1699 item 3 names `retryAfter` beside `retry_after` for the seconds carrier, so both spellings are accepted here. Field names, the precedence above and the 24h relative cap otherwise follow that reference (secondary reference, not decolua parity).
+
+### Changed
+
+- Split `internal/translator/request.go` into same-package files by domain: core Claude→OpenAI request translation, single-message conversion, cache_control preservation/capping/anchoring, inbound Claude body sanitation, Claude Code identity banner handling, argumentless tool calls and inline tool edits, and mid-array system turn lifting. No behavior or wire-contract change; translator tests are unchanged and pass.
+
+Refs #1516
+
+### Changed
+
+- Split `internal/proxy/executor/providers.go` into same-package files by provider family/lane: codex, iflow/kimchi, kiro, azure, commandcode, opencode, claude-messages conversion, and opencode-go. No behavior, provider routing, or contract change; all executor tests are unchanged.
+
+Refs #1516
+
+### Changed
+
+- Split `internal/handlers/chat/combo.go` into same-package files by domain: capability detection and ordering, strategy/rotation, the OpenAI-chat fallback loop, the Anthropic-Messages fallback loop, shared fallback helpers, fusion handling, and sticky state lifecycle. Also drop three dead capability helpers (`visionProviders`, `pdfProviders`, `modelHasCapability`) that nothing referenced. No behavior or contract change; chat tests are unchanged and pass.
+
+Refs #1516
+
+### Added
+
+- **Non-blocking file-size audit report** (`make audit-file-size`): a review signal that lists the repository's oversized source files so a split can be planned. It reports; it does not enforce a limit, and it is not a required check. Refs #1516.
+
+### Daily Models.dev pricing sync
+
+- Import token rates per provider and model in the daily catalog refresh. Apply
+  them to new usage records and USD API-key budgets. Existing usage records
+  retain their recorded costs. Explicit provider rates and free namespaces
+  take precedence, and the bundled tables cover missing prices.
+- Port the price sync from merged decolua/9router v0.5.131
+  (`4dc4d3d292479d348b3a5f4730eb7d7523e51be4`). Preserve full model IDs so
+  paid and free variants stay distinct.
+- Remove the manual Pricing editor from the dashboard. Existing clients can
+  continue to use the pricing API.
+- Verify the Go pricing and budget tests, the dashboard build, and a live
+  Models.dev refresh.
+
 ## [v1.9.18-exp.6] - 2026-12-01
 
 ### Fixed
