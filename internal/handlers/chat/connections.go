@@ -282,7 +282,6 @@ func connRotationStrategy(settings *db.SettingsData, provider string) db.Provide
 			strat.StickyLimit = settings.StickyRoundRobinLimit
 		}
 	}
-	strat.RotateStrategy = savedQuotaSortMode(strat.RotateStrategy)
 	return strat
 }
 
@@ -539,7 +538,7 @@ func (h *ChatHandler) getBestConnectionWithContext(ctx context.Context, provider
 			// affinity already ran above, so they still win.
 			ranked, planOrdered := h.rankCodexCandidatesByPlan(provider, connections, settings)
 			connections = ranked
-			if (!planOrdered || isQuotaSortMode(strat.RotateStrategy)) && len(connections) > 1 && hasStrat {
+			if (!planOrdered || IsQuotaSortMode(strat.RotateStrategy)) && len(connections) > 1 && hasStrat {
 				effectiveStrat := strat
 				if sessionID != "" && affinityEligible {
 					effectiveStrat.StickyLimit = 1
@@ -1544,7 +1543,7 @@ func (h *ChatHandler) applyConnectionStrategy(conns []*models.ProviderConnection
 		return conns
 	}
 
-	if isQuotaSortMode(strat.RotateStrategy) {
+	if IsQuotaSortMode(strat.RotateStrategy) {
 		ordered := slices.Clone(conns)
 		SortConnectionsByQuota(ordered, strat.RotateStrategy, time.Now())
 		return ordered

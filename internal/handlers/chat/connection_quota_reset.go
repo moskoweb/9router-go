@@ -10,8 +10,10 @@ import (
 )
 
 type connectionResetWindow struct {
-	resetAt   time.Time
-	exhausted bool
+	resetAt     time.Time
+	exhausted   bool
+	fraction    float64
+	hasFraction bool
 }
 
 type connectionQuotaSnapshot struct {
@@ -26,26 +28,30 @@ var routingQuotaSnapshots = struct {
 	byConnection map[string]connectionQuotaSnapshot
 }{byConnection: make(map[string]connectionQuotaSnapshot)}
 
-func (s *connectionQuotaSnapshot) observe(name string, resetAt time.Time, exhausted bool) {
+func (s *connectionQuotaSnapshot) observe(quota QuotaWindow, exhausted bool) {
 	var slot *connectionResetWindow
-	if IsSessionQuotaWindow(name) {
+	if IsSessionQuotaWindow(quota.Name) {
 		slot = &s.session
-	} else if IsWeeklyQuotaWindow(name) {
+	} else if IsWeeklyQuotaWindow(quota.Name) {
 		slot = &s.weekly
 	} else {
 		return
 	}
-	if !resetAt.After(s.at) {
+	if quota.Unlimited || quota.ResetAt == nil || !quota.ResetAt.After(s.at) {
 		return
 	}
-	if slot.resetAt.IsZero() || resetAt.Before(slot.resetAt) {
-		slot.resetAt = resetAt
+	if slot.resetAt.IsZero() || quota.ResetAt.Before(slot.resetAt) {
+		slot.resetAt = *quota.ResetAt
 	}
-	slot.exhausted = slot.exhausted || exhausted
+	fraction, hasFraction := QuotaWindowFraction(quota)
+	slot.exhausted = slot.exhausted || exhausted || (hasFraction && fraction <= 0)
+	if hasFraction && (!slot.hasFraction || fraction < slot.fraction) {
+		slot.fraction, slot.hasFraction = fraction, true
+	}
 }
 
 // RememberConnectionQuotaResets shares successful dashboard quota reads with
-// routing. It keeps just the deadlines and exhaustion flags, never credentials.
+// routing, retaining only quota window metadata.
 func RememberConnectionQuotaResets(connectionID, provider string, quotas map[string]any, now time.Time) {
 	snapshot := connectionQuotaSnapshot{at: now}
 	for name, value := range quotas {
@@ -64,7 +70,17 @@ func RememberConnectionQuotaResets(connectionID, provider string, quotas map[str
 		}
 		pct, hasPct := row["remainingPercentage"].(float64)
 		remaining, hasRemaining := row["remaining"].(float64)
-		snapshot.observe(name, reset, (hasPct && pct <= 0) || (hasRemaining && remaining <= 0))
+		quota := QuotaWindow{Name: name, ResetAt: &reset}
+		if hasPct {
+			quota.RemainingPercentage = &pct
+		}
+		if used, ok := row["used"].(float64); ok {
+			quota.Used = &used
+		}
+		if total, ok := row["total"].(float64); ok {
+			quota.Total = &total
+		}
+		snapshot.observe(quota, hasRemaining && remaining <= 0)
 	}
 	if snapshot.session.resetAt.IsZero() && snapshot.weekly.resetAt.IsZero() {
 		return
@@ -91,7 +107,7 @@ func (s connectionQuotaSnapshot) window(criterion quotaSortCriterion) connection
 	return s.session
 }
 
-func connectionNextReset(c *models.ProviderConnection, criterion quotaSortCriterion, now time.Time) connectionResetWindow {
+func cachedConnectionQuotaWindow(c *models.ProviderConnection, criterion quotaSortCriterion, now time.Time) connectionResetWindow {
 	if c == nil {
 		return connectionResetWindow{}
 	}
@@ -111,20 +127,27 @@ func connectionNextReset(c *models.ProviderConnection, criterion quotaSortCriter
 		}
 		if present && codexWindow.ResetAt.After(now) &&
 			(!window.resetAt.After(now) || codexReadAt.After(cached.at)) {
-			return connectionResetWindow{resetAt: codexWindow.ResetAt, exhausted: codexWindow.codexQuotaExhausted(now)}
+			fraction, known := QuotaWindowFraction(QuotaWindow{RemainingPercentage: &codexWindow.RemainingPercentage})
+			return connectionResetWindow{
+				resetAt: codexWindow.ResetAt, exhausted: codexWindow.codexQuotaExhausted(now),
+				fraction: fraction, hasFraction: known,
+			}
 		}
 	}
 	if window.resetAt.After(now) {
 		return window
 	}
+	return connectionResetWindow{}
+}
 
+func connectionNextReset(c *models.ProviderConnection, criterion quotaSortCriterion, now time.Time) connectionResetWindow {
+	window := cachedConnectionQuotaWindow(c, criterion, now)
+	if !window.resetAt.IsZero() || c == nil {
+		return window
+	}
 	snapshot := connectionQuotaSnapshot{at: now}
 	for _, quota := range ParseConnectionQuotaWindows(c, now) {
-		if quota.Unlimited || quota.ResetAt == nil {
-			continue
-		}
-		fraction, known := QuotaWindowFraction(quota)
-		snapshot.observe(quota.Name, *quota.ResetAt, known && fraction <= 0)
+		snapshot.observe(quota, false)
 	}
 	window = snapshot.window(criterion)
 	if window.resetAt.IsZero() && criterion == quotaSortSevenDay && c.ResetWeekday != nil {
@@ -133,7 +156,7 @@ func connectionNextReset(c *models.ProviderConnection, criterion quotaSortCriter
 	return window
 }
 
-func sortConnectionsByQuotaReset(conns []*models.ProviderConnection, criterion quotaSortCriterion, now time.Time) {
+func sortConnectionsByQuotaReset(conns []*models.ProviderConnection, criterion quotaSortCriterion, ascending bool, now time.Time) {
 	type rankedConnection struct {
 		conn *models.ProviderConnection
 		connectionResetWindow
@@ -150,7 +173,13 @@ func sortConnectionsByQuotaReset(conns []*models.ProviderConnection, criterion q
 		if a.resetAt.IsZero() {
 			return false
 		}
-		return b.resetAt.IsZero() || a.resetAt.Before(b.resetAt)
+		if b.resetAt.IsZero() {
+			return true
+		}
+		if ascending {
+			return a.resetAt.Before(b.resetAt)
+		}
+		return a.resetAt.After(b.resetAt)
 	})
 	for i, row := range ranked {
 		conns[i] = row.conn

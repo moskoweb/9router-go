@@ -232,7 +232,7 @@ func (h *ChatHandler) handleAccountFallback(
 	allConns = ranked
 
 	// Apply provider connection routing strategy (round-robin, sticky, random) or session affinity
-	if (!planOrdered || isQuotaSortMode(strat.RotateStrategy)) && len(allConns) > 1 && strat.RotateStrategy != "" && strat.RotateStrategy != "none" {
+	if (!planOrdered || IsQuotaSortMode(strat.RotateStrategy)) && len(allConns) > 1 && strat.RotateStrategy != "" && strat.RotateStrategy != "none" {
 		sessionID := handlerutil.GetSessionID(ctx)
 		hasAffinity := false
 		if sessionID != "" && affinityEligible {

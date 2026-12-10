@@ -46,6 +46,9 @@ func parseQuotaSortMode(sortMode string) (criterion quotaSortCriterion, ascendin
 // connectionQuotaFraction uses the tightest remaining fraction among matching
 // windows. A connection with no usable reading sorts after ranked connections.
 func connectionQuotaFraction(c *models.ProviderConnection, criterion quotaSortCriterion, now time.Time) (fraction float64, ok bool) {
+	if window := cachedConnectionQuotaWindow(c, criterion, now); window.hasFraction {
+		return window.fraction, true
+	}
 	matches := IsSessionQuotaWindow
 	if criterion == quotaSortSevenDay {
 		matches = IsWeeklyQuotaWindow
@@ -103,36 +106,27 @@ func sortProviderConnectionsByQuota(conns []*models.ProviderConnection, criterio
 	}
 }
 
-// savedQuotaSortMode migrates the two former balance-based dashboard choices
-// at read time. The explicit client API sort parameters retain their meaning.
-func savedQuotaSortMode(mode string) string {
-	switch mode {
-	case "fiveHour:asc", "fiveHour:desc":
-		return "fiveHour:reset"
-	case "sevenDay:asc", "sevenDay:desc":
-		return "sevenDay:reset"
-	default:
-		return mode
-	}
-}
-
-func quotaResetCriterion(mode string) quotaSortCriterion {
+func parseQuotaResetSortMode(mode string) (criterion quotaSortCriterion, ascending bool) {
 	switch mode {
 	case "fiveHour:reset":
-		return quotaSortFiveHour
+		return quotaSortFiveHour, true
+	case "fiveHour:reset-desc":
+		return quotaSortFiveHour, false
 	case "sevenDay:reset":
-		return quotaSortSevenDay
+		return quotaSortSevenDay, true
+	case "sevenDay:reset-desc":
+		return quotaSortSevenDay, false
 	default:
-		return quotaSortNone
+		return quotaSortNone, false
 	}
 }
 
 // SortConnectionsByQuota applies a quota strategy in place, preserving the
 // original order on ties. It reports false for other routing strategies.
 func SortConnectionsByQuota(conns []*models.ProviderConnection, mode string, now time.Time) bool {
-	if criterion := quotaResetCriterion(mode); criterion != quotaSortNone {
+	if criterion, ascending := parseQuotaResetSortMode(mode); criterion != quotaSortNone {
 		if len(conns) > 1 {
-			sortConnectionsByQuotaReset(conns, criterion, now)
+			sortConnectionsByQuotaReset(conns, criterion, ascending, now)
 		}
 		return true
 	}
@@ -143,6 +137,9 @@ func SortConnectionsByQuota(conns []*models.ProviderConnection, mode string, now
 	return ok
 }
 
-func isQuotaSortMode(mode string) bool {
-	return quotaResetCriterion(mode) != quotaSortNone
+// IsQuotaSortMode reports whether a strategy ranks accounts by quota balance or reset time.
+func IsQuotaSortMode(mode string) bool {
+	criterion, _ := parseQuotaResetSortMode(mode)
+	_, _, balance := parseQuotaSortMode(mode)
+	return criterion != quotaSortNone || balance
 }

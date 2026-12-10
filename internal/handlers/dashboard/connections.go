@@ -50,8 +50,8 @@ func (h *DashboardHandler) HandleGetConnections(w http.ResponseWriter, r *http.R
 // only, with provider/accountStatus filters, priority|provider sort, and
 // page/pageSize pagination plus providerOptions and totals.
 //
-// sort accepts fiveHour:reset and sevenDay:reset for next-reset ordering.
-// Explicit :asc and :desc requests keep their balance-based behavior.
+// Quota sorts accept :reset and :reset-desc for reset time, and :asc and :desc
+// for remaining balance.
 func (h *DashboardHandler) HandleGetProvidersClient(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	providerFilter := q.Get("provider")
@@ -78,9 +78,9 @@ func (h *DashboardHandler) HandleGetProvidersClient(w http.ResponseWriter, r *ht
 		return
 	}
 	eligible := make([]*models.ProviderConnection, 0, len(conns))
-	providerResetSort := providerFilter != "all" && (sortMode == "fiveHour:reset" || sortMode == "sevenDay:reset")
+	providerQuotaSort := providerFilter != "all" && chat.IsQuotaSortMode(sortMode)
 	for _, c := range conns {
-		if c != nil && (isUsageEligibleConnection(c) || (providerResetSort && c.Provider == providerFilter)) {
+		if c != nil && (isUsageEligibleConnection(c) || (providerQuotaSort && c.Provider == providerFilter)) {
 			eligible = append(eligible, c)
 		}
 	}

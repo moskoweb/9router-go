@@ -11,6 +11,7 @@ import (
 
 func TestSavedConnectionQuotaOrderRoutesNewRequests(t *testing.T) {
 	env := newEnv(t)
+	middle := env.NewUpstream(t, chatCompletionResponder())
 	healthy := env.NewUpstream(t, chatCompletionResponder())
 	low := env.NewUpstream(t, chatCompletionResponder())
 	now := time.Now().UTC()
@@ -26,20 +27,29 @@ func TestSavedConnectionQuotaOrderRoutesNewRequests(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	seed("healthy", healthy.URL, 1, 5, 72*time.Hour, 30*time.Minute)
-	seed("low", low.URL, 2, 90, 24*time.Hour, 2*time.Hour)
+	// Default priority points to the middle account, so each quota mode must
+	// actively choose a different upstream to pass.
+	seed("middle", middle.URL, 1, 50, 48*time.Hour, time.Hour)
+	seed("healthy", healthy.URL, 2, 5, 72*time.Hour, 30*time.Minute)
+	seed("low", low.URL, 3, 90, 24*time.Hour, 2*time.Hour)
 
 	res := env.Put(t, "/api/settings", `{"providerStrategies":{"deepseek":{"rotateStrategy":"none"},"openai":{"fallbackStrategy":"round-robin"}}}`)
 	if res.Status != http.StatusOK {
 		t.Fatalf("seed settings: %d %s", res.Status, res.Body)
 	}
 	for _, tt := range []struct {
-		mode              string
-		wantLow, wantHigh int
+		mode    string
+		wantLow bool
 	}{
-		{mode: "sevenDay:reset", wantLow: 1, wantHigh: 0},
-		{mode: "fiveHour:reset", wantLow: 1, wantHigh: 1},
-		{mode: "priority", wantLow: 1, wantHigh: 2},
+		{mode: "sevenDay:reset", wantLow: true},
+		{mode: "sevenDay:reset-desc"},
+		{mode: "fiveHour:reset"},
+		{mode: "fiveHour:reset-desc", wantLow: true},
+		{mode: "fiveHour:asc"},
+		{mode: "fiveHour:desc", wantLow: true},
+		{mode: "sevenDay:asc"},
+		{mode: "sevenDay:desc", wantLow: true},
+		{mode: "priority"},
 	} {
 		t.Run(tt.mode, func(t *testing.T) {
 			body := fmt.Sprintf(`{"providerStrategies":{"deepseek":{"fallbackStrategy":%q}}}`, tt.mode)
@@ -60,13 +70,23 @@ func TestSavedConnectionQuotaOrderRoutesNewRequests(t *testing.T) {
 				settings.ProviderStrategies["openai"].ConnRotateStrategy != "round-robin" {
 				t.Fatalf("unexpected persisted strategies: %+v", settings.ProviderStrategies)
 			}
+			expected := healthy
+			if tt.wantLow {
+				expected = low
+			}
+			if tt.mode == "priority" {
+				expected = middle
+			}
+			beforeExpected := expected.Count()
+			beforeTotal := middle.Count() + healthy.Count() + low.Count()
 			res = env.Post(t, "/v1/chat/completions", ChatBody("deepseek/deepseek-chat", false))
 			if res.Status != http.StatusOK {
 				t.Fatalf("chat: %d %s", res.Status, res.Body)
 			}
-			if low.Count() != tt.wantLow || healthy.Count() != tt.wantHigh {
-				t.Errorf("requests low=%d healthy=%d, want low=%d healthy=%d",
-					low.Count(), healthy.Count(), tt.wantLow, tt.wantHigh)
+			total := middle.Count() + healthy.Count() + low.Count()
+			if expected.Count() != beforeExpected+1 || total != beforeTotal+1 {
+				t.Errorf("new requests: expected account=%d, total=%d; want 1 each",
+					expected.Count()-beforeExpected, total-beforeTotal)
 			}
 		})
 	}

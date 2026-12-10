@@ -188,17 +188,21 @@
     { value: 'priority', label: 'Priority (default)' },
     { value: 'round-robin', label: 'Round Robin' },
     { value: 'fiveHour:reset', label: '5h quota — next reset first' },
+    { value: 'fiveHour:reset-desc', label: '5h quota — latest reset first' },
+    { value: 'fiveHour:asc', label: '5h quota — least remaining first' },
+    { value: 'fiveHour:desc', label: '5h quota — most remaining first' },
     { value: 'sevenDay:reset', label: '7-day quota — next reset first' },
+    { value: 'sevenDay:reset-desc', label: '7-day quota — latest reset first' },
+    { value: 'sevenDay:asc', label: '7-day quota — least remaining first' },
+    { value: 'sevenDay:desc', label: '7-day quota — most remaining first' },
   ]
   let routingSettingsLoading = $state(true)
   let connectionStrategyNotice = $state('')
-  let savedConnectionStrategy = $derived.by(() => {
-    const strategy = settings?.providerStrategies?.[providerId]
-    const mode = strategy?.fallbackStrategy || strategy?.rotateStrategy || settings?.fallbackStrategy
-    if (mode === 'fiveHour:asc' || mode === 'fiveHour:desc') return 'fiveHour:reset'
-    if (mode === 'sevenDay:asc' || mode === 'sevenDay:desc') return 'sevenDay:reset'
-    return mode
-  })
+  let savedConnectionStrategy = $derived(
+    settings?.providerStrategies?.[providerId]?.fallbackStrategy
+      || settings?.providerStrategies?.[providerId]?.rotateStrategy
+      || settings?.fallbackStrategy
+  )
   let displaySortMode = $derived(
     DISPLAY_SORT_OPTIONS.find(({ value }) => value === savedConnectionStrategy)?.value ?? 'priority'
   )

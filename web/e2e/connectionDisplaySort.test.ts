@@ -41,6 +41,21 @@ test('saves quota routing order on the server and scopes it to the provider', as
     await assert(sort).toContainText(label)
     await assert(visibleAccounts).toHaveText([...priorityOrder].reverse())
 
+    const latestReset = '7-day quota — latest reset first'
+    await sort.click()
+    await page.getByRole('option', { name: latestReset }).click()
+    await assert(page.getByText('Routing order saved.')).toBeVisible()
+    await page.reload()
+    await assert(sort).toContainText(latestReset)
+    await assert(visibleAccounts).toHaveText(priorityOrder)
+
+    const mostRemaining = '5h quota — most remaining first'
+    await sort.click()
+    await page.getByRole('option', { name: mostRemaining }).click()
+    await assert(page.getByText('Routing order saved.')).toBeVisible()
+    await page.reload()
+    await assert(sort).toContainText(mostRemaining)
+
     await page.goto(`${baseURL}/dashboard/providers/anthropic`)
     await assert(sort).toContainText('Priority (default)')
   } finally {

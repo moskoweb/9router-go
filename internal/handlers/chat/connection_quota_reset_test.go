@@ -54,9 +54,20 @@ func TestSessionRoutingUsesDashboardQuotaAndPutsExhaustedLast(t *testing.T) {
 			"resetAt":             now.Add(row.reset).Format(time.RFC3339),
 		}}, now)
 	}
-	want := []*models.ProviderConnection{conns[2], conns[1], conns[0], conns[3]}
-	SortConnectionsByQuota(conns, "fiveHour:reset", now)
-	if !slices.Equal(conns, want) {
-		t.Fatalf("session order = %s, %s, %s, %s", conns[0].ID, conns[1].ID, conns[2].ID, conns[3].ID)
+	unknown, late, soon, spent := conns[0], conns[1], conns[2], conns[3]
+	for _, tt := range []struct {
+		mode string
+		want []*models.ProviderConnection
+	}{
+		{"fiveHour:reset", []*models.ProviderConnection{soon, late, unknown, spent}},
+		{"fiveHour:reset-desc", []*models.ProviderConnection{late, soon, unknown, spent}},
+		{"fiveHour:desc", []*models.ProviderConnection{soon, late, spent, unknown}},
+		{"fiveHour:asc", []*models.ProviderConnection{spent, late, soon, unknown}},
+	} {
+		got := slices.Clone(conns)
+		SortConnectionsByQuota(got, tt.mode, now)
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("%s: order = %s, %s, %s, %s", tt.mode, got[0].ID, got[1].ID, got[2].ID, got[3].ID)
+		}
 	}
 }
