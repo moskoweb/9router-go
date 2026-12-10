@@ -103,9 +103,39 @@ func sortProviderConnectionsByQuota(conns []*models.ProviderConnection, criterio
 	}
 }
 
+// savedQuotaSortMode migrates the two former balance-based dashboard choices
+// at read time. The explicit client API sort parameters retain their meaning.
+func savedQuotaSortMode(mode string) string {
+	switch mode {
+	case "fiveHour:asc", "fiveHour:desc":
+		return "fiveHour:reset"
+	case "sevenDay:asc", "sevenDay:desc":
+		return "sevenDay:reset"
+	default:
+		return mode
+	}
+}
+
+func quotaResetCriterion(mode string) quotaSortCriterion {
+	switch mode {
+	case "fiveHour:reset":
+		return quotaSortFiveHour
+	case "sevenDay:reset":
+		return quotaSortSevenDay
+	default:
+		return quotaSortNone
+	}
+}
+
 // SortConnectionsByQuota applies a quota strategy in place, preserving the
 // original order on ties. It reports false for other routing strategies.
 func SortConnectionsByQuota(conns []*models.ProviderConnection, mode string, now time.Time) bool {
+	if criterion := quotaResetCriterion(mode); criterion != quotaSortNone {
+		if len(conns) > 1 {
+			sortConnectionsByQuotaReset(conns, criterion, now)
+		}
+		return true
+	}
 	criterion, ascending, ok := parseQuotaSortMode(mode)
 	if ok && len(conns) > 1 {
 		sortProviderConnectionsByQuota(conns, criterion, ascending, now)
@@ -114,6 +144,5 @@ func SortConnectionsByQuota(conns []*models.ProviderConnection, mode string, now
 }
 
 func isQuotaSortMode(mode string) bool {
-	_, _, ok := parseQuotaSortMode(mode)
-	return ok
+	return quotaResetCriterion(mode) != quotaSortNone
 }

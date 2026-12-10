@@ -282,6 +282,7 @@ func connRotationStrategy(settings *db.SettingsData, provider string) db.Provide
 			strat.StickyLimit = settings.StickyRoundRobinLimit
 		}
 	}
+	strat.RotateStrategy = savedQuotaSortMode(strat.RotateStrategy)
 	return strat
 }
 

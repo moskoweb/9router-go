@@ -13,18 +13,21 @@ func TestSavedConnectionQuotaOrderRoutesNewRequests(t *testing.T) {
 	env := newEnv(t)
 	healthy := env.NewUpstream(t, chatCompletionResponder())
 	low := env.NewUpstream(t, chatCompletionResponder())
-	reset := time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339)
+	now := time.Now().UTC()
 
-	seed := func(id, base string, priority, remaining int) {
+	seed := func(id, base string, priority, remaining int, weekly, session time.Duration) {
 		t.Helper()
-		data := fmt.Sprintf(`{"apiKey":"test-key","baseUrl":%q,"quotas":{"weekly (7d)":{"remainingPercentage":%d,"resetAt":%q}}}`,
-			base+"/chat/completions", remaining, reset)
+		data := fmt.Sprintf(`{"apiKey":"test-key","baseUrl":%q,"quotas":{
+			"weekly (7d)":{"remainingPercentage":%d,"resetAt":%q},
+			"session (5h)":{"remainingPercentage":%d,"resetAt":%q}}}`,
+			base+"/chat/completions", remaining, now.Add(weekly).Format(time.RFC3339),
+			remaining, now.Add(session).Format(time.RFC3339))
 		if err := env.Repo.CreateProviderConnectionFull(t.Context(), id, "deepseek", "apikey", id, &priority, data); err != nil {
 			t.Fatal(err)
 		}
 	}
-	seed("healthy", healthy.URL, 1, 90)
-	seed("low", low.URL, 2, 5)
+	seed("healthy", healthy.URL, 1, 5, 72*time.Hour, 30*time.Minute)
+	seed("low", low.URL, 2, 90, 24*time.Hour, 2*time.Hour)
 
 	res := env.Put(t, "/api/settings", `{"providerStrategies":{"deepseek":{"rotateStrategy":"none"},"openai":{"fallbackStrategy":"round-robin"}}}`)
 	if res.Status != http.StatusOK {
@@ -34,8 +37,8 @@ func TestSavedConnectionQuotaOrderRoutesNewRequests(t *testing.T) {
 		mode              string
 		wantLow, wantHigh int
 	}{
-		{mode: "sevenDay:asc", wantLow: 1, wantHigh: 0},
-		{mode: "sevenDay:desc", wantLow: 1, wantHigh: 1},
+		{mode: "sevenDay:reset", wantLow: 1, wantHigh: 0},
+		{mode: "fiveHour:reset", wantLow: 1, wantHigh: 1},
 		{mode: "priority", wantLow: 1, wantHigh: 2},
 	} {
 		t.Run(tt.mode, func(t *testing.T) {
@@ -43,6 +46,10 @@ func TestSavedConnectionQuotaOrderRoutesNewRequests(t *testing.T) {
 			res := env.Do(t, http.MethodPatch, "/api/settings", body)
 			if res.Status != http.StatusOK {
 				t.Fatalf("save %s: %d %s", tt.mode, res.Status, res.Body)
+			}
+			readback := env.Get(t, "/api/settings")
+			if readback.Status != http.StatusOK {
+				t.Fatalf("reload settings: %d %s", readback.Status, readback.Body)
 			}
 			settings, err := env.Repo.GetSettings()
 			if err != nil {

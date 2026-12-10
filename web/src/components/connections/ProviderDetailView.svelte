@@ -187,20 +187,23 @@
   const DISPLAY_SORT_OPTIONS: { value: ConnectionSortMode; label: string }[] = [
     { value: 'priority', label: 'Priority (default)' },
     { value: 'round-robin', label: 'Round Robin' },
-    { value: 'fiveHour:asc', label: '5h quota — closest to empty first' },
-    { value: 'fiveHour:desc', label: '5h quota — most remaining first' },
-    { value: 'sevenDay:asc', label: '7-day quota — closest to empty first' },
-    { value: 'sevenDay:desc', label: '7-day quota — most remaining first' },
+    { value: 'fiveHour:reset', label: '5h quota — next reset first' },
+    { value: 'sevenDay:reset', label: '7-day quota — next reset first' },
   ]
-  let savedConnectionStrategy = $derived(
-    settings?.providerStrategies?.[providerId]?.fallbackStrategy
-      || settings?.providerStrategies?.[providerId]?.rotateStrategy
-      || settings?.fallbackStrategy
-  )
+  let routingSettingsLoading = $state(true)
+  let connectionStrategyNotice = $state('')
+  let savedConnectionStrategy = $derived.by(() => {
+    const strategy = settings?.providerStrategies?.[providerId]
+    const mode = strategy?.fallbackStrategy || strategy?.rotateStrategy || settings?.fallbackStrategy
+    if (mode === 'fiveHour:asc' || mode === 'fiveHour:desc') return 'fiveHour:reset'
+    if (mode === 'sevenDay:asc' || mode === 'sevenDay:desc') return 'sevenDay:reset'
+    return mode
+  })
   let displaySortMode = $derived(
     DISPLAY_SORT_OPTIONS.find(({ value }) => value === savedConnectionStrategy)?.value ?? 'priority'
   )
   let savingConnectionStrategy = $state(false)
+  let pendingConnectionStrategy = $state<ConnectionSortMode | null>(null)
 
   function changeDisplaySortMode(mode: ConnectionSortMode) {
     return saveProviderStrategy(mode)
@@ -213,10 +216,12 @@
   // which case the list falls back to the plain priority sort below.
   let quotaSortedIds = $state<string[] | null>(null)
   let quotaSortLoading = $state(false)
+  let quotaReadRevision = $state(0)
 
   $effect(() => {
     const mode = displaySortMode
     const pid = providerId
+    const revision = quotaReadRevision
     quotaSortedIds = null
     const quotaMode = mode !== 'priority' && mode !== 'round-robin'
     quotaSortLoading = quotaMode
@@ -226,7 +231,7 @@
     api
       .getProvidersClientPage(params.toString())
       .then((res) => {
-        if (current) quotaSortedIds = (res.connections || []).map((c) => c.id)
+        if (current && revision === quotaReadRevision) quotaSortedIds = (res.connections || []).map((c) => c.id)
       })
       .catch(() => {
         if (current) quotaSortedIds = null
@@ -1331,10 +1336,27 @@
   // Load models, settings, proxy pools
   async function loadData() {
     const pid = providerId
+    routingSettingsLoading = true
+    connectionStrategyNotice = ''
+    const settingsRequest = api.getSettings()
+      .then((result) => {
+        if (pid === providerId) settings = result
+        return result
+      })
+      .catch(() => {
+        if (pid === providerId) {
+          settings = null
+          connectionStrategyNotice = 'Could not load routing settings. Reload to retry.'
+        }
+        return null
+      })
+      .finally(() => {
+        if (pid === providerId) routingSettingsLoading = false
+      })
     try {
       const [modelsData, settingsData, poolsData, aliasesData, capsData] = await Promise.all([
         fetchProviderModelsData(providerId, storageAlias),
-        api.getSettings().catch((): Settings => ({})),
+        settingsRequest,
         api.getProxyPools().catch(() => []),
         api.getModelAliases().catch(() => ({ aliases: {} })),
         // The caps endpoint answers for compatible nodes too: a node with
@@ -1371,7 +1393,6 @@
       customModels = modelsData.customModels
       disabledModelIds = modelsData.disabledModelIds
       modelAliases = aliasesData?.aliases || {}
-      settings = settingsData
       proxyPools = poolsData
       modelCaps = capsMerged
 
@@ -1397,14 +1418,14 @@
         freeProxyPoolId = strategy.proxyPoolId || 'none'
         freeRotateStrategy = (strategy.rotateStrategy as 'none' | 'round-robin' | 'random') || 'none'
       }
-      // Fetch quota info for each connection
-      for (const c of providerConnections) {
-        api.getConnectionUsage(c.id).then((usage) => {
-          if (usage && !usage.error) {
-            connectionQuotas[c.id] = usage
-          }
-        }).catch(() => {})
-      }
+      // These reads also give the server fresh reset deadlines for ordering.
+      const usageReads = providerConnections.map(async (c) => {
+        const usage = await api.getConnectionUsage(c.id)
+        if (pid === providerId && usage && !usage.error) connectionQuotas[c.id] = usage
+      })
+      void Promise.allSettled(usageReads).then(() => {
+        if (pid === providerId) quotaReadRevision += 1
+      })
       if (isFreebuff) {
         loadFreebuffSession()
       }
@@ -1574,6 +1595,8 @@
     if (savingConnectionStrategy) return
     const pid = providerId
     savingConnectionStrategy = true
+    pendingConnectionStrategy = mode
+    connectionStrategyNotice = 'Saving routing order…'
     const limit = Math.max(1, Math.floor(Number(stickyLimit)) || 1)
     try {
       const updated = await api.patchSettings({
@@ -1584,13 +1607,21 @@
           },
         },
       }) as Settings
-      if (pid === providerId) settings = updated
+      const confirmed = updated.providerStrategies?.[pid] ? updated : await api.getSettings()
+      if (confirmed.providerStrategies?.[pid]?.fallbackStrategy !== mode) {
+        throw new Error('The server did not confirm the selected order.')
+      }
+      if (pid === providerId) {
+        settings = confirmed
+        connectionStrategyNotice = 'Routing order saved.'
+      }
     } catch (err) {
       if (pid === providerId) {
         stickyLimit = String(settings?.providerStrategies?.[pid]?.stickyRoundRobinLimit ?? 1)
-        alert(`Failed to save connection routing order: ${err instanceof Error ? err.message : String(err)}`)
+        connectionStrategyNotice = `Could not save routing order: ${err instanceof Error ? err.message : String(err)}`
       }
     } finally {
+      pendingConnectionStrategy = null
       savingConnectionStrategy = false
     }
   }
@@ -3894,10 +3925,12 @@
     {oneByOneCurrentId}
     {emailPrivacy}
     displaySortModeOptions={DISPLAY_SORT_OPTIONS}
-    {displaySortMode}
+    displaySortMode={pendingConnectionStrategy ?? displaySortMode}
     onDisplaySortModeChange={changeDisplaySortMode}
     {quotaSortLoading}
     {savingConnectionStrategy}
+    routingSettingsReady={!routingSettingsLoading && settings !== null}
+    {connectionStrategyNotice}
     {isAllSelected}
     onToggleSelectAll={toggleSelectAll}
     {connTab}

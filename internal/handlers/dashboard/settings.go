@@ -57,6 +57,7 @@ var secretSettingKeys = []string{"password", "oidcClientSecret"}
 // HandleGetSettings handles GET /api/settings.
 // Reads raw settings data map minus secret keys, mirroring the Next dashboard.
 func (h *DashboardHandler) HandleGetSettings(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	raw, err := h.Repo.GetSettingsRaw()
 	if err != nil {
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())

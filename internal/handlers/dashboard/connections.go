@@ -50,12 +50,8 @@ func (h *DashboardHandler) HandleGetConnections(w http.ResponseWriter, r *http.R
 // only, with provider/accountStatus filters, priority|provider sort, and
 // page/pageSize pagination plus providerOptions and totals.
 //
-// sort also accepts the manual quota-ordering shape "fiveHour:asc|desc" or
-// "sevenDay:asc|desc", reusing the same QuotaWindow parsing and remaining-
-// fraction math the expiry-first chat scorer uses (ParseConnectionQuotaWindows/
-// QuotaWindowFraction in internal/handlers/chat), so a connection ranked
-// "closest to running out" here is the same one expiry-first routing would
-// prioritize.
+// sort accepts fiveHour:reset and sevenDay:reset for next-reset ordering.
+// Explicit :asc and :desc requests keep their balance-based behavior.
 func (h *DashboardHandler) HandleGetProvidersClient(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	providerFilter := q.Get("provider")
@@ -82,8 +78,9 @@ func (h *DashboardHandler) HandleGetProvidersClient(w http.ResponseWriter, r *ht
 		return
 	}
 	eligible := make([]*models.ProviderConnection, 0, len(conns))
+	providerResetSort := providerFilter != "all" && (sortMode == "fiveHour:reset" || sortMode == "sevenDay:reset")
 	for _, c := range conns {
-		if c != nil && isUsageEligibleConnection(c) {
+		if c != nil && (isUsageEligibleConnection(c) || (providerResetSort && c.Provider == providerFilter)) {
 			eligible = append(eligible, c)
 		}
 	}

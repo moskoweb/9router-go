@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"9router/proxy/internal/fetchgate"
+	"9router/proxy/internal/handlers/chat"
 	"9router/proxy/internal/handlerutil"
 	"9router/proxy/internal/log"
 	"9router/proxy/internal/providers"
@@ -143,6 +144,7 @@ func (h *DashboardHandler) HandleGetConnectionUsage(w http.ResponseWriter, r *ht
 			log.Warn("usage", "forced credential refresh failed", "provider", conn.Provider, "conn", connID, "error", retry.err)
 		} else if retry.refreshed {
 			if retried, retryOK := fetchProviderUsage(r.Context(), conn.Provider, data); retryOK {
+				chat.RememberConnectionQuotaResets(connID, conn.Provider, retried.quotas, time.Now())
 				handlerutil.WriteJSON(w, http.StatusOK, retried.toResponse())
 				return
 			}
@@ -150,6 +152,7 @@ func (h *DashboardHandler) HandleGetConnectionUsage(w http.ResponseWriter, r *ht
 	}
 	if ok {
 		h.syncCodexPlanFromUsage(r.Context(), conn, data, res.plan)
+		chat.RememberConnectionQuotaResets(connID, conn.Provider, res.quotas, time.Now())
 		handlerutil.WriteJSON(w, http.StatusOK, res.toResponse())
 		return
 	}
@@ -172,6 +175,7 @@ func (h *DashboardHandler) HandleGetConnectionUsage(w http.ResponseWriter, r *ht
 			defer cancel()
 
 			res := fetchAntigravityDashboardUsage(ctx, accessToken, projectID)
+			chat.RememberConnectionQuotaResets(connID, conn.Provider, res.quotas, time.Now())
 			handlerutil.WriteJSON(w, http.StatusOK, res.toResponse())
 			return
 		}

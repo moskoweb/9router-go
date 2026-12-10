@@ -48,6 +48,8 @@
     onDisplaySortModeChange: (v: ConnectionSortMode) => void
     quotaSortLoading: boolean
     savingConnectionStrategy: boolean
+    routingSettingsReady: boolean
+    connectionStrategyNotice: string
     isAllSelected: boolean
     onToggleSelectAll: () => void
     connTab: 'active' | 'error' | 'banned'
@@ -121,6 +123,8 @@
     onDisplaySortModeChange,
     quotaSortLoading,
     savingConnectionStrategy,
+    routingSettingsReady,
+    connectionStrategyNotice,
     isAllSelected,
     onToggleSelectAll,
     connTab,
@@ -215,10 +219,11 @@
       {#if providerConnections.length > 0}
         <div class="flex w-56 max-w-full items-center gap-2" title="Set the routing order for this provider’s connections.">
           <Select
-            value={displaySortMode}
+            value={routingSettingsReady ? displaySortMode : ''}
+            placeholder="Routing order"
             size="sm"
             ariaLabel="Connection routing order"
-            disabled={savingConnectionStrategy}
+            disabled={!routingSettingsReady || savingConnectionStrategy}
             options={displaySortModeOptions}
             onChange={(v) => onDisplaySortModeChange(v as ConnectionSortMode)}
           />
@@ -229,20 +234,23 @@
       {/if}
     </div>
   </div>
+  {#if connectionStrategyNotice}
+    <p role="status" class="mb-2 text-xs text-text-muted">{connectionStrategyNotice}</p>
+  {/if}
   <details class="mb-3 rounded-lg bg-surface-2/50 px-3">
     <summary class="min-h-8 w-fit cursor-pointer py-1.5 text-xs font-medium text-text-muted hover:text-text-main">
       Connection settings
     </summary>
     <div class="flex flex-wrap items-center gap-2 pb-2">
         <span class="text-xs text-text-muted font-medium">Round Robin</span>
-        <Toggle checked={isRoundRobin} disabled={savingConnectionStrategy} label="Toggle Round Robin" onChange={onToggleRoundRobin} />
+        <Toggle checked={isRoundRobin} disabled={!routingSettingsReady || savingConnectionStrategy} label="Toggle Round Robin" onChange={onToggleRoundRobin} />
         {#if isRoundRobin}
           <div class="flex items-center gap-1.5">
             <span class="text-xs text-text-muted">Sticky limit</span>
             <input
               type="number"
               aria-label="Sticky limit"
-              disabled={savingConnectionStrategy}
+              disabled={!routingSettingsReady || savingConnectionStrategy}
               min="1"
               value={stickyLimit}
               oninput={(e) => onStickyLimitInput(e.currentTarget.value)}

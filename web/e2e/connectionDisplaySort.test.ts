@@ -5,30 +5,26 @@ import { startDashboard } from './harness'
 test('saves quota routing order on the server and scopes it to the provider', async () => {
   const { page, baseURL, stop } = await startDashboard(20469)
   try {
-    for (const [provider, name] of [
-      ['deepseek', 'Sort account first'],
-      ['deepseek', 'Sort account second'],
-      ['anthropic', 'Other provider account'],
-    ]) {
-      await assert(await page.request.post(`${baseURL}/api/connections`, {
-        data: { provider, name, apiKey: 'sk-e2e' },
+    const weekday = new Date().getUTCDay()
+    for (const [provider, name, priority, daysUntilReset] of [
+      ['openai', 'Sort account first', 1, 3],
+      ['openai', 'Sort account second', 2, 1],
+      ['anthropic', 'Other provider account', 1, 4],
+    ] as const) {
+      const created = await page.request.post(`${baseURL}/api/connections`, {
+        data: { provider, name, priority, apiKey: 'sk-e2e' },
+      })
+      await assert(created).toBeOK()
+      const { id } = await created.json()
+      await assert(await page.request.put(`${baseURL}/api/connections/${id}`, {
+        data: { resetWeekday: (weekday + daysUntilReset) % 7 },
       })).toBeOK()
     }
 
-    // The endpoint normally gets this order from the provider's quota data.
-    await page.route('**/api/providers/client?*', async (route) => {
-      const url = new URL(route.request().url())
-      if (url.searchParams.get('sort') !== 'sevenDay:asc') return route.continue()
-      const response = await route.fetch()
-      const data = await response.json()
-      data.connections.reverse()
-      await route.fulfill({ response, json: data })
-    })
-
     const sort = page.getByRole('combobox', { name: 'Connection routing order' })
     const visibleAccounts = page.getByText(/^Sort account (first|second)$/)
-    const label = '7-day quota — closest to empty first'
-    await page.goto(`${baseURL}/dashboard/providers/deepseek`)
+    const label = '7-day quota — next reset first'
+    await page.goto(`${baseURL}/dashboard/providers/openai`)
     await assert(sort).toContainText('Priority (default)')
     const priorityOrder = await visibleAccounts.allTextContents()
     assert(priorityOrder).toHaveLength(2)
@@ -36,10 +32,11 @@ test('saves quota routing order on the server and scopes it to the provider', as
     await page.getByRole('option', { name: label }).click()
     await assert(visibleAccounts).toHaveText([...priorityOrder].reverse())
 
+    await assert(page.getByText('Routing order saved.')).toBeVisible()
     const saved = await page.request.get(`${baseURL}/api/settings`)
     await assert(saved).toBeOK()
-    assert((await saved.json()).providerStrategies.deepseek.fallbackStrategy).toBe('sevenDay:asc')
-    await page.evaluate(() => localStorage.setItem('connectionDisplaySort:deepseek', 'priority'))
+    assert((await saved.json()).providerStrategies.openai.fallbackStrategy).toBe('sevenDay:reset')
+    await page.evaluate(() => localStorage.setItem('connectionDisplaySort:openai', 'priority'))
     await page.reload()
     await assert(sort).toContainText(label)
     await assert(visibleAccounts).toHaveText([...priorityOrder].reverse())

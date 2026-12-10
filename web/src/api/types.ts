@@ -333,7 +333,7 @@ export interface VaultStatus {
 
 export type ConnectionSortMode =
   | 'priority' | 'round-robin'
-  | 'fiveHour:asc' | 'fiveHour:desc' | 'sevenDay:asc' | 'sevenDay:desc'
+  | 'fiveHour:reset' | 'sevenDay:reset'
 
 export interface ProviderStrategyConfig {
   fallbackStrategy?: string

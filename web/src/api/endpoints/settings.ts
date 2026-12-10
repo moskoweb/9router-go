@@ -3,7 +3,7 @@ import { request } from '../runtime'
 
 const settingsEndpoints = {
   // Settings
-  getSettings: () => request<Settings>('/api/settings'),
+  getSettings: () => request<Settings>('/api/settings', { cache: 'no-store' }),
   updateSettings: (settings: Partial<Settings> | Record<string, unknown>) =>
     request<{ success: boolean }>('/api/settings', {
       method: 'PUT',
