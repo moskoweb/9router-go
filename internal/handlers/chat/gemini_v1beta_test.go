@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"9router/proxy/internal/db"
 )
 
@@ -232,18 +234,19 @@ func TestGeminiStreamGenerateContent_ErrorPathHasNoKeepAlive(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	// A custom node, not a registry provider: only a node dials the baseUrl it
-	// was seeded with, so the fake upstream is the one that answers.
+	// Isolate the custom node from process-wide circuit breaker and cooldown
+	// state when the test is repeated with -count.
+	nodeID := "openai-compatible-chat-gemini-err-" + uuid.NewString()
 	if _, err := database.Exec(`INSERT INTO providerNodes (id, type, name, data, createdAt, updatedAt) VALUES
-		('openai-compatible-chat-gemini-err', 'openai-compatible', 'Gemini Err Node',
-			'{"prefix":"gerr","apiType":"openai-compatible","baseUrl":"` + upstream.URL + `/v1/chat/completions"}',
-			'2026-07-18T00:00:00Z', '2026-07-18T00:00:00Z')`); err != nil {
+		(?, 'openai-compatible', 'Gemini Err Node',
+			'{"prefix":"gerr","apiType":"openai-compatible","baseUrl":"`+upstream.URL+`/v1/chat/completions"}',
+			'2026-07-18T00:00:00Z', '2026-07-18T00:00:00Z')`, nodeID); err != nil {
 		t.Fatalf("seed node: %v", err)
 	}
 	customData, _ := json.Marshal(map[string]any{"apiKey": "sk-node-key"})
 	if _, err := database.Exec(`INSERT INTO providerConnections (id, provider, authType, name, priority, isActive, data, createdAt, updatedAt) VALUES
-		('conn-gemini-err', 'openai-compatible-chat-gemini-err', 'apikey', 'Gemini Err Node', 0, 1, ?, '2026-07-18T00:00:00Z', '2026-07-18T00:00:00Z')`,
-		string(customData)); err != nil {
+		(?, ?, 'apikey', 'Gemini Err Node', 0, 1, ?, '2026-07-18T00:00:00Z', '2026-07-18T00:00:00Z')`,
+		"conn-"+nodeID, nodeID, string(customData)); err != nil {
 		t.Fatalf("seed connection: %v", err)
 	}
 
