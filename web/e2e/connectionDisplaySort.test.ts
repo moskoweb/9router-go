@@ -2,7 +2,7 @@ import { expect as assert } from '@playwright/test'
 import { test } from 'bun:test'
 import { startDashboard } from './harness'
 
-test('keeps quota display order on reload and scopes it to the provider', async () => {
+test('saves quota routing order on the server and scopes it to the provider', async () => {
   const { page, baseURL, stop } = await startDashboard(20469)
   try {
     for (const [provider, name] of [
@@ -25,7 +25,7 @@ test('keeps quota display order on reload and scopes it to the provider', async 
       await route.fulfill({ response, json: data })
     })
 
-    const sort = page.getByRole('combobox', { name: 'Sort connections' })
+    const sort = page.getByRole('combobox', { name: 'Connection routing order' })
     const visibleAccounts = page.getByText(/^Sort account (first|second)$/)
     const label = '7-day quota — closest to empty first'
     await page.goto(`${baseURL}/dashboard/providers/deepseek`)
@@ -36,6 +36,10 @@ test('keeps quota display order on reload and scopes it to the provider', async 
     await page.getByRole('option', { name: label }).click()
     await assert(visibleAccounts).toHaveText([...priorityOrder].reverse())
 
+    const saved = await page.request.get(`${baseURL}/api/settings`)
+    await assert(saved).toBeOK()
+    assert((await saved.json()).providerStrategies.deepseek.fallbackStrategy).toBe('sevenDay:asc')
+    await page.evaluate(() => localStorage.setItem('connectionDisplaySort:deepseek', 'priority'))
     await page.reload()
     await assert(sort).toContainText(label)
     await assert(visibleAccounts).toHaveText([...priorityOrder].reverse())

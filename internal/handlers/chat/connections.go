@@ -263,8 +263,8 @@ func providerStrategyKeys(provider string) []string {
 // to `rotateStrategy` and account rotation to `fallbackStrategy`, and both land
 // in the same stored entry. Reading RotateStrategy there would let the operator
 // rotate pools and silently start rotating connections too, so for those
-// providers only `fallbackStrategy` is trusted. Keyed providers keep the
-// original read, where `rotateStrategy` genuinely is the connection strategy.
+// providers only `fallbackStrategy` is trusted. Keyed providers also honor it
+// when explicitly set, with `rotateStrategy` available for legacy settings.
 func connRotationStrategy(settings *db.SettingsData, provider string) db.ProviderStrategy {
 	strat := db.ProviderStrategy{}
 	hasStrat := false
@@ -273,7 +273,7 @@ func connRotationStrategy(settings *db.SettingsData, provider string) db.Provide
 			strat, hasStrat = s, true
 		}
 	}
-	if providers.IsNoAuthProvider(provider) {
+	if strat.ConnRotateStrategy != "" || providers.IsNoAuthProvider(provider) {
 		strat.RotateStrategy = strat.ConnRotateStrategy
 	}
 	if settings != nil && (!hasStrat || strat.RotateStrategy == "") {
@@ -538,7 +538,7 @@ func (h *ChatHandler) getBestConnectionWithContext(ctx context.Context, provider
 			// affinity already ran above, so they still win.
 			ranked, planOrdered := h.rankCodexCandidatesByPlan(provider, connections, settings)
 			connections = ranked
-			if !planOrdered && len(connections) > 1 && hasStrat {
+			if (!planOrdered || isQuotaSortMode(strat.RotateStrategy)) && len(connections) > 1 && hasStrat {
 				effectiveStrat := strat
 				if sessionID != "" && affinityEligible {
 					effectiveStrat.StickyLimit = 1
@@ -1541,6 +1541,12 @@ func (h *ChatHandler) ApplyConnectionStrategy(conns []*models.ProviderConnection
 func (h *ChatHandler) applyConnectionStrategy(conns []*models.ProviderConnection, strat db.ProviderStrategy) []*models.ProviderConnection {
 	if len(conns) <= 1 {
 		return conns
+	}
+
+	if isQuotaSortMode(strat.RotateStrategy) {
+		ordered := slices.Clone(conns)
+		SortConnectionsByQuota(ordered, strat.RotateStrategy, time.Now())
+		return ordered
 	}
 
 	switch strings.ToLower(strings.TrimSpace(strat.RotateStrategy)) {

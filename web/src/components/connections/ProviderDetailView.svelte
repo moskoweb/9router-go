@@ -4,6 +4,7 @@
     api,
     normalizeLastError,
     type ConnectionUsageResponse,
+    type ConnectionSortMode,
     type CreateConnectionPayload,
     type FreebuffSessionStatusResponse,
     type ProviderConnection,
@@ -182,35 +183,29 @@
   // need their Connect/OAuth + API Key buttons.
   let isNoAuth = $derived(selectedCatalogItem?.noAuth === true)
 
-  // This order is a browser preference. Routing uses the provider's rotation settings.
-  type DisplaySortMode = 'priority' | 'fiveHour:asc' | 'fiveHour:desc' | 'sevenDay:asc' | 'sevenDay:desc'
-  const DISPLAY_SORT_OPTIONS: { value: DisplaySortMode; label: string }[] = [
+  let settings = $state<Settings | null>(null)
+  const DISPLAY_SORT_OPTIONS: { value: ConnectionSortMode; label: string }[] = [
     { value: 'priority', label: 'Priority (default)' },
+    { value: 'round-robin', label: 'Round Robin' },
     { value: 'fiveHour:asc', label: '5h quota — closest to empty first' },
     { value: 'fiveHour:desc', label: '5h quota — most remaining first' },
     { value: 'sevenDay:asc', label: '7-day quota — closest to empty first' },
     { value: 'sevenDay:desc', label: '7-day quota — most remaining first' },
   ]
-  let sortSelection = $state<{ provider: string; mode: DisplaySortMode } | null>(null)
-  let sortStorageKey = $derived(`connectionDisplaySort:${providerId}`)
-  let displaySortMode = $derived.by((): DisplaySortMode => {
-    if (sortSelection?.provider === providerId) return sortSelection.mode
-    try {
-      const saved = window.localStorage.getItem(sortStorageKey)
-      return DISPLAY_SORT_OPTIONS.find(({ value }) => value === saved)?.value ?? 'priority'
-    } catch {
-      return 'priority'
-    }
-  })
+  let savedConnectionStrategy = $derived(
+    settings?.providerStrategies?.[providerId]?.fallbackStrategy
+      || settings?.providerStrategies?.[providerId]?.rotateStrategy
+      || settings?.fallbackStrategy
+  )
+  let displaySortMode = $derived(
+    DISPLAY_SORT_OPTIONS.find(({ value }) => value === savedConnectionStrategy)?.value ?? 'priority'
+  )
+  let savingConnectionStrategy = $state(false)
 
-  function changeDisplaySortMode(mode: DisplaySortMode) {
-    sortSelection = { provider: providerId, mode }
-    try {
-      window.localStorage.setItem(sortStorageKey, mode)
-    } catch {
-      // The selection still works for this visit if browser storage is unavailable.
-    }
+  function changeDisplaySortMode(mode: ConnectionSortMode) {
+    return saveProviderStrategy(mode)
   }
+
   // Server-resolved id order for the active quota sort axis, re-fetched via
   // GET /api/providers/client?sort=... (internal/handlers/dashboard/connections.go
   // HandleGetProvidersClient / parseQuotaSortMode) whenever the mode or the
@@ -223,8 +218,9 @@
     const mode = displaySortMode
     const pid = providerId
     quotaSortedIds = null
-    quotaSortLoading = mode !== 'priority'
-    if (mode === 'priority') return
+    const quotaMode = mode !== 'priority' && mode !== 'round-robin'
+    quotaSortLoading = quotaMode
+    if (!quotaMode) return
     let current = true
     const params = new URLSearchParams({ provider: pid, sort: mode, pageSize: '500' })
     api
@@ -819,8 +815,7 @@
   }
 
   // Settings & Strategies
-  let settings = $state<Settings | null>(null)
-  let isRoundRobin = $state(false)
+  let isRoundRobin = $derived(displaySortMode === 'round-robin')
   let stickyLimit = $state('1')
   let thinkingLevel = $state('auto')
 
@@ -1392,7 +1387,6 @@
 
       // Extract Round Robin strategy
       const strategy = settingsData?.providerStrategies?.[providerId]
-      isRoundRobin = strategy?.fallbackStrategy === 'round-robin'
       stickyLimit = String(strategy?.stickyRoundRobinLimit ?? 1)
 
       // Extract Thinking Level
@@ -1576,41 +1570,37 @@
   })
 
   // Strategy saves
-  async function saveProviderStrategy(fallback: 'round-robin' | null, sticky: string) {
+  async function saveProviderStrategy(mode: ConnectionSortMode) {
+    if (savingConnectionStrategy) return
+    const pid = providerId
+    savingConnectionStrategy = true
+    const limit = Math.max(1, Math.floor(Number(stickyLimit)) || 1)
     try {
-      const current = settings?.providerStrategies || {}
-      const updated = { ...current }
-      if (fallback === 'round-robin') {
-        // Upstream saves `Number(sticky) || 3`; the entry is merged (not
-        // replaced) so the proxy/rotate keys saved by the free-provider card
-        // survive a round-robin toggle.
-        updated[providerId] = {
-          ...(updated[providerId] || {}),
-          fallbackStrategy: 'round-robin',
-          stickyRoundRobinLimit: Number(sticky) || 3
-        }
-      } else {
-        delete updated[providerId]
-      }
-      if (settings) settings.providerStrategies = updated
-      await api.updateSettings({ providerStrategies: updated })
+      const updated = await api.patchSettings({
+        providerStrategies: {
+          [pid]: {
+            fallbackStrategy: mode,
+            ...(mode === 'round-robin' && { stickyLimit: limit, stickyRoundRobinLimit: limit }),
+          },
+        },
+      }) as Settings
+      if (pid === providerId) settings = updated
     } catch (err) {
-      console.error('Error saving provider strategy:', err)
+      if (pid === providerId) {
+        stickyLimit = String(settings?.providerStrategies?.[pid]?.stickyRoundRobinLimit ?? 1)
+        alert(`Failed to save connection routing order: ${err instanceof Error ? err.message : String(err)}`)
+      }
+    } finally {
+      savingConnectionStrategy = false
     }
   }
 
-  async function toggleRoundRobin() {
-    isRoundRobin = !isRoundRobin
-    if (isRoundRobin && !stickyLimit) {
-      stickyLimit = '1'
-    }
-    await saveProviderStrategy(isRoundRobin ? 'round-robin' : null, stickyLimit)
+  function toggleRoundRobin() {
+    return saveProviderStrategy(isRoundRobin ? 'priority' : 'round-robin')
   }
 
-  async function handleStickyLimitChange() {
-    if (isRoundRobin) {
-      await saveProviderStrategy('round-robin', stickyLimit)
-    }
+  function handleStickyLimitChange() {
+    if (isRoundRobin) return saveProviderStrategy('round-robin')
   }
 
   async function handleThinkingChange(val: string) {
@@ -3907,6 +3897,7 @@
     {displaySortMode}
     onDisplaySortModeChange={changeDisplaySortMode}
     {quotaSortLoading}
+    {savingConnectionStrategy}
     {isAllSelected}
     onToggleSelectAll={toggleSelectAll}
     {connTab}
