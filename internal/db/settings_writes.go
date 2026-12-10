@@ -48,6 +48,37 @@ func (r *Repo) updateSettings(merge func(existing map[string]any) error) error {
 	return nil
 }
 
+// PatchSettingsRaw applies a partial provider strategy update without replacing
+// unrelated providers or fields. PUT retains its whole-map replacement semantics.
+func (r *Repo) PatchSettingsRaw(updates map[string]any) error {
+	return r.updateSettings(func(existing map[string]any) error {
+		for key, value := range updates {
+			patch, hasStrategies := value.(map[string]any)
+			if key != "providerStrategies" || !hasStrategies {
+				existing[key] = value
+				continue
+			}
+			current, _ := existing[key].(map[string]any)
+			if current == nil {
+				current = make(map[string]any)
+			}
+			for provider, value := range patch {
+				fields, _ := value.(map[string]any)
+				entry, _ := current[provider].(map[string]any)
+				if entry == nil {
+					entry = make(map[string]any)
+				}
+				for field, val := range fields {
+					entry[field] = val
+				}
+				current[provider] = entry
+			}
+			existing[key] = current
+		}
+		return nil
+	})
+}
+
 // SetAutoUpdate updates the autoUpdate flag in the settings table.
 func (r *Repo) SetAutoUpdate(enabled bool) error {
 	return r.UpdateSettingsRaw(map[string]any{

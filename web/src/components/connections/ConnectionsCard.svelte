@@ -14,10 +14,8 @@
   import Toggle from '../../lib/ui/Toggle.svelte'
   import ConnectionRow from './ConnectionRow.svelte'
   import { formatEmailLabel } from '../../lib/privacy'
-  import type { ProviderConnection, ProxyPool, FreebuffSessionStatusResponse } from '../../api/client'
+  import type { ProviderConnection, ProxyPool, FreebuffSessionStatusResponse, ConnectionSortMode } from '../../api/client'
   import type { ProbeStatus } from './connectionProbe'
-
-  type DisplaySortMode = 'priority' | 'fiveHour:asc' | 'fiveHour:desc' | 'sevenDay:asc' | 'sevenDay:desc'
 
   interface CooldownInfo {
     label: string
@@ -45,10 +43,11 @@
     oneByOneSummary: { total: number; completed: number; passed: number; failed: number; stopped: boolean } | null
     oneByOneCurrentId: string | null
     emailPrivacy: { subscribe: (fn: (v: boolean) => void) => () => void; toggle: () => void }
-    displaySortModeOptions: { value: DisplaySortMode; label: string }[]
-    displaySortMode: DisplaySortMode
-    onDisplaySortModeChange: (v: DisplaySortMode) => void
+    displaySortModeOptions: { value: ConnectionSortMode; label: string }[]
+    displaySortMode: ConnectionSortMode
+    onDisplaySortModeChange: (v: ConnectionSortMode) => void
     quotaSortLoading: boolean
+    savingConnectionStrategy: boolean
     isAllSelected: boolean
     onToggleSelectAll: () => void
     connTab: 'active' | 'error' | 'banned'
@@ -121,6 +120,7 @@
     displaySortMode,
     onDisplaySortModeChange,
     quotaSortLoading,
+    savingConnectionStrategy,
     isAllSelected,
     onToggleSelectAll,
     connTab,
@@ -213,13 +213,14 @@
       {/if}
 
       {#if providerConnections.length > 0}
-        <div class="flex w-56 max-w-full items-center gap-2" title="Sort the displayed connections">
+        <div class="flex w-56 max-w-full items-center gap-2" title="Set the routing order for this provider’s connections.">
           <Select
             value={displaySortMode}
             size="sm"
-            ariaLabel="Sort connections"
+            ariaLabel="Connection routing order"
+            disabled={savingConnectionStrategy}
             options={displaySortModeOptions}
-            onChange={(v) => onDisplaySortModeChange(v as DisplaySortMode)}
+            onChange={(v) => onDisplaySortModeChange(v as ConnectionSortMode)}
           />
           {#if quotaSortLoading}
             <span role="status" aria-label="Sorting connections" class="material-symbols-outlined text-sm animate-spin text-text-muted">progress_activity</span>
@@ -234,13 +235,14 @@
     </summary>
     <div class="flex flex-wrap items-center gap-2 pb-2">
         <span class="text-xs text-text-muted font-medium">Round Robin</span>
-        <Toggle checked={isRoundRobin} label="Toggle Round Robin" onChange={onToggleRoundRobin} />
+        <Toggle checked={isRoundRobin} disabled={savingConnectionStrategy} label="Toggle Round Robin" onChange={onToggleRoundRobin} />
         {#if isRoundRobin}
           <div class="flex items-center gap-1.5">
             <span class="text-xs text-text-muted">Sticky limit</span>
             <input
               type="number"
               aria-label="Sticky limit"
+              disabled={savingConnectionStrategy}
               min="1"
               value={stickyLimit}
               oninput={(e) => onStickyLimitInput(e.currentTarget.value)}

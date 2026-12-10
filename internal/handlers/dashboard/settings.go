@@ -84,6 +84,20 @@ func (h *DashboardHandler) HandleUpdateSettings(w http.ResponseWriter, r *http.R
 		updates = map[string]any{}
 	}
 
+	if raw, present := updates["providerStrategies"]; present && r.Method == http.MethodPatch {
+		strategies, ok := raw.(map[string]any)
+		if !ok {
+			handlerutil.WriteJSONError(w, http.StatusBadRequest, "providerStrategies must be an object")
+			return
+		}
+		for _, value := range strategies {
+			if _, ok := value.(map[string]any); !ok {
+				handlerutil.WriteJSONError(w, http.StatusBadRequest, "each provider strategy must be an object")
+				return
+			}
+		}
+	}
+
 	// A protected key is refused before anything is applied. Rejecting it after
 	// the password block (where it used to sit) meant a payload carrying both
 	// newPassword and tokenVersion changed the password, revoked every session,
@@ -166,7 +180,11 @@ func (h *DashboardHandler) HandleUpdateSettings(w http.ResponseWriter, r *http.R
 	// only after the write succeeds: a failed write must leave the stored logo
 	// and its file in agreement, not one pointing at a deleted asset.
 	previousLogo, clearLogo := logoClearedByUpdate(h, updates)
-	if err := h.Repo.UpdateSettingsRaw(updates); err != nil {
+	writeSettings := h.Repo.UpdateSettingsRaw
+	if r.Method == http.MethodPatch {
+		writeSettings = h.Repo.PatchSettingsRaw
+	}
+	if err := writeSettings(updates); err != nil {
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

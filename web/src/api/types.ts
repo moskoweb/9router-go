@@ -331,7 +331,13 @@ export interface VaultStatus {
   plaintextCount: number
 }
 
+export type ConnectionSortMode =
+  | 'priority' | 'round-robin'
+  | 'fiveHour:asc' | 'fiveHour:desc' | 'sevenDay:asc' | 'sevenDay:desc'
+
 export interface ProviderStrategyConfig {
+  fallbackStrategy?: string
+  stickyRoundRobinLimit?: number
   proxyPoolId?: string
   rotateStrategy?: string
   strictModelAssignment?: boolean

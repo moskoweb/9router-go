@@ -221,7 +221,7 @@ func (h *ChatHandler) handleAccountFallback(
 	// resolver then burned a second pass falling through its pin. Filter the
 	// live set first; an all-parked list is kept as-is so the existing
 	// "all excluded / all in cooldown" answer still applies.
-	allConns = filterCodexQuotaExhausted(provider, allConns)
+	allConns = filterCodexQuotaExhausted(ctx, provider, allConns)
 
 	// Codex plan order ranks the candidates by tier and replaces the strategy
 	// sweep for Codex, the same trade the direct selection path makes: the
@@ -232,7 +232,7 @@ func (h *ChatHandler) handleAccountFallback(
 	allConns = ranked
 
 	// Apply provider connection routing strategy (round-robin, sticky, random) or session affinity
-	if !planOrdered && len(allConns) > 1 && strat.RotateStrategy != "" && strat.RotateStrategy != "none" {
+	if (!planOrdered || isQuotaSortMode(strat.RotateStrategy)) && len(allConns) > 1 && strat.RotateStrategy != "" && strat.RotateStrategy != "none" {
 		sessionID := handlerutil.GetSessionID(ctx)
 		hasAffinity := false
 		if sessionID != "" && affinityEligible {
