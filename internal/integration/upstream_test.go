@@ -190,7 +190,12 @@ func (e *Env) AddConnection(t *testing.T, id, provider, name string, up *Upstrea
 // something a fixture should rely on.
 func (e *Env) AddConnectionWithPriority(t *testing.T, id, provider, name string, up *Upstream, apiKey string, priority int) {
 	t.Helper()
-	data := fmt.Sprintf(`{"apiKey":%q,"baseUrl":%q}`, apiKey, up.URL+"/chat/completions")
+	e.addConnectionWithEndpoint(t, id, provider, name, up, apiKey, "/chat/completions", priority)
+}
+
+func (e *Env) addConnectionWithEndpoint(t *testing.T, id, provider, name string, up *Upstream, apiKey, endpoint string, priority int) {
+	t.Helper()
+	data := fmt.Sprintf(`{"apiKey":%q,"baseUrl":%q}`, apiKey, up.URL+endpoint)
 	if err := e.Repo.CreateProviderConnectionFull(context.Background(), id, provider, "apikey", name, &priority, data); err != nil {
 		t.Fatalf("create connection %s: %v", id, err)
 	}

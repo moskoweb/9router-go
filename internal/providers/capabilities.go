@@ -496,6 +496,13 @@ var qoderCapabilities = map[string]Capabilities{
 }
 
 var providerCapabilities = map[string]map[string]Capabilities{
+	// TypeSafe publishes a 64k default request limit (32k per question) and
+	// typed decision results, not generated completion tokens.
+	"typesafe": {
+		"jev-latest": {Vision: true, ContextWindow: 64000},
+		"jev-1.14.0": {Vision: true, ContextWindow: 64000},
+		"jev-1.13.0": {Vision: true, ContextWindow: 64000},
+	},
 	"qoder": qoderCapabilities,
 	// Qoder CN serves the identical model catalog from the CN gateway, so it
 	// shares the intl Qoder capability table verbatim.
@@ -1941,11 +1948,11 @@ func GetCapabilitiesDetailForModel(provider, model string) CapabilitiesDetail {
 		fill(c, m)
 	}
 	fill(caps.ContextWindow, caps.MaxOutput)
-	if c, m := GetModelTokenLimits(model); c > 0 || m > 0 {
-		fill(c, m)
-	}
-	if c, m := GetModelTokenLimits(provider + "/" + model); c > 0 || m > 0 {
-		fill(c, m)
+	// A decision model with declared limits needs no LLM fallback: an
+	// absent completion budget is intentional for typed answers.
+	if cw == 0 || GetProviderModelKind(provider, model) != "systemone" {
+		fill(GetModelTokenLimits(model))
+		fill(GetModelTokenLimits(provider + "/" + model))
 	}
 	if cw == 0 {
 		cw = 128000

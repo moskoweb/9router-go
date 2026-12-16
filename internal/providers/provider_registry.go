@@ -1900,6 +1900,18 @@ var ProviderRegistry = map[string]ProviderMeta{
 		Website:      "https://console.nace.ai",
 		Notice:       &Notice{Text: "Nace Drex calibrated decision engine on the System One protocol. API key from console.nace.ai.", APIKeyURL: "https://console.nace.ai"},
 	},
+	"typesafe": {
+		ID:           "typesafe",
+		Name:         "TypeSafe",
+		Alias:        "typesafe",
+		Category:     CategoryAPIKey,
+		AuthType:     "apikey",
+		Color:        "#6366F1",
+		Icon:         "psychology",
+		ServiceKinds: []string{"systemone"},
+		Website:      "https://typesafe.ai",
+		Notice:       &Notice{APIKeyURL: "https://console.typesafe.ai/keys"},
+	},
 	"venice": {
 		ID:           "venice",
 		Name:         "Venice AI",

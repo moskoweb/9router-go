@@ -16,7 +16,8 @@ Whenever you implement features, fix bugs, add providers, update routing logic, 
    - **Port ONLY what is already merged** into upstream's default branch (`main`/`master`) or published in an upstream release tag.
    - **STRICTLY FORBIDDEN**: Never port from open pull requests, draft PRs, speculative feature proposals, or unverified discussion issues (e.g. open feature threads or experimental detection-evasion ideas).
    - **Why**: Unmerged upstream PRs and open proposals are unproven in production, frequently rejected upstream, or carry speculative headers/payloads that trigger provider WAF bans (such as GCP 403 on Antigravity or ad-gate lockouts on Free-Pi).
-   - If an issue or contributor requests a feature citing an open upstream PR/issue, refuse or defer it until upstream formally merges, tests, and verifies the change in production.
+   - If an issue or contributor requests a port citing an open upstream PR/issue, defer it until upstream formally merges, tests, and verifies the change.
+   - **Approved native integrations** are not upstream ports. When explicitly authorized by the project owner, a provider may be added directly from its official published API and model documentation. Keep provider isolation and the capability/context-window gate (§3), and cite the official contract and label the integration as native in the `.changes/` fragment. This does not authorize copying open PRs or claiming upstream parity.
 2. **Always Inspect Local Upstream First**:
    - Before writing or modifying logic, inspect the corresponding code in `/Users/luqmannul.hakim/htdocs/9router`.
    - Check upstream git history, PRs, issues, and vitest unit tests in `/Users/luqmannul.hakim/htdocs/9router/tests/` to understand edge cases, headers, and protocol nuances. Confirm that the reference commit is genuinely part of upstream `main` history (`git -C /Users/luqmannul.hakim/htdocs/9router branch --contains <commit>`).

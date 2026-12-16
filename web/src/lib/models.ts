@@ -145,6 +145,7 @@ export const PROVIDER_ID_TO_ALIAS: Record<string, string> = {
   "vertex": "vx",
   "vertex-partner": "vxp",
   "volcengine-ark": "ark",
+  "typesafe": "typesafe",
   "v1m": "v1m",
   "voyage-ai": "voyage",
   "windsurf": "windsurf",
@@ -6485,6 +6486,11 @@ export const BUILTIN_MODELS_BY_PROVIDER: Record<string, ProviderModel[]> = {
       "id": "Kimi-K2.6",
       "name": "Kimi-K2.6"
     }
+  ],
+  "typesafe": [
+    { "id": "jev-latest", "name": "Jev Latest", "kind": "systemone" },
+    { "id": "jev-1.14.0", "name": "Jev 1.14", "kind": "systemone" },
+    { "id": "jev-1.13.0", "name": "Jev 1.13", "kind": "systemone" }
   ],
   "v1m": [
     {
